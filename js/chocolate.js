@@ -18,6 +18,8 @@ export const DEFAULT_MAP = [20, 21, 22, 23].map(n => ({ kind: 'cc', num: n, ch: 
 // vem numa segunda resposta. Cada vez que a lista é fechada sem escolha, o próximo toque procura de outro jeito.
 export const IOS_SEARCHES = [
   { label: 'todos os aparelhos', options: { acceptAllDevices: true } },
+  // Emparelhado com o iPad, ele para de anunciar; pelo serviço MIDI o navegador ainda pode achar os já conectados.
+  { label: 'MIDI já conectado', options: { filters: [{ services: [MIDI_SERVICE] }] } },
   { label: 'pelo nome', options: { filters: [{ namePrefix: 'FootCtrl' }] } },
   { label: 'teclado/mouse', options: { filters: [{ services: ['00001812-0000-1000-8000-00805f9b34fb'] }] } },
 ];

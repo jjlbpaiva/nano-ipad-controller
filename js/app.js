@@ -1,7 +1,7 @@
 // Nano Stage: a tela de palco. Chocolate (4 botões) -> esta página -> Nano Cortex, tudo por Bluetooth.
 import { isIos, explain, recall } from './ble.js';
 import { NanoBle, NANO_NAMES, NanoDemo } from './nano.js';
-import { Chocolate } from './chocolate.js';
+import { Chocolate, IOS_SEARCHES } from './chocolate.js';
 import { Footswitches } from './footswitch.js';
 import { FX_MODELS } from './fx-models.js';
 import { SLOT_NAMES, PRESETS } from './protocol.js';
@@ -46,7 +46,7 @@ const nanoReady = () => !!nano && nano.ready;
 
 // Fechar a lista não é erro. No iPad, mostra mesmo assim: lá não há registro para consultar.
 function pickFailed(who, e) {
-  if (isIos()) toast(`${who}: ${explain(e)}${who === 'Chocolate' ? `. Toque de novo para a busca ${choc.search + 1} de 3` : ''}`, 12000);
+  if (isIos()) toast(`${who}: ${explain(e)}${who === 'Chocolate' ? `. Toque de novo para a busca ${choc.search + 1} de ${IOS_SEARCHES.length}` : ''}`, 12000);
   else if (e?.name !== 'NotFoundError') toast(`${who}: ${explain(e)}`);
 }
 async function connectNano() {
@@ -70,7 +70,7 @@ choc.on('change', render);
 choc.on('change', () => diag('chocolate ' + choc.status));
 choc.on('fail', e => diag(`chocolate falha ${e?.name || ''} ${e?.message || e}`));
 choc.on('midi', ev => diag(`chocolate midi ${ev.kind} ${ev.num} = ${ev.value} canal ${ev.ch + 1}`));
-choc.on('search', (n, label) => toast(`Busca ${n} de 3: ${label}`, 6000));
+choc.on('search', (n, label) => toast(`Busca ${n} de ${IOS_SEARCHES.length}: ${label}`, 6000));
 choc.on('press', i => fs.press(i));
 choc.on('release', i => fs.release(i));
 choc.on('lost', () => fs.cancelAll());
@@ -307,7 +307,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 6; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 7; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;

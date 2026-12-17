@@ -259,11 +259,11 @@ test('Chocolate no iPad: cada lista fechada leva à próxima busca, e a que func
     requestDevice: async o => { asked.push(o); if (!found) throw Object.assign(new Error('x'), { name: 'NotFoundError' }); return device; } } } });
   try {
     const c = new Chocolate(); c.on('search', n => labels.push(n));
-    for (let i = 0; i < 4; i++) await assert.rejects(c.choose());
+    for (let i = 0; i < 5; i++) await assert.rejects(c.choose());
     found = true; await c.choose(); await c.choose();
-    assert.deepEqual(labels, [1, 2, 3, 1, 2, 2]);
+    assert.deepEqual(labels, [1, 2, 3, 4, 1, 2, 2]);
     assert.equal(asked[0].acceptAllDevices, true);
-    assert.equal(asked[1].filters[0].namePrefix, 'FootCtrl');
+    assert.equal(asked[2].filters[0].namePrefix, 'FootCtrl');
     assert.ok(asked.every(o => o.optionalServices.length === 1 && !(o.filters && o.acceptAllDevices)));
     await wait(10); assert.equal(c.status, 'connected'); c.forget();
   } finally { if (old) Object.defineProperty(globalThis, 'navigator', old); else delete globalThis.navigator; }
