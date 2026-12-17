@@ -60,8 +60,10 @@ export class Chocolate {
   }
   forget() {
     this.wanted = false;
+    this.device?.removeEventListener('gattserverdisconnected', this.onDropped);
     try { this.device?.gatt?.disconnect(); } catch { /* já caiu */ }
     this.device = null;
+    this.emit('lost'); // solta o botão que estiver pisado
     this.setStatus('disconnected');
   }
   async loop() {
@@ -74,9 +76,11 @@ export class Chocolate {
         const ch = await (await server.getPrimaryService(MIDI_SERVICE)).getCharacteristic(MIDI_CHAR);
         ch.addEventListener('characteristicvaluechanged', this.onValue);
         await ch.startNotifications();
+        if (!this.wanted) break; // desconectado no meio
         this.setStatus('connected');
         break;
       } catch (e) {
+        if (!this.wanted) break;
         this.emit('fail', e);
         await new Promise(r => setTimeout(r, 1500));
       }

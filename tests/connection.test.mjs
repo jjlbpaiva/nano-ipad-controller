@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { NanoBle } from '../js/nano.js';
+import { Chocolate } from '../js/chocolate.js';
 import { MSG, Reassembler, parseState } from '../js/protocol.js';
 
 globalThis.localStorage ??= { setItem() {}, getItem() { return null; }, removeItem() {} };
@@ -86,4 +87,28 @@ test('estado completo do tamanho real: 21 pacotes, mais de 10 KB', () => {
   const s = parseState(out.payload);
   assert.equal(s.complete, true);
   assert.equal(s.names[63], 'Preset 63');
+});
+
+test('Chocolate: desconectar pela página não reconecta sozinho, e dá para conectar de novo', async () => {
+  let connects = 0, disconnects = 0;
+  const ch = new EventTarget(); ch.startNotifications = async () => {};
+  const device = new EventTarget(); device.id = 'choc';
+  device.gatt = {
+    connect: async () => { connects++; return { getPrimaryService: async () => ({ getCharacteristic: async () => ch }) }; },
+    disconnect() { disconnects++; device.dispatchEvent(new Event('gattserverdisconnected')); },
+  };
+  const c = new Chocolate();
+  let presses = 0;
+  c.on('press', () => presses++);
+  c.use(device); await wait(10);
+  assert.equal(c.status, 'connected');
+  c.forget(); await wait(10);
+  assert.equal(c.status, 'disconnected');
+  assert.deepEqual([connects, disconnects], [1, 1]);
+  c.use(device); await wait(10);
+  assert.equal(c.status, 'connected');
+  ch.value = new DataView(Uint8Array.from([0x80, 0x80, 0xb0, 20, 127]).buffer);
+  ch.dispatchEvent(new Event('characteristicvaluechanged'));
+  assert.equal(presses, 1);
+  c.forget();
 });

@@ -334,6 +334,7 @@ $('wNano').onclick = $('sNanoConnect').onclick = connectNano;
 $('wChoc').onclick = $('sChocConnect').onclick = connectChoc;
 $('wDemo').onclick = $('sDemo').onclick = startDemo;
 $('sNanoOff').onclick = () => { nano?.forget(); localStorage.removeItem('nano.device'); nano = null; render(); };
+$('sChocOff').onclick = () => { choc.forget(); localStorage.removeItem('choc.device'); toast('Chocolate desconectado da página'); };
 $('sLearn').onclick = () => { if (choc.status !== 'connected') return toast('Conecte o Chocolate primeiro'); hideSettings(); choc.learn(); };
 $('sMapReset').onclick = () => { choc.resetMap(); toast('Mapa padrão: CC 20 a 23'); };
 $('lcancel').onclick = () => choc.cancelLearn();
