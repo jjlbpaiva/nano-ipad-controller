@@ -179,3 +179,54 @@ test('Nano: volta depois de uma queda, mesmo se o navegador engolir a conexão, 
   assert.equal(fails, 0);
   n.forget();
 });
+
+// O Chrome no Mac esquece o aparelho 3 minutos depois do último anúncio e recusa connect() até uma nova busca.
+function forgetful(device, real) {
+  const s = { known: true, tries: 0 };
+  device.gatt.connect = async () => {
+    s.tries++;
+    if (!s.known) throw Object.assign(new Error('Bluetooth Device is no longer in range.'), { name: 'NetworkError' });
+    return real();
+  };
+  return s;
+}
+const drop = d => d.dispatchEvent(new Event('gattserverdisconnected'));
+const fakeChocolate = () => {
+  const ch = new EventTarget(); ch.startNotifications = async () => {};
+  const device = new EventTarget(); device.id = 'choc'; device.gatt = { disconnect() {} };
+  return { device, real: async () => ({ getPrimaryService: async () => ({ getCharacteristic: async () => ch }) }) };
+};
+
+test('aparelho esquecido pelo navegador: pede um toque e volta depois da lista', async () => {
+  const nano = fakeNano(), choc = fakeChocolate();
+  const cases = [
+    [new NanoBle({ settle: 10 }), nano.device, nano.device.gatt.connect, 'synced'],
+    [new Chocolate({ settle: 10 }), choc.device, choc.real, 'connected'],
+  ];
+  for (const [c, device, real, ok] of cases) {
+    const s = forgetful(device, real);
+    c.use(device); await wait(150);
+    assert.equal(c.status, ok); assert.equal(c.needsTap, false);
+    s.known = false; drop(device); await wait(60);
+    assert.equal(c.needsTap, true);
+    s.known = true; c.use(device); await wait(150); // a lista fez uma busca
+    assert.equal(c.status, ok); assert.equal(c.needsTap, false);
+    c.forget();
+  }
+});
+
+test('aparelho esquecido, com watchAdvertisements: volta sem toque', async () => {
+  const { device, real } = fakeChocolate(), s = forgetful(device, real);
+  let watching = 0;
+  device.watchAdvertisements = async ({ signal }) => {
+    watching++; signal.addEventListener('abort', () => watching--);
+    setTimeout(() => { s.known = true; device.dispatchEvent(new Event('advertisementreceived')); }, 40);
+  };
+  const c = new Chocolate({ settle: 10 });
+  let asked = false; c.on('change', () => { asked ||= c.needsTap; });
+  c.use(device); await wait(20);
+  s.known = false; drop(device); await wait(150);
+  assert.equal(c.status, 'connected');
+  assert.equal(asked, false); assert.equal(watching, 0);
+  c.forget();
+});

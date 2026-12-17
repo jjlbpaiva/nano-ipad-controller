@@ -1,0 +1,31 @@
+// Ajudas para reconectar por Web Bluetooth (usadas pela Nano e pelo Chocolate).
+//
+// O Chrome no Mac esquece um aparelho que não anuncia há 3 minutos (BluetoothAdapter::RemoveTimedOutDevices).
+// Conectado, ele não anuncia; então, se cair depois disso, o Chrome o esquece em até meio segundo: cancela em
+// silêncio uma conexão feita na hora (connect() nunca responde) e recusa as seguintes com "no longer in range".
+// Só uma nova busca o traz de volta: watchAdvertisements(), se o navegador tiver, ou a lista, que exige um toque.
+// Visto em 17/12/2026.
+
+export const SETTLE_MS = 1000; // pausa depois da queda, para a resposta do navegador já ser a definitiva
+export const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+export function within(promise, ms) {
+  let t;
+  const limit = new Promise((_, no) => { t = setTimeout(() => no(Object.assign(new Error(`sem resposta em ${ms / 1000} s`), { timeout: true })), ms); });
+  return Promise.race([promise, limit]).finally(() => clearTimeout(t));
+}
+
+export const forgotten = e => e?.name === 'NetworkError' && /no longer in range/i.test(e.message || '');
+export const canWatch = device => typeof device?.watchAdvertisements === 'function';
+
+// Espera o aparelho anunciar de novo. Volta true se ele apareceu.
+export async function seen(device, ms) {
+  const stop = new AbortController();
+  let heard;
+  const advert = new Promise(yes => { heard = () => yes(true); device.addEventListener('advertisementreceived', heard); });
+  try {
+    await device.watchAdvertisements({ signal: stop.signal });
+    return await within(advert, ms);
+  } catch { return false; }
+  finally { device.removeEventListener('advertisementreceived', heard); stop.abort(); }
+}

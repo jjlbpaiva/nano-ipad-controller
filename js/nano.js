@@ -8,6 +8,7 @@
 //   synced        o estado que está na tela veio da Nano
 //   error         a Nano não respondeu ou respondeu quebrado depois das novas tentativas
 
+import { SETTLE_MS, sleep, within, forgotten, canWatch, seen } from './ble.js';
 import { UUID, MSG, PRESETS, frame, Reassembler, parseState, parsePresetChange, parseTuner, fieldVarint,
   fullStateRequest, currentStateRequest, presetChange, presetChangeAck, fxBypass, tunerMode } from './protocol.js';
 
@@ -15,15 +16,7 @@ const REPLY_MS = 4000;   // sem nenhum pacote da Nano por 4 s, pede de novo (pro
                          // mais que isso num Bluetooth ruim: cada pacote que chega renova a espera.
 const RETRIES = 3;
 const STEP_MS = 20000;   // cada etapa depois de conectar; sem isso, uma etapa que não responde trava a busca para sempre
-// Depois de uma queda, o Chrome ainda está encerrando a conexão antiga e cancela em silêncio uma nova feita na
-// mesma hora: connect() nunca responde (visto em 17/12/2026). Por isso a pausa, e uma nova tentativa de tempos em tempos.
-const SETTLE_MS = 1000, CONNECT_MS = 20000;
-
-function within(promise, ms = STEP_MS) {
-  let t;
-  return Promise.race([promise, new Promise((_, no) => { t = setTimeout(() => no(Object.assign(new Error(`sem resposta em ${ms / 1000} s`), { timeout: true })), ms); })])
-    .finally(() => clearTimeout(t));
-}
+const CONNECT_MS = 20000;
 
 function emptyState() {
   return { preset: 0, names: Array(PRESETS).fill(''), namesLoaded: false, slots: [0, 0, 0, 0], fxOn: null,
@@ -157,6 +150,7 @@ export class NanoBle extends NanoBase {
   constructor({ settle = SETTLE_MS, connect = CONNECT_MS } = {}) {
     super();
     this.settleMs = settle; this.connectMs = connect;
+    this.needsTap = false; // o navegador esqueceu a Nano: só volta escolhendo na lista
     this.device = null; this.char = null; this.rx = new Reassembler();
     this.queue = Promise.resolve(); this.wanted = false; this.searchSince = 0;
     // Sempre as mesmas funções: addEventListener ignora repetições. Com uma função nova a cada reconexão, o mesmo
@@ -191,7 +185,7 @@ export class NanoBle extends NanoBase {
     this.wanted = false;
     this.device?.removeEventListener('gattserverdisconnected', this.onDropped);
     try { this.device?.gatt?.disconnect(); } catch { /* já caiu */ }
-    this.device = null; this.char = null;
+    this.device = null; this.char = null; this.needsTap = false;
     clearTimeout(this.replyTimer);
     this.setStatus('disconnected');
   }
@@ -202,6 +196,7 @@ export class NanoBle extends NanoBase {
     if (this.tunerOn) { this.tunerOn = false; this.emit('tuner', null); }
     if (this.wanted) this.loop(this.settleMs); else this.setStatus('disconnected');
   }
+  setNeedsTap(v) { if (v !== this.needsTap) { this.needsTap = v; this.emit('change'); } }
   // Procura até achar: a Nano só aparece por ~10-17 s depois de ligar ou de cair (docs/09 do projeto anterior);
   // fora disso, modo de pareamento (EXIT + CAPTURE por 1 s).
   async loop(pause = 0) {
@@ -209,7 +204,7 @@ export class NanoBle extends NanoBase {
     this.looping = true;
     this.searchSince = Date.now();
     this.setStatus('searching');
-    if (pause) await new Promise(r => setTimeout(r, pause));
+    if (pause) await sleep(pause);
     while (this.wanted && !this.char) {
       this.setStatus('searching');
       let step = 'conectar';
@@ -219,26 +214,30 @@ export class NanoBle extends NanoBase {
         begin('conectar');
         // Fica esperando a Nano aparecer; sem resposta, solta e tenta de novo, sem mostrar erro.
         const server = await within(this.device.gatt.connect(), this.connectMs);
+        this.setNeedsTap(false);
         begin('serviço');
         let service = null, why = null;
-        for (const uuid of UUID.services) { try { service = await within(server.getPrimaryService(uuid)); break; } catch (e) { why ??= e; } }
+        for (const uuid of UUID.services) { try { service = await within(server.getPrimaryService(uuid), STEP_MS); break; } catch (e) { why ??= e; } }
         if (!service) throw why;
         begin('características');
-        const notify = await within(service.getCharacteristic(UUID.notify));
-        const write = await within(service.getCharacteristic(UUID.write));
+        const notify = await within(service.getCharacteristic(UUID.notify), STEP_MS);
+        const write = await within(service.getCharacteristic(UUID.write), STEP_MS);
         begin('avisos');
         notify.addEventListener('characteristicvaluechanged', this.onNotify);
-        await within(notify.startNotifications());
+        await within(notify.startNotifications(), STEP_MS);
         begin('leitura');
         this.char = write;
         this.retries = 0;
         this.request(!this.state.namesLoaded);
       } catch (e) {
         this.char = null;
-        if (!(step === 'conectar' && e?.timeout)) this.emit('fail', step, e);
+        const gone = forgotten(e), device = this.device;
+        if (!(step === 'conectar' && (e?.timeout || gone))) this.emit('fail', step, e);
         try { this.device?.gatt?.disconnect(); } catch { /* já caiu */ } // recomeça do zero
+        if (!this.wanted) break;
         this.setStatus('searching');
-        await new Promise(r => setTimeout(r, this.settleMs));
+        const back = gone && canWatch(device) && await seen(device, this.connectMs);
+        if (!back) { this.setNeedsTap(gone); await sleep(this.settleMs); }
       }
     }
     this.looping = false;

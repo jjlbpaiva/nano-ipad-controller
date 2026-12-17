@@ -9,19 +9,12 @@
 // Qualquer outro mapa se ensina na página ("Aprender botões"). Nota (Note On/Off) também serve.
 // Program Change não diz quando o pé sai: vale como toque curto, sem segurar.
 
+import { SETTLE_MS, sleep, within, forgotten, canWatch, seen } from './ble.js';
 import { MIDI_SERVICE, MIDI_CHAR, parseBleMidi } from './blemidi.js';
 
 export const DEFAULT_MAP = [20, 21, 22, 23].map(n => ({ kind: 'cc', num: n, ch: -1 }));
 
-// Depois de uma queda, o Chrome ainda está encerrando a conexão antiga e cancela em silêncio uma nova
-// feita na mesma hora: connect() nunca responde (visto em 17/12/2026). Por isso a pausa e o limite.
-const SETTLE_MS = 1000, CONNECT_MS = 10000, SETUP_MS = 20000;
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-function within(promise, ms) {
-  let t;
-  const limit = new Promise((_, no) => { t = setTimeout(() => no(new Error(`sem resposta em ${ms / 1000} s`)), ms); });
-  return Promise.race([promise, limit]).finally(() => clearTimeout(t));
-}
+const CONNECT_MS = 10000, SETUP_MS = 20000;
 
 export class Chocolate {
   constructor({ settle = SETTLE_MS, connect = CONNECT_MS } = {}) {
@@ -29,6 +22,7 @@ export class Chocolate {
     this.listeners = {};
     this.status = 'disconnected';
     this.device = null; this.wanted = false;
+    this.needsTap = false; // o navegador esqueceu o aparelho: só volta escolhendo na lista
     this.map = load('choc.map') || DEFAULT_MAP;
     this.learning = -1; // índice do botão sendo ensinado
     this.exp = null;    // última posição do pedal de expressão (0-127), se chegou
@@ -42,7 +36,8 @@ export class Chocolate {
   }
   on(ev, fn) { (this.listeners[ev] ??= []).push(fn); return this; }
   emit(ev, ...a) { (this.listeners[ev] || []).forEach(fn => fn(...a)); }
-  setStatus(s) { if (s !== this.status) { this.status = s; this.emit('change'); } }
+  setStatus(s) { if (s !== 'searching') this.setNeedsTap(false); if (s !== this.status) { this.status = s; this.emit('change'); } }
+  setNeedsTap(v) { if (v !== this.needsTap) { this.needsTap = v; this.emit('change'); } }
 
   async choose() {
     // O Chocolate (FootCtrlPlus) não anuncia o serviço MIDI, só o de teclado/mouse:
@@ -93,7 +88,9 @@ export class Chocolate {
         if (!this.wanted) break;
         this.emit('fail', e);
         try { device.gatt.disconnect(); } catch { /* já caiu */ } // solta a tentativa presa
-        await sleep(this.settleMs);
+        const gone = forgotten(e);
+        const back = gone && canWatch(device) && await seen(device, CONNECT_MS);
+        if (!back) { this.setNeedsTap(gone); await sleep(this.settleMs); }
       }
     }
     this.looping = false;

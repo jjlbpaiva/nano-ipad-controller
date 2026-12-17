@@ -162,10 +162,10 @@ function render() {
   // topo
   const cn = $('chipNano');
   cn.className = 'chip ' + (nano?.demo && status === 'synced' ? 'demo' : status);
-  cn.querySelector('.v').textContent = nano?.demo && status === 'synced' ? 'DEMO' : NANO_LABEL[status];
+  cn.querySelector('.v').textContent = nano?.demo && status === 'synced' ? 'DEMO' : nano?.needsTap ? 'RECONECTAR' : NANO_LABEL[status];
   const cc = $('chipChoc');
   cc.className = 'chip ' + choc.status;
-  cc.querySelector('.v').textContent = CHOC_LABEL[choc.status];
+  cc.querySelector('.v').textContent = choc.needsTap ? 'RECONECTAR' : CHOC_LABEL[choc.status];
   $('modeTag').textContent = mode === 'presets' ? 'PRESETS' : 'EFEITOS';
   app.className = 'mode-' + mode + (browseBank !== null ? ' browsing-bank' : '');
 
@@ -186,7 +186,7 @@ function render() {
   $('edited').hidden = !(has && st.dirty);
   $('syncPill').hidden = !(status === 'syncing' && has);
   const nameEl = $('pname');
-  const name = has ? presetName(p) || `Preset ${p}` : status === 'searching' || status === 'connecting' ? (nano.step === 'conectar' ? 'Segure EXIT + CAPTURE na Nano' : 'Conectando…') : status === 'syncing' ? 'Lendo a Nano…' : '—';
+  const name = has ? presetName(p) || `Preset ${p}` : status === 'searching' || status === 'connecting' ? (nano.needsTap ? 'Segure EXIT + CAPTURE e toque em NANO' : nano.step === 'conectar' ? 'Segure EXIT + CAPTURE na Nano' : 'Conectando…') : status === 'syncing' ? 'Lendo a Nano…' : '—';
   if (nameEl.firstChild.textContent !== name) {
     nameEl.firstChild.textContent = name;
     if (has && p !== lastPreset) { nameEl.classList.remove('flash'); void nameEl.offsetWidth; nameEl.classList.add('flash'); }
@@ -328,6 +328,9 @@ setInterval(tick, 1000); tick();
 // ---------- botões ----------
 $('gear').onclick = showSettings;
 document.querySelectorAll('[data-open=settings]').forEach(b => (b.onclick = showSettings));
+// Quando o navegador esqueceu o aparelho, o toque abre direto a lista dele.
+$('chipNano').onclick = () => (nano?.needsTap ? connectNano() : showSettings());
+$('chipChoc').onclick = () => (choc.needsTap ? connectChoc() : showSettings());
 $('closeSettings').onclick = hideSettings;
 $('settings').addEventListener('pointerdown', e => { if (e.target.id === 'settings') hideSettings(); });
 $('wNano').onclick = $('sNanoConnect').onclick = connectNano;
