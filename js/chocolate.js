@@ -62,13 +62,6 @@ export class Chocolate {
     const device = await pick([{ namePrefix: 'FootCtrl' }, { services: [MIDI_SERVICE] }], [MIDI_SERVICE]);
     this.use(device);
   }
-  async reuse(id) {
-    if (!navigator.bluetooth?.getDevices) return false;
-    const d = (await navigator.bluetooth.getDevices()).find(x => x.id === id);
-    if (!d) return false;
-    this.use(d);
-    return true;
-  }
   use(device) {
     if (this.device && this.device !== device) this.forget();
     this.device = device; this.wanted = true;

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { NanoBle } from '../js/nano.js';
 import { Chocolate } from '../js/chocolate.js';
-import { isIos, pick, explain } from '../js/ble.js';
+import { isIos, pick, explain, recall } from '../js/ble.js';
 import { MSG, Reassembler, parseState } from '../js/protocol.js';
 
 globalThis.localStorage ??= { setItem() {}, getItem() { return null; }, removeItem() {} };
@@ -266,5 +266,22 @@ test('Chocolate no iPad: cada lista fechada leva à próxima busca, e a que func
     assert.equal(asked[1].filters[0].namePrefix, 'FootCtrl');
     assert.ok(asked.every(o => o.optionalServices.length === 1 && !(o.filters && o.acceptAllDevices)));
     await wait(10); assert.equal(c.status, 'connected'); c.forget();
+  } finally { if (old) Object.defineProperty(globalThis, 'navigator', old); else delete globalThis.navigator; }
+});
+
+test('lembrar o aparelho depois de recarregar: pelo id, pelo nome, com lista atrasada ou sem suporte', async () => {
+  const old = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const use = bluetooth => Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { bluetooth } });
+  const nano = { id: 'a', name: 'Neural DSP Nano Cortex' }, choc = { id: 'b', name: 'FootCtrlPlus' }, quick = { gap: 5 };
+  try {
+    use({ getDevices: async () => [choc, nano] });
+    assert.equal(await recall('a', ['X'], quick), nano);
+    assert.equal(await recall('id-antigo', ['FootCtrl'], quick), choc);
+    assert.equal(await recall(null, ['FootCtrl'], quick), null);
+    let calls = 0;
+    use({ getDevices: async () => { calls++; if (calls === 1) throw new Error('cedo'); return calls < 3 ? [] : [nano]; } });
+    assert.equal(await recall('a', [], quick), nano);
+    assert.equal(await recall('a', [], { ...quick, stop: () => true }), null);
+    use({}); assert.equal(await recall('a', ['Neural'], quick), null);
   } finally { if (old) Object.defineProperty(globalThis, 'navigator', old); else delete globalThis.navigator; }
 });

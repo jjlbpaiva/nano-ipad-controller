@@ -39,3 +39,18 @@ export const pick = (filters, optionalServices) => navigator.bluetooth.requestDe
 
 // O Bluefy pode recusar com um número solto ou sem mensagem; aqui vira sempre um texto que dá para ler num print.
 export const explain = e => (e && typeof e === 'object' ? [e.name, e.message].filter(Boolean).join(': ') || 'erro sem mensagem' : `código ${e}`);
+
+// Procura, entre os aparelhos que o navegador ainda autoriza, o escolhido antes: pelo id e, se o id mudou, pelo nome.
+// Logo depois de carregar a página a relação pode vir vazia, então tenta algumas vezes. `stop` desiste no meio.
+export async function recall(id, prefixes, { tries = 5, gap = 1000, stop = () => false } = {}) {
+  if (!id || typeof navigator.bluetooth?.getDevices !== 'function') return null;
+  for (let i = 0; i < tries && !stop(); i++) {
+    if (i) await sleep(gap);
+    try {
+      const list = [...await within(navigator.bluetooth.getDevices(), 5000)];
+      const d = list.find(x => x.id === id) || list.find(x => prefixes.some(p => x.name?.startsWith(p)));
+      if (d && !stop()) return d;
+    } catch { /* tenta de novo */ }
+  }
+  return null;
+}

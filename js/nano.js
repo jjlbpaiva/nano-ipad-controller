@@ -18,6 +18,8 @@ const RETRIES = 3;
 const STEP_MS = 20000;   // cada etapa depois de conectar; sem isso, uma etapa que não responde trava a busca para sempre
 const CONNECT_MS = 20000;
 
+export const NANO_NAMES = ['Neural DSP', 'Nano Cortex'];
+
 function emptyState() {
   return { preset: 0, names: Array(PRESETS).fill(''), namesLoaded: false, slots: [0, 0, 0, 0], fxOn: null,
     fxType: null, dirty: false, capture: '', cab: '', firmware: '', tunerHz: 440, tunerMuted: false };
@@ -162,16 +164,8 @@ export class NanoBle extends NanoBase {
 
   async choose() { // precisa de um toque do usuário
     // Só a Nano na lista. Ela se chama "Neural DSP Nano Cortex" e o nome não muda.
-    const device = await pick([{ namePrefix: 'Neural DSP' }, { namePrefix: 'Nano Cortex' }], UUID.services);
+    const device = await pick(NANO_NAMES.map(namePrefix => ({ namePrefix })), UUID.services);
     this.use(device);
-  }
-  async reuse(id) { // Nano escolhida antes (se o navegador deixar)
-    if (!navigator.bluetooth?.getDevices) return false;
-    const list = await navigator.bluetooth.getDevices();
-    const d = list.find(x => x.id === id);
-    if (!d) return false;
-    this.use(d);
-    return true;
   }
   use(device) {
     if (this.device && this.device !== device) this.forget();

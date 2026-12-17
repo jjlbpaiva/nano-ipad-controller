@@ -1,6 +1,6 @@
 // Nano Stage: a tela de palco. Chocolate (4 botões) -> esta página -> Nano Cortex, tudo por Bluetooth.
-import { isIos, explain } from './ble.js';
-import { NanoBle, NanoDemo } from './nano.js';
+import { isIos, explain, recall } from './ble.js';
+import { NanoBle, NANO_NAMES, NanoDemo } from './nano.js';
 import { Chocolate } from './chocolate.js';
 import { Footswitches } from './footswitch.js';
 import { FX_MODELS } from './fx-models.js';
@@ -162,6 +162,11 @@ const CHOC_LABEL = { disconnected: 'DESCONECTADO', searching: 'PROCURANDO', conn
 const modelName = t => (t ? FX_MODELS[t]?.[0] ?? `Modelo ${t}` : '');
 const presetName = n => (nanoState()?.names[n - 1] || '').trim();
 
+// Aparelhos da última vez que só voltam com um toque na lista.
+const askTap = new Set(), demoAsked = new URLSearchParams(location.search).has('demo');
+const tapNano = () => nano?.needsTap || (!nano?.device && !nano?.demo && askTap.has('nano.device') && !!localStorage.getItem('nano.device'));
+const tapChoc = () => choc.needsTap || (!choc.device && askTap.has('choc.device') && !!localStorage.getItem('choc.device'));
+
 function render() {
   const st = nanoState();
   const status = nano?.status || 'disconnected';
@@ -169,10 +174,10 @@ function render() {
   // topo
   const cn = $('chipNano');
   cn.className = 'chip ' + (nano?.demo && status === 'synced' ? 'demo' : status);
-  cn.querySelector('.v').textContent = nano?.demo && status === 'synced' ? 'DEMO' : nano?.needsTap ? 'RECONECTAR' : NANO_LABEL[status];
+  cn.querySelector('.v').textContent = nano?.demo && status === 'synced' ? 'DEMO' : tapNano() ? 'RECONECTAR' : NANO_LABEL[status];
   const cc = $('chipChoc');
   cc.className = 'chip ' + choc.status;
-  cc.querySelector('.v').textContent = choc.needsTap ? 'RECONECTAR' : CHOC_LABEL[choc.status];
+  cc.querySelector('.v').textContent = tapChoc() ? 'RECONECTAR' : CHOC_LABEL[choc.status];
   $('modeTag').textContent = mode === 'presets' ? 'PRESETS' : 'EFEITOS';
   app.className = 'mode-' + mode + (browseBank !== null ? ' browsing-bank' : '');
 
@@ -281,7 +286,7 @@ function renderSettings() {
   $('sChoc').textContent = CHOC_LABEL[choc.status][0] + CHOC_LABEL[choc.status].slice(1).toLowerCase();
 }
 function buildSettings() {
-  $('about').textContent = `Versão ${VERSION} · Bluetooth para páginas: ${navigator.bluetooth ? 'sim' : 'não'} · ${isIos() ? (/Bluefy/i.test(navigator.userAgent) ? 'Bluefy' : 'iPad/iPhone') : 'computador'}`;
+  $('about').textContent = `Versão ${VERSION} · Bluetooth para páginas: ${navigator.bluetooth ? 'sim' : 'não'} · Lembra aparelhos: ${navigator.bluetooth?.getDevices ? 'sim' : 'não'} · ${isIos() ? (/Bluefy/i.test(navigator.userAgent) ? 'Bluefy' : 'iPad/iPhone') : 'computador'}`;
   $('slotPick').innerHTML = [0, 1, 2, 3].map(i => `<label>FS${i + 1}<select data-i="${i}">${SLOT_NAMES.map((n, s) => `<option value="${s}">${n}</option>`).join('')}</select></label>`).join('');
   $('slotPick').querySelectorAll('select').forEach(sel => {
     sel.value = prefs.stompSlots[sel.dataset.i];
@@ -302,7 +307,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 5; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 6; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;
@@ -338,15 +343,15 @@ setInterval(tick, 1000); tick();
 $('gear').onclick = showSettings;
 document.querySelectorAll('[data-open=settings]').forEach(b => (b.onclick = showSettings));
 // Quando o navegador esqueceu o aparelho, o toque abre direto a lista dele.
-$('chipNano').onclick = () => (nano?.needsTap ? connectNano() : showSettings());
-$('chipChoc').onclick = () => (choc.needsTap ? connectChoc() : showSettings());
+$('chipNano').onclick = () => (tapNano() ? connectNano() : showSettings());
+$('chipChoc').onclick = () => (tapChoc() ? connectChoc() : showSettings());
 $('closeSettings').onclick = hideSettings;
 $('settings').addEventListener('pointerdown', e => { if (e.target.id === 'settings') hideSettings(); });
 $('wNano').onclick = $('sNanoConnect').onclick = connectNano;
 $('wChoc').onclick = $('sChocConnect').onclick = connectChoc;
 $('wDemo').onclick = $('sDemo').onclick = startDemo;
 $('sNanoOff').onclick = () => { nano?.forget(); localStorage.removeItem('nano.device'); nano = null; render(); };
-$('sChocOff').onclick = () => { choc.forget(); localStorage.removeItem('choc.device'); toast('Chocolate desconectado da página'); };
+$('sChocOff').onclick = () => { localStorage.removeItem('choc.device'); choc.forget(); render(); toast('Chocolate desconectado da página'); };
 $('sLearn').onclick = () => { if (choc.status !== 'connected') return toast('Conecte o Chocolate primeiro'); hideSettings(); choc.learn(); };
 $('sMapReset').onclick = () => { choc.resetMap(); toast('Mapa padrão: CC 20 a 23'); };
 $('lcancel').onclick = () => choc.cancelLearn();
@@ -359,16 +364,18 @@ $('sFull').onclick = async () => { // webkit*: nome antigo, usado por navegadore
 
 if (!navigator.bluetooth) { $('noBt').hidden = false; $('wNano').disabled = $('wChoc').disabled = true; $('wNano').style.opacity = $('wChoc').style.opacity = .4; }
 
-// Reconecta sozinho o que foi escolhido antes, se o navegador deixar (getDevices).
-(async () => {
-  try {
-    const nid = localStorage.getItem('nano.device');
-    if (nid && NanoBle.available()) { const n = new NanoBle(); if (await n.reuse(nid)) attachNano(n); }
-    const cid = localStorage.getItem('choc.device');
-    if (cid) await choc.reuse(cid);
-  } catch { /* sem permissão guardada: o usuário conecta de novo */ }
-})();
-if (new URLSearchParams(location.search).has('demo')) startDemo();
+// Ao abrir, volta sozinho para os aparelhos da última vez, se o navegador deixar (getDevices). Cada um por si:
+// um que não volta não atrapalha o outro. Se o navegador não deixar, o aviso no topo vira RECONECTAR (um toque).
+async function restore(key, prefixes, busy, start) {
+  const id = localStorage.getItem(key);
+  if (!id || demoAsked) return;
+  const device = await recall(id, prefixes, { stop: () => busy() || !localStorage.getItem(key) });
+  if (device) start(device); else if (!busy()) askTap.add(key);
+  render();
+}
+restore('nano.device', NANO_NAMES, () => !!(nano?.device || nano?.demo), d => { const n = new NanoBle(); attachNano(n); n.use(d); });
+restore('choc.device', ['FootCtrl'], () => !!choc.device, d => choc.use(d));
+if (demoAsked) startDemo();
 
 buildSettings();
 render();
