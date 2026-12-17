@@ -112,3 +112,16 @@ test('Chocolate: desconectar pela página não reconecta sozinho, e dá para con
   assert.equal(presses, 1);
   c.forget();
 });
+
+test('Chocolate: a lista não filtra pelo serviço MIDI, que ele não anuncia', async () => {
+  const calls = [];
+  const old = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const nope = Object.assign(new Error('cancelado'), { name: 'NotFoundError' });
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { bluetooth: { requestDevice: async o => { calls.push(o); throw nope; } } } });
+  try { await assert.rejects(new Chocolate().choose(), { name: 'NotFoundError' }); }
+  finally { if (old) Object.defineProperty(globalThis, 'navigator', old); else delete globalThis.navigator; }
+  assert.equal(calls.length, 1); // cancelar não abre outra lista
+  assert.equal(calls[0].acceptAllDevices, true);
+  assert.equal(calls[0].filters, undefined);
+  assert.equal(calls[0].optionalServices.length, 1);
+});
