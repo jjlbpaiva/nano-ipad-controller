@@ -9,11 +9,18 @@
 // Qualquer outro mapa se ensina na página ("Aprender botões"). Nota (Note On/Off) também serve.
 // Program Change não diz quando o pé sai: vale como toque curto, sem segurar.
 
-import { SETTLE_MS, sleep, within, forgotten, canWatch, seen, pick } from './ble.js';
+import { SETTLE_MS, sleep, within, forgotten, canWatch, seen, pick, isIos } from './ble.js';
 import { MIDI_SERVICE, MIDI_CHAR, parseBleMidi } from './blemidi.js';
 
 export const DEFAULT_MAP = [20, 21, 22, 23].map(n => ({ kind: 'cc', num: n, ch: -1 }));
 
+// No iPad o Chocolate pode não aparecer na lista completa (17/12/2026): ele só se anuncia como teclado/mouse e o nome
+// vem numa segunda resposta. Cada vez que a lista é fechada sem escolha, o próximo toque procura de outro jeito.
+export const IOS_SEARCHES = [
+  { label: 'todos os aparelhos', options: { acceptAllDevices: true } },
+  { label: 'pelo nome', options: { filters: [{ namePrefix: 'FootCtrl' }] } },
+  { label: 'teclado/mouse', options: { filters: [{ services: ['00001812-0000-1000-8000-00805f9b34fb'] }] } },
+];
 const CONNECT_MS = 10000, SETUP_MS = 20000;
 
 export class Chocolate {
@@ -24,6 +31,7 @@ export class Chocolate {
     this.device = null; this.wanted = false;
     this.needsTap = false; // o navegador esqueceu o aparelho: só volta escolhendo na lista
     this.map = load('choc.map') || DEFAULT_MAP;
+    this.search = 0;    // busca a usar no iPad (IOS_SEARCHES)
     this.learning = -1; // índice do botão sendo ensinado
     this.exp = null;    // última posição do pedal de expressão (0-127), se chegou
     this.expCc = load('choc.expcc');
@@ -40,6 +48,15 @@ export class Chocolate {
   setNeedsTap(v) { if (v !== this.needsTap) { this.needsTap = v; this.emit('change'); } }
 
   async choose() {
+    if (isIos()) {
+      const i = this.search, s = IOS_SEARCHES[i];
+      this.search = (i + 1) % IOS_SEARCHES.length; // se não achar, o próximo toque usa a seguinte
+      this.emit('search', i + 1, s.label);
+      const device = await navigator.bluetooth.requestDevice({ ...s.options, optionalServices: [MIDI_SERVICE] });
+      this.search = i; // esta funcionou
+      this.use(device);
+      return;
+    }
     // O Chocolate (FootCtrlPlus) não anuncia o serviço MIDI, só o de teclado/mouse:
     // filtrar só por MIDI deixa a lista vazia. Filtra pelo nome.
     const device = await pick([{ namePrefix: 'FootCtrl' }, { services: [MIDI_SERVICE] }], [MIDI_SERVICE]);

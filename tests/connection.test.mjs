@@ -249,3 +249,22 @@ test('no iPad a lista mostra todos os aparelhos; no Mac, só o certo', async () 
   assert.equal(explain({}), 'erro sem mensagem');
   assert.equal(explain(new TypeError('x')), 'TypeError: x');
 });
+
+test('Chocolate no iPad: cada lista fechada leva à próxima busca, e a que funcionou fica', async () => {
+  const asked = [], labels = [], { device, real } = fakeChocolate();
+  device.gatt.connect = real;
+  let found = false;
+  const old = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent: 'iPad', bluetooth: {
+    requestDevice: async o => { asked.push(o); if (!found) throw Object.assign(new Error('x'), { name: 'NotFoundError' }); return device; } } } });
+  try {
+    const c = new Chocolate(); c.on('search', n => labels.push(n));
+    for (let i = 0; i < 4; i++) await assert.rejects(c.choose());
+    found = true; await c.choose(); await c.choose();
+    assert.deepEqual(labels, [1, 2, 3, 1, 2, 2]);
+    assert.equal(asked[0].acceptAllDevices, true);
+    assert.equal(asked[1].filters[0].namePrefix, 'FootCtrl');
+    assert.ok(asked.every(o => o.optionalServices.length === 1 && !(o.filters && o.acceptAllDevices)));
+    await wait(10); assert.equal(c.status, 'connected'); c.forget();
+  } finally { if (old) Object.defineProperty(globalThis, 'navigator', old); else delete globalThis.navigator; }
+});

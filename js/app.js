@@ -46,7 +46,7 @@ const nanoReady = () => !!nano && nano.ready;
 
 // Fechar a lista não é erro. No iPad, mostra mesmo assim: lá não há registro para consultar.
 function pickFailed(who, e) {
-  if (isIos()) toast(`${who}: ${explain(e)}`, 12000);
+  if (isIos()) toast(`${who}: ${explain(e)}${who === 'Chocolate' ? `. Toque de novo para a busca ${choc.search + 1} de 3` : ''}`, 12000);
   else if (e?.name !== 'NotFoundError') toast(`${who}: ${explain(e)}`);
 }
 async function connectNano() {
@@ -70,6 +70,7 @@ choc.on('change', render);
 choc.on('change', () => diag('chocolate ' + choc.status));
 choc.on('fail', e => diag(`chocolate falha ${e?.name || ''} ${e?.message || e}`));
 choc.on('midi', ev => diag(`chocolate midi ${ev.kind} ${ev.num} = ${ev.value} canal ${ev.ch + 1}`));
+choc.on('search', (n, label) => toast(`Busca ${n} de 3: ${label}`, 6000));
 choc.on('press', i => fs.press(i));
 choc.on('release', i => fs.release(i));
 choc.on('lost', () => fs.cancelAll());
@@ -301,7 +302,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 3; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 4; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;

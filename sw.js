@@ -1,5 +1,5 @@
 // Guarda a página no aparelho para abrir sem internet no palco (onde o navegador permitir).
-const CACHE = 'nano-stage-v3';
+const CACHE = 'nano-stage-v4';
 const FILES = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/nano.js', 'js/protocol.js', 'js/chocolate.js', 'js/ble.js',
   'js/blemidi.js', 'js/footswitch.js', 'js/fx-models.js', 'fonts/BarlowCondensed-Medium.ttf',
   'fonts/BarlowCondensed-SemiBold.ttf', 'icon.svg', 'icon-180.png', 'manifest.webmanifest'];
