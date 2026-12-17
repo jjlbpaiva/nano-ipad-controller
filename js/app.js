@@ -338,7 +338,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 12; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 13; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;
@@ -387,11 +387,15 @@ $('sLearn').onclick = () => { if (choc.status !== 'connected') return toast('Con
 $('sMapReset').onclick = () => { choc.resetMap(); toast('Mapa padrão: CC 20 a 23'); };
 $('lcancel').onclick = () => choc.cancelLearn();
 $('sUpdate').onclick = () => { location.href = 'atualizar.html?t=' + Date.now(); };
+// O Bluefy não deixa a página esconder as barras; quem esconde é o menu dele (docs/ios.md do projeto openhammy/openHammy).
+const FULL_TIP = 'No Bluefy: toque no menu ≡, embaixo à direita, e em “Enable full screen mode” (modo tela cheia).';
 $('sFull').onclick = async () => { // webkit*: nome antigo, usado por navegadores do iPad
   const el = document.documentElement, on = document.fullscreenElement || document.webkitFullscreenElement;
   const go = on ? document.exitFullscreen || document.webkitExitFullscreen : el.requestFullscreen || el.webkitRequestFullscreen;
-  if (!go) return toast('Este navegador não deixa a página abrir em tela cheia', 6000);
-  try { await go.call(on ? document : el); if (!on) hideSettings(); } catch (e) { toast('Tela cheia recusada: ' + explain(e), 6000); }
+  if (!go) return isIos() ? toast(FULL_TIP, 15000) : toast('Este navegador não deixa a página abrir em tela cheia', 6000);
+  try { await go.call(on ? document : el); if (!on) hideSettings(); } catch (e) { if (isIos()) toast(FULL_TIP, 15000); else toast('Tela cheia recusada: ' + explain(e), 6000); }
+  // No iPad o pedido pode ser aceito sem efeito: se nada mudou, ensina o caminho do Bluefy.
+  if (isIos() && !on) setTimeout(() => { if (!document.fullscreenElement && !document.webkitFullscreenElement) toast(FULL_TIP, 15000); }, 800);
 };
 
 if (!navigator.bluetooth) { $('noBt').hidden = false; $('wNano').disabled = $('wChoc').disabled = true; $('wNano').style.opacity = $('wChoc').style.opacity = .4; }
