@@ -38,6 +38,9 @@ export function frame(type, payload) {
   return f;
 }
 
+// O estado completo passa de 10 KB (21 pacotes na Nano do Jota). Mesmo limite do aplicativo nativo.
+const MAX_MESSAGE = 64 * 1024;
+
 // Junta os pacotes de notificação; devolve {type, payload} quando a mensagem fecha.
 export class Reassembler {
   constructor() { this.buf = []; this.active = false; }
@@ -47,7 +50,7 @@ export class Reassembler {
     const flags = p[1];
     if (flags & 0x40) { this.buf = []; this.active = true; }
     if (!this.active) return null;
-    if (this.buf.length + p.length - 2 > 8192) { this.active = false; this.buf = []; return null; }
+    if (this.buf.length + p.length - 2 > MAX_MESSAGE) { this.active = false; this.buf = []; return null; }
     for (let i = 2; i < p.length; i++) this.buf.push(p[i]);
     if (!(flags & 0x80)) return null;
     this.active = false;

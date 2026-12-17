@@ -11,8 +11,16 @@
 import { UUID, MSG, PRESETS, frame, Reassembler, parseState, parsePresetChange, parseTuner, fieldVarint,
   fullStateRequest, currentStateRequest, presetChange, presetChangeAck, fxBypass, tunerMode } from './protocol.js';
 
-const REPLY_MS = 2000;   // resposta de estado esperada em até 2 s (proposta)
+const REPLY_MS = 4000;   // sem nenhum pacote da Nano por 4 s, pede de novo (proposta). O estado completo pode levar
+                         // mais que isso num Bluetooth ruim: cada pacote que chega renova a espera.
 const RETRIES = 3;
+const STEP_MS = 20000;   // cada etapa depois de conectar; sem isso, uma etapa que não responde trava a busca para sempre
+
+function within(promise, ms = STEP_MS) {
+  let t;
+  return Promise.race([promise, new Promise((_, no) => { t = setTimeout(() => no(new Error(`sem resposta em ${ms / 1000} s`)), ms); })])
+    .finally(() => clearTimeout(t));
+}
 
 function emptyState() {
   return { preset: 0, names: Array(PRESETS).fill(''), namesLoaded: false, slots: [0, 0, 0, 0], fxOn: null,
@@ -43,10 +51,15 @@ class NanoBase extends Emitter {
   request(full = false) {
     this.send(MSG.StateRequest, full ? fullStateRequest() : currentStateRequest());
     this.setStatus('syncing');
+    this.awaitReply(full);
+  }
+  awaitReply(full) {
     clearTimeout(this.replyTimer);
+    this.waitingFull = full;
     this.replyTimer = setTimeout(() => this.noReply(full), REPLY_MS);
   }
   noReply(full) {
+    this.replyTimer = null;
     if (!this.ready) return;
     if (++this.retries <= RETRIES) this.request(full || !this.state.namesLoaded);
     else { this.retries = 0; this.setStatus('error'); }
@@ -72,7 +85,7 @@ class NanoBase extends Emitter {
         if (s.tunerHz) st.tunerHz = s.tunerHz;
         st.tunerMuted = s.tunerMuted;
         if (this.expectPreset && st.preset !== this.expectPreset && ++this.retries <= 5) { this.request(); return; }
-        clearTimeout(this.replyTimer);
+        clearTimeout(this.replyTimer); this.replyTimer = null;
         this.expectPreset = 0; this.retries = 0;
         if (!st.namesLoaded) { this.request(true); return; }
         this.setStatus('synced');
@@ -115,8 +128,7 @@ class NanoBase extends Emitter {
     this.send(MSG.SetPresetSlots, presetChange(n, this.state.slots));
     this.setStatus('syncing');
     this.emit('change');
-    clearTimeout(this.replyTimer);
-    this.replyTimer = setTimeout(() => this.noReply(false), REPLY_MS);
+    this.awaitReply(false);
     return true;
   }
   toggleFx(slot) {
@@ -143,6 +155,10 @@ export class NanoBle extends NanoBase {
     super();
     this.device = null; this.char = null; this.rx = new Reassembler();
     this.queue = Promise.resolve(); this.wanted = false; this.searchSince = 0;
+    // Sempre as mesmas funções: addEventListener ignora repetições. Com uma função nova a cada reconexão, o mesmo
+    // pacote entraria duas vezes na mensagem e o estado chegaria quebrado.
+    this.onNotify = e => this.packet(e.target.value);
+    this.onDropped = () => this.dropped();
   }
   static available() { return !!navigator.bluetooth; }
 
@@ -162,18 +178,20 @@ export class NanoBle extends NanoBase {
     if (this.device && this.device !== device) this.forget();
     this.device = device;
     this.wanted = true;
-    device.addEventListener('gattserverdisconnected', () => this.dropped());
+    device.addEventListener('gattserverdisconnected', this.onDropped);
     localStorage.setItem('nano.device', device.id);
     this.loop();
   }
   forget() {
     this.wanted = false;
+    this.device?.removeEventListener('gattserverdisconnected', this.onDropped);
     try { this.device?.gatt?.disconnect(); } catch { /* já caiu */ }
     this.device = null; this.char = null;
     clearTimeout(this.replyTimer);
     this.setStatus('disconnected');
   }
   dropped() {
+    this.emit('drop');
     this.char = null; this.rx = new Reassembler();
     clearTimeout(this.replyTimer);
     if (this.tunerOn) { this.tunerOn = false; this.emit('tuner', null); }
@@ -187,20 +205,30 @@ export class NanoBle extends NanoBase {
     this.searchSince = Date.now();
     while (this.wanted && !this.char) {
       this.setStatus('searching');
+      let step = 'conectar';
+      const begin = name => { step = this.step = name; this.emit('step', name); };
       try {
         this.setStatus('connecting');
-        const server = await this.device.gatt.connect();
-        let service = null;
-        for (const uuid of UUID.services) { try { service = await server.getPrimaryService(uuid); break; } catch { /* outra */ } }
-        if (!service) throw new Error('serviço da Nano não encontrado');
-        const notify = await service.getCharacteristic(UUID.notify);
-        this.char = await service.getCharacteristic(UUID.write);
-        notify.addEventListener('characteristicvaluechanged', e => this.packet(e.target.value));
-        await notify.startNotifications();
+        begin('conectar');
+        const server = await this.device.gatt.connect(); // sem limite: fica esperando a Nano aparecer
+        begin('serviço');
+        let service = null, why = null;
+        for (const uuid of UUID.services) { try { service = await within(server.getPrimaryService(uuid)); break; } catch (e) { why ??= e; } }
+        if (!service) throw why;
+        begin('características');
+        const notify = await within(service.getCharacteristic(UUID.notify));
+        const write = await within(service.getCharacteristic(UUID.write));
+        begin('avisos');
+        notify.addEventListener('characteristicvaluechanged', this.onNotify);
+        await within(notify.startNotifications());
+        begin('leitura');
+        this.char = write;
         this.retries = 0;
         this.request(!this.state.namesLoaded);
       } catch (e) {
         this.char = null;
+        this.emit('fail', step, e);
+        try { this.device?.gatt?.disconnect(); } catch { /* já caiu */ } // recomeça do zero
         this.setStatus('searching');
         await new Promise(r => setTimeout(r, 1500));
       }
@@ -208,14 +236,21 @@ export class NanoBle extends NanoBase {
     this.looping = false;
   }
   packet(view) {
+    if (this.replyTimer && this.status === 'syncing') this.awaitReply(this.waitingFull); // a resposta está chegando
     const msg = this.rx.push(new Uint8Array(view.buffer, view.byteOffset, view.byteLength));
-    if (msg) this.onMessage(msg.type, msg.payload);
+    this.packets = (this.packets || 0) + 1;
+    if (!msg) return;
+    const state = msg.type === MSG.StateResponse ? parseState(msg.payload) : null;
+    this.emit('rx', `tipo ${msg.type}, ${this.packets} pacotes, ${msg.payload.length} bytes` + (state ? `, completo ${state.complete}, contexto ${state.context}` : ''));
+    this.packets = 0;
+    this.onMessage(msg.type, msg.payload);
   }
   send(type, payload) { // uma escrita por vez (a Nano aceita uma por vez)
     const f = frame(type, payload);
     this.queue = this.queue.then(async () => {
       if (!this.char) return;
-      try { await this.char.writeValueWithResponse(f); } catch { /* a queda é tratada em dropped() */ }
+      const c = this.char; // writeValue: Bluefy antigo
+      try { await (c.writeValueWithResponse ? c.writeValueWithResponse(f) : c.writeValue(f)); } catch { /* a queda é tratada em dropped() */ }
     });
   }
 }

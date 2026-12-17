@@ -1,0 +1,89 @@
+// Ligação com uma Nano falsa: queda, reconexão e resposta lenta. Nada aqui fala com o aparelho.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { NanoBle } from '../js/nano.js';
+import { MSG, Reassembler, parseState } from '../js/protocol.js';
+
+globalThis.localStorage ??= { setItem() {}, getItem() { return null; }, removeItem() {} };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+function fakeNano({ gap = 1, connectMs = 1 } = {}) {
+  const enc = new TextEncoder(), pay = [];
+  for (let i = 0; i < 64; i++) { const b = enc.encode('Preset ' + i); pay.push(0x92, 1, b.length + 2, 0x0a, b.length, ...b); }
+  const msg = [...pay, MSG.StateResponse, 0, 0, 0], packets = [];
+  for (let i = 0; i < msg.length; i += 200) packets.push(msg.slice(i, i + 200));
+  const notify = new EventTarget();
+  notify.startNotifications = async () => {};
+  const stats = { writes: 0, connects: 0 };
+  const write = { writeValueWithResponse: async () => {
+    stats.writes++;
+    (async () => {
+      for (let i = 0; i < packets.length; i++) {
+        await wait(gap);
+        const flags = (i ? 0 : 0x40) | (i === packets.length - 1 ? 0x80 : 0);
+        notify.value = new DataView(Uint8Array.from([packets[i].length, flags, ...packets[i]]).buffer);
+        notify.dispatchEvent(new Event('characteristicvaluechanged'));
+      }
+    })();
+  } };
+  const service = { getCharacteristic: async u => (u.includes('c305') ? notify : write) };
+  const device = new EventTarget();
+  device.id = 'fake';
+  device.gatt = {
+    connect: async () => { stats.connects++; await wait(connectMs); return { getPrimaryService: async () => service }; },
+    disconnect() {},
+  };
+  return { device, stats };
+}
+
+test('reconectar não duplica os pacotes da Nano', async () => {
+  const { device, stats } = fakeNano();
+  const n = new NanoBle();
+  n.use(device);
+  await wait(150);
+  assert.equal(n.status, 'synced');
+  for (let k = 0; k < 2; k++) {
+    n.state.namesLoaded = false;
+    device.dispatchEvent(new Event('gattserverdisconnected'));
+    await wait(150);
+    assert.equal(n.status, 'synced');
+  }
+  assert.equal(stats.writes, 3); // um pedido por ligação, sem repetições
+  assert.equal(n.state.names[63], 'Preset 63');
+  n.forget();
+});
+
+test('escolher a mesma Nano de novo não duplica o aviso de queda', async () => {
+  const { device } = fakeNano();
+  const n = new NanoBle();
+  n.use(device); n.use(device);
+  await wait(150);
+  let drops = 0;
+  const original = n.rx;
+  n.on('drop', () => drops++);
+  device.dispatchEvent(new Event('gattserverdisconnected'));
+  assert.equal(drops, 1);
+  assert.notEqual(n.rx, original);
+  n.forget();
+});
+
+test('estado completo do tamanho real: 21 pacotes, mais de 10 KB', () => {
+  // Na Nano do Jota (17/12/2026) o estado completo vem em 21 pacotes de até 512 bytes: [FE 41] no primeiro,
+  // com o bit 0 do segundo byte fazendo parte do tamanho.
+  const enc = new TextEncoder(), pay = [];
+  for (let i = 0; i < 64; i++) { const b = enc.encode('Preset ' + i); pay.push(0x92, 1, b.length + 2, 0x0a, b.length, ...b); }
+  while (pay.length < 10500) { pay.push(0x8a, 1, 100, ...Array(100).fill(0x41)); } // campo 17, que a página não usa
+  const msg = [...pay, MSG.StateResponse, 0, 0, 0], rx = new Reassembler();
+  let out = null, packets = 0;
+  for (let i = 0; i < msg.length; i += 510) {
+    const part = msg.slice(i, i + 510);
+    const flags = (i ? 0 : 0x40) | (i + 510 >= msg.length ? 0x80 : 0) | (part.length >> 8);
+    out = rx.push(Uint8Array.from([part.length & 0xff, flags, ...part]));
+    packets++;
+  }
+  assert.equal(packets, 21);
+  assert.equal(out?.type, MSG.StateResponse);
+  const s = parseState(out.payload);
+  assert.equal(s.complete, true);
+  assert.equal(s.names[63], 'Preset 63');
+});

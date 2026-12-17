@@ -24,10 +24,19 @@ let browseBank = null, browseTimer = null;
 let lastPreset = 0;
 
 // ---------- Nano ----------
+// Diagnóstico só no Mac: cada etapa da conexão vira uma linha no registro do servidor local.
+function diag(msg) {
+  if (location.hostname === 'localhost') fetch('/__diag?' + encodeURIComponent(msg), { cache: 'no-store' }).catch(() => {});
+}
 function attachNano(n) {
   nano?.forget();
   nano = n;
   nano.on('change', render);
+  nano.on('change', () => diag('estado ' + n.status));
+  nano.on('rx', m => { if (n.status !== 'synced') diag('recebido ' + m); });
+  nano.on('drop', () => diag('queda'));
+  nano.on('step', name => { diag('etapa ' + name); render(); });
+  nano.on('fail', (step, e) => { const m = `${step}: ${e?.name || ''} ${e?.message || e}`; diag('falha ' + m); toast('Nano, falha em ' + m, 6000); });
   nano.on('tuner', r => (r ? tunerReading(r) : closeTuner(false)));
   render();
 }
@@ -52,6 +61,9 @@ function startDemo() {
 
 // ---------- Chocolate ----------
 choc.on('change', render);
+choc.on('change', () => diag('chocolate ' + choc.status));
+choc.on('fail', e => diag(`chocolate falha ${e?.name || ''} ${e?.message || e}`));
+choc.on('midi', ev => diag(`chocolate midi ${ev.kind} ${ev.num} = ${ev.value} canal ${ev.ch + 1}`));
 choc.on('press', i => fs.press(i));
 choc.on('release', i => fs.release(i));
 choc.on('lost', () => fs.cancelAll());
@@ -174,7 +186,7 @@ function render() {
   $('edited').hidden = !(has && st.dirty);
   $('syncPill').hidden = !(status === 'syncing' && has);
   const nameEl = $('pname');
-  const name = has ? presetName(p) || `Preset ${p}` : status === 'searching' || status === 'connecting' ? 'Procurando a Nano…' : status === 'syncing' ? 'Lendo a Nano…' : '—';
+  const name = has ? presetName(p) || `Preset ${p}` : status === 'searching' || status === 'connecting' ? (nano.step === 'conectar' ? 'Segure EXIT + CAPTURE na Nano' : 'Conectando…') : status === 'syncing' ? 'Lendo a Nano…' : '—';
   if (nameEl.firstChild.textContent !== name) {
     nameEl.firstChild.textContent = name;
     if (has && p !== lastPreset) { nameEl.classList.remove('flash'); void nameEl.offsetWidth; nameEl.classList.add('flash'); }

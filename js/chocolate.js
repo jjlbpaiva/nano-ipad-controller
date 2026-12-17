@@ -22,6 +22,12 @@ export class Chocolate {
     this.learning = -1; // índice do botão sendo ensinado
     this.exp = null;    // última posição do pedal de expressão (0-127), se chegou
     this.expCc = load('choc.expcc');
+    // Sempre as mesmas funções: addEventListener ignora repetições, então reconectar não duplica as pisadas.
+    this.onValue = e => {
+      const v = e.target.value;
+      for (const m of parseBleMidi(new Uint8Array(v.buffer, v.byteOffset, v.byteLength))) this.midi(m);
+    };
+    this.onDropped = () => { this.emit('lost'); if (this.wanted) this.loop(); else this.setStatus('disconnected'); };
   }
   on(ev, fn) { (this.listeners[ev] ??= []).push(fn); return this; }
   emit(ev, ...a) { (this.listeners[ev] || []).forEach(fn => fn(...a)); }
@@ -48,7 +54,7 @@ export class Chocolate {
   use(device) {
     if (this.device && this.device !== device) this.forget();
     this.device = device; this.wanted = true;
-    device.addEventListener('gattserverdisconnected', () => { this.emit('lost'); if (this.wanted) this.loop(); else this.setStatus('disconnected'); });
+    device.addEventListener('gattserverdisconnected', this.onDropped);
     localStorage.setItem('choc.device', device.id);
     this.loop();
   }
@@ -66,14 +72,12 @@ export class Chocolate {
       try {
         const server = await this.device.gatt.connect();
         const ch = await (await server.getPrimaryService(MIDI_SERVICE)).getCharacteristic(MIDI_CHAR);
-        ch.addEventListener('characteristicvaluechanged', e => {
-          const v = e.target.value;
-          for (const m of parseBleMidi(new Uint8Array(v.buffer, v.byteOffset, v.byteLength))) this.midi(m);
-        });
+        ch.addEventListener('characteristicvaluechanged', this.onValue);
         await ch.startNotifications();
         this.setStatus('connected');
         break;
-      } catch {
+      } catch (e) {
+        this.emit('fail', e);
         await new Promise(r => setTimeout(r, 1500));
       }
     }
