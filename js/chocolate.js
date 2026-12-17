@@ -35,8 +35,8 @@ export class Chocolate {
 
   async choose() {
     // O Chocolate (FootCtrlPlus) não anuncia o serviço MIDI, só o de teclado/mouse:
-    // filtrar por MIDI deixa a lista vazia. Mostra todos, como na Nano.
-    const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: [MIDI_SERVICE] });
+    // filtrar só por MIDI deixa a lista vazia. Filtra pelo nome.
+    const device = await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: 'FootCtrl' }, { services: [MIDI_SERVICE] }], optionalServices: [MIDI_SERVICE] });
     this.use(device);
   }
   async reuse(id) {

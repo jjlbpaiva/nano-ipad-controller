@@ -113,15 +113,20 @@ test('Chocolate: desconectar pela página não reconecta sozinho, e dá para con
   c.forget();
 });
 
-test('Chocolate: a lista não filtra pelo serviço MIDI, que ele não anuncia', async () => {
+test('as listas mostram só o aparelho certo, pelo nome', async () => {
   const calls = [];
   const old = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
   const nope = Object.assign(new Error('cancelado'), { name: 'NotFoundError' });
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { bluetooth: { requestDevice: async o => { calls.push(o); throw nope; } } } });
-  try { await assert.rejects(new Chocolate().choose(), { name: 'NotFoundError' }); }
-  finally { if (old) Object.defineProperty(globalThis, 'navigator', old); else delete globalThis.navigator; }
-  assert.equal(calls.length, 1); // cancelar não abre outra lista
-  assert.equal(calls[0].acceptAllDevices, true);
-  assert.equal(calls[0].filters, undefined);
-  assert.equal(calls[0].optionalServices.length, 1);
+  try {
+    await assert.rejects(new NanoBle().choose(), { name: 'NotFoundError' });
+    await assert.rejects(new Chocolate().choose(), { name: 'NotFoundError' });
+  } finally { if (old) Object.defineProperty(globalThis, 'navigator', old); else delete globalThis.navigator; }
+  assert.equal(calls.length, 2); // cancelar não abre outra lista
+  const shows = (o, name) => o.filters.some(f => f.namePrefix && name.startsWith(f.namePrefix));
+  const [nano, choc] = calls;
+  assert.ok(shows(nano, 'Neural DSP Nano Cortex'));
+  assert.ok(shows(choc, 'FootCtrlPlus')); // ele não anuncia o serviço MIDI
+  for (const other of ['GT-1000', 'MX KEYS S', 'Mouse do Jota']) assert.ok(!shows(nano, other) && !shows(choc, other));
+  assert.ok(!shows(nano, 'FootCtrlPlus') && !shows(choc, 'Neural DSP Nano Cortex'));
 });

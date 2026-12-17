@@ -163,7 +163,8 @@ export class NanoBle extends NanoBase {
   static available() { return !!navigator.bluetooth; }
 
   async choose() { // precisa de um toque do usuário
-    const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: UUID.services });
+    // Só a Nano na lista. Ela se chama "Neural DSP Nano Cortex" e o nome não muda.
+    const device = await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: 'Neural DSP' }, { namePrefix: 'Nano Cortex' }], optionalServices: UUID.services });
     this.use(device);
   }
   async reuse(id) { // Nano escolhida antes (se o navegador deixar)
