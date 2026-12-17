@@ -1,6 +1,6 @@
 // Nano Stage: a tela de palco. Chocolate (4 botões) -> esta página -> Nano Cortex, tudo por Bluetooth.
-import { isIos, explain, recall } from './ble.js';
-import { NanoBle, NANO_NAMES, NanoDemo } from './nano.js';
+import { isIos, explain, recall, NANO_NAMES, CHOC_NAMES } from './ble.js';
+import { NanoBle, NanoDemo } from './nano.js';
 import { Chocolate, IOS_SEARCHES } from './chocolate.js';
 import { Footswitches } from './footswitch.js';
 import { FX_MODELS } from './fx-models.js';
@@ -43,7 +43,8 @@ function attachNano(n) {
   nano.on('rx', m => { if (n.status !== 'synced') diag('recebido ' + m); });
   nano.on('drop', () => diag('queda'));
   nano.on('step', name => { diag('etapa ' + name); render(); });
-  nano.on('fail', (step, e) => { const m = `${step}: ${e?.name || ''} ${e?.message || e}`; diag('falha ' + m); toast('Nano, falha em ' + m, 6000); });
+  nano.on('note', m => diag('nano ' + m));
+  nano.on('fail', (step, e) => { const m = `${step}: ${explain(e)}`; diag('falha ' + m); toast('Nano, falha em ' + m, 6000); });
   nano.on('tuner', r => (r ? tunerReading(r) : closeTuner(false)));
   render();
 }
@@ -60,7 +61,8 @@ async function connectNano() {
   try {
     const n = nano instanceof NanoBle ? nano : new NanoBle();
     if (n !== nano) attachNano(n);
-    await n.choose();
+    const other = await n.choose();
+    if (other) { diag('chocolate escolhido na lista da Nano'); choc.use(other); }
     hideSettings();
   } catch (e) { pickFailed('Nano', e); }
 }
@@ -74,7 +76,9 @@ function startDemo() {
 // ---------- Chocolate ----------
 choc.on('change', render);
 choc.on('change', () => diag('chocolate ' + choc.status));
-choc.on('fail', e => diag(`chocolate falha ${e?.name || ''} ${e?.message || e}`));
+choc.on('fail', e => diag('chocolate falha ' + explain(e)));
+choc.on('note', m => diag('chocolate ' + m));
+choc.on('fail', e => { if (e?.name === 'SecurityError') toast('Chocolate: o navegador não liberou o MIDI dele. ' + explain(e), 9000); });
 choc.on('midi', ev => diag(`chocolate midi ${ev.kind} ${ev.num} = ${ev.value} canal ${ev.ch + 1}`));
 choc.on('search', (n, label) => toast(`Busca ${n} de ${IOS_SEARCHES.length}: ${label}`, 6000));
 choc.on('press', i => fs.press(i));
@@ -86,7 +90,13 @@ choc.on('learned', () => renderLearn());
 
 async function connectChoc() {
   if (!navigator.bluetooth) { toast('Sem Bluetooth neste navegador. No iPad, abra no Bluefy.'); return; }
-  try { await choc.choose(); } catch (e) { pickFailed('Chocolate', e); }
+  try {
+    const other = await choc.choose();
+    if (!other) return;
+    diag('Nano escolhida na lista do Chocolate');
+    if (!(nano instanceof NanoBle)) attachNano(new NanoBle());
+    nano.use(other);
+  } catch (e) { pickFailed('Chocolate', e); }
 }
 
 // ---------- o que cada botão faz ----------
@@ -315,7 +325,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 9; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 10; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;
@@ -383,7 +393,7 @@ async function restore(key, prefixes, busy, start) {
   render();
 }
 restore('nano.device', NANO_NAMES, () => !!(nano?.device || nano?.demo), d => { const n = new NanoBle(); attachNano(n); n.use(d); });
-restore('choc.device', ['FootCtrl'], () => !!choc.device, d => choc.use(d));
+restore('choc.device', CHOC_NAMES, () => !!choc.device, d => choc.use(d));
 if (demoAsked) startDemo();
 
 buildSettings();

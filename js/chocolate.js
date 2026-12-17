@@ -1,7 +1,7 @@
 // M-Vave Chocolate (4 botões + pedal de expressão) ligado direto no iPad por Bluetooth (BLE MIDI).
 //
 // A página conecta no Chocolate pelo Web Bluetooth (Bluefy), lendo o serviço BLE MIDI padrão.
-// Não parear o Chocolate nos Ajustes do iPad: conectado ao sistema, ele pode parar de anunciar.
+// O iPad emparelha o Chocolate sozinho ao conectar (Jota, 17/12/2026).
 //
 // O que cada botão manda depende do modo do Chocolate (docs/11 do projeto anterior):
 //  - "Manufacturer Control": CC 20-23, 127 ao pisar e 0 ao soltar  -> padrão daqui;
@@ -9,19 +9,19 @@
 // Qualquer outro mapa se ensina na página ("Aprender botões"). Nota (Note On/Off) também serve.
 // Program Change não diz quando o pé sai: vale como toque curto, sem segurar.
 
-import { SETTLE_MS, sleep, within, forgotten, canWatch, seen, pick, isIos } from './ble.js';
+import { SETTLE_MS, sleep, within, forgotten, canWatch, seen, pick, isIos, named, refused, ask, explain, NANO_NAMES } from './ble.js';
 import { MIDI_SERVICE, MIDI_CHAR, parseBleMidi } from './blemidi.js';
+import { UUID } from './protocol.js';
 
 export const DEFAULT_MAP = [20, 21, 22, 23].map(n => ({ kind: 'cc', num: n, ch: -1 }));
 
-// No iPad o Chocolate pode não aparecer na lista completa (17/12/2026): ele só se anuncia como teclado/mouse e o nome
-// vem numa segunda resposta. Cada vez que a lista é fechada sem escolha, o próximo toque procura de outro jeito.
+// No iPad, o Chocolate emparelhado apareceu na lista do "Conectar Nano" e não na do "Conectar Chocolate" (Jota, 17/12/2026).
+// Por isso o pedido daqui é o mesmo da Nano: todos os aparelhos, sem filtro. O primeiro só acrescenta o serviço MIDI,
+// que o navegador pode exigir para deixar ler os botões; o segundo é idêntico ao da Nano, caso esse acréscimo o esconda.
+// Fechar a lista sem escolher passa para o outro.
 export const IOS_SEARCHES = [
-  { label: 'todos os aparelhos', options: { acceptAllDevices: true } },
-  // Emparelhado com o iPad, ele para de anunciar; pelo serviço MIDI o navegador ainda pode achar os já conectados.
-  { label: 'MIDI já conectado', options: { filters: [{ services: [MIDI_SERVICE] }] } },
-  { label: 'pelo nome', options: { filters: [{ namePrefix: 'FootCtrl' }] } },
-  { label: 'teclado/mouse', options: { filters: [{ services: ['00001812-0000-1000-8000-00805f9b34fb'] }] } },
+  { label: 'todos os aparelhos', services: [...UUID.services, MIDI_SERVICE] },
+  { label: 'igual à da Nano', services: UUID.services },
 ];
 const CONNECT_MS = 10000, SETUP_MS = 20000;
 
@@ -49,20 +49,23 @@ export class Chocolate {
   setStatus(s) { if (s !== 'searching') this.setNeedsTap(false); if (s !== this.status) { this.status = s; this.emit('change'); } }
   setNeedsTap(v) { if (v !== this.needsTap) { this.needsTap = v; this.emit('change'); } }
 
+  // Volta a Nano, sem usá-la, se foi ela a escolhida na lista (no iPad aparecem todos).
   async choose() {
     if (isIos()) {
       const i = this.search, s = IOS_SEARCHES[i];
       this.search = (i + 1) % IOS_SEARCHES.length; // se não achar, o próximo toque usa a seguinte
       this.emit('search', i + 1, s.label);
-      const device = await navigator.bluetooth.requestDevice({ ...s.options, optionalServices: [MIDI_SERVICE] });
+      const device = await ask({ acceptAllDevices: true, optionalServices: s.services });
       this.search = i; // esta funcionou
+      if (named(device, NANO_NAMES)) return device;
       this.use(device);
-      return;
+      return null;
     }
     // O Chocolate (FootCtrlPlus) não anuncia o serviço MIDI, só o de teclado/mouse:
     // filtrar só por MIDI deixa a lista vazia. Filtra pelo nome.
     const device = await pick([{ namePrefix: 'FootCtrl' }, { services: [MIDI_SERVICE] }], [MIDI_SERVICE]);
     this.use(device);
+    return null;
   }
   use(device) {
     if (this.device && this.device !== device) this.forget();
@@ -100,8 +103,9 @@ export class Chocolate {
         if (!this.wanted) break;
         this.emit('fail', e);
         try { device.gatt.disconnect(); } catch { /* já caiu */ } // solta a tentativa presa
-        const gone = forgotten(e);
+        const gone = forgotten(e) || refused(e);
         const back = gone && canWatch(device) && await seen(device, CONNECT_MS);
+        if (gone) this.emit('note', `${explain(e)}; procurado pelo anúncio: ${!canWatch(device) ? 'sem suporte' : back ? 'apareceu' : 'não apareceu'}`);
         if (!back) { this.setNeedsTap(gone); await sleep(this.settleMs); }
       }
     }

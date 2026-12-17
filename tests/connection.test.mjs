@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { NanoBle } from '../js/nano.js';
 import { Chocolate } from '../js/chocolate.js';
 import { isIos, pick, explain, recall } from '../js/ble.js';
+import { MIDI_SERVICE } from '../js/blemidi.js';
 import { MSG, Reassembler, parseState } from '../js/protocol.js';
 
 globalThis.localStorage ??= { setItem() {}, getItem() { return null; }, removeItem() {} };
@@ -252,6 +253,7 @@ test('no iPad a lista mostra todos os aparelhos; no Mac, só o certo', async () 
 
 test('Chocolate no iPad: cada lista fechada leva à próxima busca, e a que funcionou fica', async () => {
   const asked = [], labels = [], { device, real } = fakeChocolate();
+  device.name = 'FootCtrlPlus';
   device.gatt.connect = real;
   let found = false;
   const old = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
@@ -261,10 +263,15 @@ test('Chocolate no iPad: cada lista fechada leva à próxima busca, e a que func
     const c = new Chocolate(); c.on('search', n => labels.push(n));
     for (let i = 0; i < 5; i++) await assert.rejects(c.choose());
     found = true; await c.choose(); await c.choose();
-    assert.deepEqual(labels, [1, 2, 3, 4, 1, 2, 2]);
-    assert.equal(asked[0].acceptAllDevices, true);
-    assert.equal(asked[2].filters[0].namePrefix, 'FootCtrl');
-    assert.ok(asked.every(o => o.optionalServices.length === 1 && !(o.filters && o.acceptAllDevices)));
+    assert.deepEqual(labels, [1, 2, 1, 2, 1, 2, 2]);
+    assert.ok(asked.every(o => o.acceptAllDevices && !o.filters));
+    assert.ok(asked[0].optionalServices.includes(MIDI_SERVICE)); // sem ele o navegador pode negar a leitura dos botões
+    asked.length = 0;
+    const n = new NanoBle();
+    assert.equal(await n.choose(), device); // escolhido na lista da Nano: devolvido, sem virar Nano
+    assert.equal(n.device, null);
+    c.search = 1; await c.choose();
+    assert.deepEqual(asked[1], asked[0]); // o segundo pedido é idêntico ao da Nano
     await wait(10); assert.equal(c.status, 'connected'); c.forget();
   } finally { if (old) Object.defineProperty(globalThis, 'navigator', old); else delete globalThis.navigator; }
 });
@@ -284,4 +291,22 @@ test('lembrar o aparelho depois de recarregar: pelo id, pelo nome, com lista atr
     assert.equal(await recall('a', [], { ...quick, stop: () => true }), null);
     use({}); assert.equal(await recall('a', ['Neural'], quick), null);
   } finally { if (old) Object.defineProperty(globalThis, 'navigator', old); else delete globalThis.navigator; }
+});
+
+test('Bluefy recusa com código 2 depois de recarregar: procura o anúncio e conecta, Nano e Chocolate', async () => {
+  for (const make of [() => new NanoBle({ settle: 5, connect: 200 }), () => new Chocolate({ settle: 5, connect: 200 })]) {
+    let found = false, connects = 0, watches = 0;
+    const ch = new EventTarget(); ch.startNotifications = async () => {}; ch.writeValueWithResponse = ch.writeValue = async () => {};
+    const device = new EventTarget(); device.id = 'x';
+    device.watchAdvertisements = () => { watches++; setTimeout(() => { found = true; device.dispatchEvent(new Event('advertisementreceived')); }, 10); return new Promise(() => {}); };
+    device.gatt = { disconnect() {}, connect: async () => { connects++; if (!found) throw 2; return { getPrimaryService: async () => ({ getCharacteristic: async () => ch }) }; } };
+    const x = make(), fails = [], notes = [];
+    x.on('fail', (...a) => fails.push(a)); x.on('note', n => notes.push(n));
+    x.use(device); await wait(60);
+    assert.deepEqual([connects, watches], [2, 1]);
+    assert.ok(['connected', 'syncing'].includes(x.status), x.status);
+    assert.match(notes[0], /código 2.*apareceu/);
+    if (x instanceof NanoBle) assert.equal(fails.length, 0); // sem aviso de erro na tela
+    x.forget();
+  }
 });

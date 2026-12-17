@@ -8,7 +8,7 @@
 //   synced        o estado que está na tela veio da Nano
 //   error         a Nano não respondeu ou respondeu quebrado depois das novas tentativas
 
-import { SETTLE_MS, sleep, within, forgotten, canWatch, seen, pick } from './ble.js';
+import { SETTLE_MS, sleep, within, forgotten, canWatch, seen, pick, named, refused, explain, NANO_NAMES, CHOC_NAMES } from './ble.js';
 import { UUID, MSG, PRESETS, frame, Reassembler, parseState, parsePresetChange, parseTuner, fieldVarint,
   fullStateRequest, currentStateRequest, presetChange, presetChangeAck, fxBypass, tunerMode } from './protocol.js';
 
@@ -17,8 +17,6 @@ const REPLY_MS = 4000;   // sem nenhum pacote da Nano por 4 s, pede de novo (pro
 const RETRIES = 3;
 const STEP_MS = 20000;   // cada etapa depois de conectar; sem isso, uma etapa que não responde trava a busca para sempre
 const CONNECT_MS = 20000;
-
-export const NANO_NAMES = ['Neural DSP', 'Nano Cortex'];
 
 function emptyState() {
   return { preset: 0, names: Array(PRESETS).fill(''), namesLoaded: false, slots: [0, 0, 0, 0], fxOn: null,
@@ -165,7 +163,9 @@ export class NanoBle extends NanoBase {
   async choose() { // precisa de um toque do usuário
     // Só a Nano na lista. Ela se chama "Neural DSP Nano Cortex" e o nome não muda.
     const device = await pick(NANO_NAMES.map(namePrefix => ({ namePrefix })), UUID.services);
+    if (named(device, CHOC_NAMES)) return device; // escolheram o Chocolate nesta lista (no iPad aparecem todos)
     this.use(device);
+    return null;
   }
   use(device) {
     if (this.device && this.device !== device) this.forget();
@@ -225,12 +225,13 @@ export class NanoBle extends NanoBase {
         this.request(!this.state.namesLoaded);
       } catch (e) {
         this.char = null;
-        const gone = forgotten(e), device = this.device;
+        const gone = step === 'conectar' && refused(e) || forgotten(e), device = this.device;
         if (!(step === 'conectar' && (e?.timeout || gone))) this.emit('fail', step, e);
         try { this.device?.gatt?.disconnect(); } catch { /* já caiu */ } // recomeça do zero
         if (!this.wanted) break;
         this.setStatus('searching');
         const back = gone && canWatch(device) && await seen(device, this.connectMs);
+        if (gone) this.emit('note', `${explain(e)}; procurada pelo anúncio: ${!canWatch(device) ? 'sem suporte' : back ? 'apareceu' : 'não apareceu'}`);
         if (!back) { this.setNeedsTap(gone); await sleep(this.settleMs); }
       }
     }
