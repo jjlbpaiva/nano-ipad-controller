@@ -18,13 +18,11 @@
 
   <header class="top">
     <div class="brand"><span class="logo"></span>NANO<b>STAGE</b></div>
-    <div class="chips">
+    <button class="modeTag" id="modeTag" aria-label="Trocar de tela"><span class="m-presets">PRESETS</span><span class="m-stomp">EFEITOS</span></button>
+    <div class="right">
+      <div class="exp" id="expMeter" hidden><span class="k">EXP</span><span class="bar"><span></span></span></div>
       <button class="chip" id="chipNano" data-open="settings"><i></i><span class="k">NANO</span><span class="v">DESCONECTADA</span></button>
       <button class="chip" id="chipChoc" data-open="settings"><i></i><span class="k">CHOCOLATE</span><span class="v">DESCONECTADO</span></button>
-      <div class="exp" id="expMeter" hidden><span class="k">EXP</span><span class="bar"><span></span></span></div>
-    </div>
-    <div class="right">
-      <span class="modeTag" id="modeTag">PRESETS</span>
       <span class="clock" id="clock">--:--</span>
       <button class="gear" id="gear" aria-label="Ajustes"><svg viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm7.43-2.53c.04-.32.07-.64.07-.97s-.03-.66-.07-.98l2.11-1.65a.5.5 0 0 0 .12-.64l-2-3.46a.5.5 0 0 0-.61-.22l-2.49 1a7.3 7.3 0 0 0-1.69-.98l-.38-2.65A.49.49 0 0 0 14 2h-4a.49.49 0 0 0-.49.42l-.38 2.65c-.61.25-1.17.58-1.69.98l-2.49-1a.5.5 0 0 0-.61.22l-2 3.46a.49.49 0 0 0 .12.64L4.57 11c-.04.32-.07.65-.07.98s.03.65.07.97l-2.11 1.66a.5.5 0 0 0-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.08.73 1.69.98l.38 2.65c.03.24.24.42.49.42h4c.25 0 .46-.18.49-.42l.38-2.65a7.7 7.7 0 0 0 1.69-.98l2.49 1.01c.22.08.49 0 .61-.22l2-3.46a.5.5 0 0 0-.12-.64l-2.11-1.66Z"/></svg></button>
     </div>
@@ -39,9 +37,14 @@
         <span class="pill sync" id="syncPill" hidden>SINCRONIZANDO</span>
       </div>
       <h1 class="pname" id="pname"><span>—</span></h1>
-      <div class="chain" id="chain"><span id="capture">—</span><em>•</em><span id="cab">—</span></div>
+      <div class="scenes" id="sceneStrip" hidden></div>
+      <div class="chain" id="chain">
+        <span class="src" title="Captura"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18V6l14 12V6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="5" cy="6" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="19" cy="18" r="2.5"/></svg><span id="capture">—</span></span>
+        <span class="src" title="Cab / IR"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.9" y="2.9" width="18.2" height="18.2" rx="3.6" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="5.8" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2.1"/></svg><span id="cab">—</span></span>
+      </div>
     </section>
 
+    <section class="pedals" id="pedals"></section>
     <section class="fxrow" id="fxrow"></section>
 
     <section class="welcome" id="welcome" hidden>
@@ -100,16 +103,30 @@
         <div class="card">
           <h4>Segurar</h4>
           <label class="range"><input type="range" id="holdMs" min="350" max="1200" step="50"><span id="holdMsV"></span></label>
-          <p class="hint">Tempo para contar como “segurar”. Segurar nunca dispara o toque curto. Tela cheia no Bluefy: menu <b>≡</b> dele, <b>Enable full screen mode</b>.</p>
+          <p class="hint">Tempo para contar como “segurar”. O “segurar 2×” é sempre o dobro. Segurar nunca dispara o toque curto. Tela cheia no Bluefy: menu <b>≡</b> dele, <b>Enable full screen mode</b>.</p>
           <div class="actions"><button class="btn" id="sFull">Tela cheia</button><button class="btn" id="sUpdate">Atualizar página</button></div>
+        </div>
+        <div class="card wide">
+          <h4>Segurar e segurar 2× em cada botão</h4>
+          <div class="mappick" id="mapPick"></div>
+          <p class="hint">Botão com “segurar 2×”: ao chegar no primeiro tempo, a tela mostra o que acontece se você soltar; continuando com o pé, vem o 2×. Botão sem nenhuma das duas funções age na hora, ao pisar.</p>
+          <div class="actions"><button class="btn ghost" id="sActDefault">Funções padrão</button><button class="btn" id="sScenes">Cenas deste preset</button></div>
         </div>
       </div>
       <div class="mapHelp">
-        <b>Presets</b> · pisar: carrega o preset · segurar 1/2: banco − / + · segurar 3: Efeitos · segurar 4: afinador<br>
-        <b>Efeitos</b> · pisar: liga/desliga · segurar 3: volta aos Presets · segurar 4: afinador<br>
+        <span id="mapHelp"></span><br>
         <span id="about"></span>
       </div>
       <details class="report"><summary>Relatório da conexão</summary><pre id="report"></pre></details>
+    </div>
+  </div>
+
+  <div class="sheet" id="sceneSheet" hidden>
+    <div class="panel">
+      <div class="phead"><h3 id="sceneTitle">Cenas</h3><button class="btn ghost" id="closeScenes">Fechar</button></div>
+      <p class="hint">Uma cena guarda quais efeitos do preset ficam ligados. Deixe os efeitos como quer (tela Efeitos) e grave. No palco, pisar no preset que já está carregado passa para a próxima cena. As cenas ficam guardadas neste navegador, não na Nano.</p>
+      <div class="scenelist" id="sceneList"></div>
+      <div class="actions" style="justify-content:flex-start;margin-top:14px"><button class="btn primary" id="sceneNew">Gravar os efeitos de agora como cena nova</button></div>
     </div>
   </div>
 

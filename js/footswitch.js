@@ -1,9 +1,16 @@
-// Pisar × segurar, medido aqui (o "Long step" do próprio Chocolate espera ~2 s e repete, não serve).
+// Pisar × segurar × segurar 2×, medido aqui (o "Long step" do próprio Chocolate espera ~2 s e repete, não serve).
+//
+// Três jeitos de pisar em cada botão:
+//   curto      soltou antes de `holdMs`
+//   segurar    passou de `holdMs`
+//   segurar 2× passou do dobro de `holdMs` (pedido do Jota, 17/12/2026)
 //
 // Regras (vindas do projeto anterior, AGENTS.md):
-// - segurar suprime o toque curto;
-// - botão sem ação de segurar age já ao pisar (resposta imediata);
-// - botão com ação de segurar age ao soltar (curto) ou quando o tempo de segurar vence;
+// - segurar suprime o toque curto: depois de `holdMs`, soltar nunca vale como curto;
+// - botão sem ação de segurar nem de 2× age já ao pisar (resposta imediata);
+// - botão só com "segurar" age quando o tempo vence, ainda pisado;
+// - botão com "segurar 2×": aos `holdMs` o segurar fica ARMADO (a tela mostra) e vale ao soltar; continuando pisado
+//   até o dobro do tempo, vale o 2×, na hora, e o segurar não acontece;
 // - proteção contra repetição involuntária: pisar de novo menos de `guardMs` depois de soltar é ignorado.
 
 export class Footswitches {
@@ -13,9 +20,11 @@ export class Footswitches {
     this.now = now;
     this.setTimer = setTimer;
     this.clearTimer = clearTimer;
-    this.sw = Array.from({ length: count }, () => ({ down: false, at: 0, upAt: -1e9, held: false, timer: null, acted: false }));
-    this.actions = () => ({}); // (índice) -> { press?, hold? }
-    this.onVisual = () => {};  // (índice, estado: 'down' | 'up' | 'hold')
+    this.sw = Array.from({ length: count }, () => ({ down: false, upAt: -1e9, level: 0, timer: null, acted: false, a: {} }));
+    this.actions = () => ({}); // (índice) -> { press?, hold?, extra? }
+    // (índice, estado): 'down' pisou · 'up' soltou · 'armed' passou do primeiro tempo e espera (soltar = segurar,
+    // continuar = 2×) · 'hold' o segurar aconteceu · 'extra' o 2× aconteceu
+    this.onVisual = () => {};
   }
 
   press(i) {
@@ -23,21 +32,34 @@ export class Footswitches {
     if (!s || s.down) return;
     const t = this.now();
     if (t - s.upAt < this.guardMs) return;
-    s.down = true; s.at = t; s.held = false; s.acted = false;
-    this.onVisual(i, 'down');
     const a = this.actions(i) || {};
-    if (!a.hold) { // sem segurar: age agora
+    s.down = true; s.level = 0; s.acted = false; s.a = a;
+    this.onVisual(i, 'down');
+    if (!a.hold && !a.extra) { // sem segurar: age agora
       s.acted = true;
       a.press?.();
       return;
     }
-    s.timer = this.setTimer(() => {
-      s.timer = null;
-      if (!s.down) return;
-      s.held = true; s.acted = true;
-      this.onVisual(i, 'hold');
-      a.hold();
-    }, this.holdMs);
+    s.timer = this.setTimer(() => this.first(i), this.holdMs);
+  }
+
+  first(i) { // venceu o tempo de segurar
+    const s = this.sw[i];
+    s.timer = null;
+    if (!s.down) return;
+    s.level = 1;
+    if (!s.a.extra) { s.acted = true; this.onVisual(i, 'hold'); s.a.hold(); return; }
+    this.onVisual(i, 'armed');
+    s.timer = this.setTimer(() => this.second(i), this.holdMs);
+  }
+
+  second(i) { // venceu o dobro do tempo
+    const s = this.sw[i];
+    s.timer = null;
+    if (!s.down) return;
+    s.level = 2; s.acted = true;
+    this.onVisual(i, 'extra');
+    s.a.extra();
   }
 
   release(i) {
@@ -47,8 +69,9 @@ export class Footswitches {
     if (s.timer) { this.clearTimer(s.timer); s.timer = null; }
     this.onVisual(i, 'up');
     if (s.acted) return;
-    const a = this.actions(i) || {};
-    a.press?.();
+    if (s.level === 0) (this.actions(i) || {}).press?.();
+    else if (s.a.hold) { this.onVisual(i, 'hold'); s.a.hold(); } // armado e solto antes do 2×
+    // sem ação de segurar, soltar entre um tempo e outro não faz nada (não vira curto)
   }
 
   // Larga tudo sem agir (Chocolate caiu no meio de uma pisada, troca de tela).

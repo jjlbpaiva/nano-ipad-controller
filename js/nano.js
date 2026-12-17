@@ -40,6 +40,7 @@ class NanoBase extends Emitter {
     this.replyTimer = null;
     this.tunerOn = false;
     this.demo = false;
+    this.fxStale = false;    // o preset mudou e os efeitos na tela ainda são os do preset anterior
   }
   get ready() { return this.status === 'synced' || this.status === 'syncing' || this.status === 'error'; }
   setStatus(s) { if (s !== this.status) { this.status = s; this.emit('change'); } }
@@ -83,12 +84,14 @@ class NanoBase extends Emitter {
         if (this.expectPreset && st.preset !== this.expectPreset && ++this.retries <= 5) { this.request(); return; }
         clearTimeout(this.replyTimer); this.replyTimer = null;
         this.expectPreset = 0; this.retries = 0;
+        if (s.fxOn) this.fxStale = false;
         if (!st.namesLoaded) { this.request(true); return; }
         this.setStatus('synced');
         return;
       }
       case MSG.SetPresetSlots: { // trocado no próprio pedal: a Nano espera a resposta
         const c = parsePresetChange(p);
+        if (c.preset !== st.preset) this.fxStale = true;
         st.preset = c.preset; st.slots = c.slots;
         this.send(MSG.SetPresetSlotsResponse, presetChangeAck());
         this.expectPreset = 0;
@@ -120,6 +123,7 @@ class NanoBase extends Emitter {
   setPreset(n) {
     if (!this.ready || n < 1 || n > PRESETS) return false;
     this.expectPreset = n; this.retries = 0;
+    if (n !== this.state.preset) this.fxStale = true;
     this.state.preset = n; // mostra já, marcado como sincronizando
     this.send(MSG.SetPresetSlots, presetChange(n, this.state.slots));
     this.setStatus('syncing');
@@ -135,6 +139,22 @@ class NanoBase extends Emitter {
     this.request();
     this.emit('change');
     return true;
+  }
+  // Cena: deixa cada posição ligada ou desligada como em `target` (5 valores). Só manda o que precisa mudar, e
+  // só para posições com efeito. Uma leitura no fim confirma tudo. Devolve quantas posições mudaram.
+  setFx(target) {
+    const st = this.state;
+    if (!this.ready || !st.fxOn || this.fxStale) return 0;
+    let n = 0;
+    for (let slot = 0; slot < st.fxOn.length; slot++) {
+      const on = !!target[slot];
+      if (!st.fxType?.[slot] || st.fxOn[slot] === on) continue;
+      st.fxOn[slot] = on;
+      this.send(MSG.Bypass, fxBypass(slot, on));
+      n++;
+    }
+    if (n) { this.request(); this.emit('change'); }
+    return n;
   }
   tuner(on) {
     if (!this.ready) return false;
@@ -261,11 +281,12 @@ export class NanoBle extends NanoBase {
 const DEMO_NAMES = ['Clean Strat', 'Edge of Breakup', 'Plexi Crunch', 'Lead 808', 'Ambient Swell', 'Funk Comp',
   'Blues Drive', 'Modern Metal', 'Shimmer Pad', 'Slap Back', 'Jazz Box', 'Fuzz Face', 'Tape Echo Solo',
   'Worship Verb', 'Rhythm Tight', 'Acoustic Sim'];
+const demoFx = preset => [0, 1, 2, 3, 4].map(k => (preset * 7 + k * 3) % 4 !== 1); // cada preset "gravado" de um jeito
 export class NanoDemo extends NanoBase {
   constructor() {
     super();
     this.demo = true;
-    this.fake = { preset: 1, fxOn: [true, false, true, true, true], fxType: [27, 5001, 7022, 6004, 8003], dirty: false };
+    this.fake = { preset: 1, fxOn: demoFx(1), fxType: [27, 5001, 7022, 6004, 8003], dirty: false };
     this.tunerTimer = null;
   }
   start() { this.setStatus('connecting'); setTimeout(() => this.request(true), 300); }
@@ -274,7 +295,7 @@ export class NanoDemo extends NanoBase {
   send(type, payload) {
     const f = this.fake;
     if (type === MSG.StateRequest) this.reply(MSG.StateResponse, this.encodeState(payload.length === 2));
-    else if (type === MSG.SetPresetSlots) { f.preset = fieldVarint(Uint8Array.from(payload), 4) + 1; f.dirty = false; this.reply(MSG.SetPresetSlotsResponse, [0x20, 1]); }
+    else if (type === MSG.SetPresetSlots) { f.preset = fieldVarint(Uint8Array.from(payload), 4) + 1; f.dirty = false; f.fxOn = demoFx(f.preset); this.reply(MSG.SetPresetSlotsResponse, [0x20, 1]); }
     else if (type === MSG.Bypass) { const p = Uint8Array.from(payload); f.fxOn[fieldVarint(p, 3) - 4] = fieldVarint(p, 4) === 0; f.dirty = true; this.reply(MSG.DirtyChanged, [0x18, 1]); }
     else if (type === MSG.TunerMode) {
       clearInterval(this.tunerTimer);

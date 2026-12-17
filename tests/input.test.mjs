@@ -17,7 +17,15 @@ function rig() {
   const f = new Footswitches({ holdMs: 600, guardMs: 60, now: () => t,
     setTimer: (fn, ms) => { const h = { at: t + ms, fn }; timers.push(h); return h; },
     clearTimer: h => { h.fn = null; } });
-  const advance = ms => { t += ms; timers.filter(h => h.fn && h.at <= t).forEach(h => { const fn = h.fn; h.fn = null; fn(); }); };
+  const advance = ms => { // cada temporizador dispara na sua hora, também os criados por outro no caminho
+    const end = t + ms;
+    for (;;) {
+      const next = timers.filter(h => h.fn && h.at <= end).sort((x, y) => x.at - y.at)[0];
+      if (!next) break;
+      t = next.at; const fn = next.fn; next.fn = null; fn();
+    }
+    t = end;
+  };
   return { f, advance };
 }
 
@@ -39,6 +47,47 @@ test('sem segurar: age ao pisar; repetição involuntária ignorada', () => {
   assert.deepEqual(log, ['p']);
   f.release(1); advance(100); f.press(1);
   assert.deepEqual(log, ['p', 'p']);
+});
+
+test('segurar 2×: armado no primeiro tempo, segurar ao soltar, 2× no dobro do tempo', () => {
+  const { f, advance } = rig(); const log = [], seen = [];
+  f.actions = () => ({ press: () => log.push('press'), hold: () => log.push('hold'), extra: () => log.push('extra') });
+  f.onVisual = (i, s) => seen.push(s);
+  f.press(0); advance(200); f.release(0);                 // curto
+  assert.deepEqual(log, ['press']);
+  advance(500); f.press(0); advance(650);                 // passou do primeiro tempo: nada ainda, só armado
+  assert.deepEqual(log, ['press']);
+  assert.equal(seen.at(-1), 'armed');
+  advance(400); f.release(0);                             // soltou antes do dobro: segurar
+  assert.deepEqual(log, ['press', 'hold']);
+  advance(500); f.press(0); advance(1250);                // dobro do tempo: 2× na hora, ainda pisado
+  assert.deepEqual(log, ['press', 'hold', 'extra']);
+  assert.equal(seen.at(-1), 'extra');
+  advance(2000); f.release(0);                            // soltar depois não faz mais nada
+  assert.deepEqual(log, ['press', 'hold', 'extra']);
+});
+
+test('só 2×, sem segurar: soltar entre os dois tempos não vira curto', () => {
+  const { f, advance } = rig(); const log = [];
+  f.actions = () => ({ press: () => log.push('press'), extra: () => log.push('extra') });
+  f.press(0); advance(100); f.release(0);
+  assert.deepEqual(log, ['press'], 'curto age ao soltar');
+  advance(500); f.press(0); advance(900); f.release(0);
+  assert.deepEqual(log, ['press'], 'nem curto nem 2×');
+  advance(500); f.press(0); advance(1200);
+  assert.deepEqual(log, ['press', 'extra']);
+  f.release(0);
+});
+
+test('o tempo do 2× acompanha o de segurar; cancelar armado não dispara', () => {
+  const { f, advance } = rig(); const log = [];
+  f.holdMs = 400;
+  f.actions = () => ({ hold: () => log.push('hold'), extra: () => log.push('extra') });
+  f.press(3); advance(790); assert.deepEqual(log, []);
+  advance(20); assert.deepEqual(log, ['extra']);
+  f.release(3); advance(500);
+  f.press(3); advance(500); f.cancelAll(); advance(2000); f.release(3);
+  assert.deepEqual(log, ['extra']);
 });
 
 test('cancelar não dispara nada', () => {
