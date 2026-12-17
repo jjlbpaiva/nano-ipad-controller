@@ -39,7 +39,7 @@ function fakeNano({ gap = 1, connectMs = 1 } = {}) {
 
 test('reconectar não duplica os pacotes da Nano', async () => {
   const { device, stats } = fakeNano();
-  const n = new NanoBle();
+  const n = new NanoBle({ settle: 5 });
   n.use(device);
   await wait(150);
   assert.equal(n.status, 'synced');
@@ -155,4 +155,27 @@ test('Chocolate: reconecta depois de uma queda, mesmo se o navegador engolir a c
   assert.equal(c.status, 'connected');
   assert.equal(connects, 3);
   c.forget();
+});
+
+test('Nano: volta depois de uma queda, mesmo se o navegador engolir a conexão, sem mostrar erro', async () => {
+  const { device } = fakeNano();
+  const real = device.gatt.connect.bind(device.gatt);
+  let connects = 0, droppedAt = 0, gap = null, fails = 0;
+  device.gatt.connect = () => {
+    connects++;
+    if (connects === 2) { gap = Date.now() - droppedAt; return new Promise(() => {}); } // nunca responde
+    return real();
+  };
+  const n = new NanoBle({ settle: 30, connect: 50 });
+  n.on('fail', () => fails++);
+  n.use(device); await wait(150);
+  assert.equal(n.status, 'synced');
+  droppedAt = Date.now();
+  device.dispatchEvent(new Event('gattserverdisconnected'));
+  await wait(400);
+  assert.ok(gap >= 25, 'espera o navegador encerrar a conexão antiga');
+  assert.equal(n.status, 'synced');
+  assert.equal(connects, 3);
+  assert.equal(fails, 0);
+  n.forget();
 });

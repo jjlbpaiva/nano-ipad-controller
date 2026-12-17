@@ -15,10 +15,13 @@ const REPLY_MS = 4000;   // sem nenhum pacote da Nano por 4 s, pede de novo (pro
                          // mais que isso num Bluetooth ruim: cada pacote que chega renova a espera.
 const RETRIES = 3;
 const STEP_MS = 20000;   // cada etapa depois de conectar; sem isso, uma etapa que não responde trava a busca para sempre
+// Depois de uma queda, o Chrome ainda está encerrando a conexão antiga e cancela em silêncio uma nova feita na
+// mesma hora: connect() nunca responde (visto em 17/12/2026). Por isso a pausa, e uma nova tentativa de tempos em tempos.
+const SETTLE_MS = 1000, CONNECT_MS = 20000;
 
 function within(promise, ms = STEP_MS) {
   let t;
-  return Promise.race([promise, new Promise((_, no) => { t = setTimeout(() => no(new Error(`sem resposta em ${ms / 1000} s`)), ms); })])
+  return Promise.race([promise, new Promise((_, no) => { t = setTimeout(() => no(Object.assign(new Error(`sem resposta em ${ms / 1000} s`), { timeout: true })), ms); })])
     .finally(() => clearTimeout(t));
 }
 
@@ -151,8 +154,9 @@ class NanoBase extends Emitter {
 
 // ---------- Nano de verdade, por Web Bluetooth ----------
 export class NanoBle extends NanoBase {
-  constructor() {
+  constructor({ settle = SETTLE_MS, connect = CONNECT_MS } = {}) {
     super();
+    this.settleMs = settle; this.connectMs = connect;
     this.device = null; this.char = null; this.rx = new Reassembler();
     this.queue = Promise.resolve(); this.wanted = false; this.searchSince = 0;
     // Sempre as mesmas funções: addEventListener ignora repetições. Com uma função nova a cada reconexão, o mesmo
@@ -196,14 +200,16 @@ export class NanoBle extends NanoBase {
     this.char = null; this.rx = new Reassembler();
     clearTimeout(this.replyTimer);
     if (this.tunerOn) { this.tunerOn = false; this.emit('tuner', null); }
-    if (this.wanted) this.loop(); else this.setStatus('disconnected');
+    if (this.wanted) this.loop(this.settleMs); else this.setStatus('disconnected');
   }
   // Procura até achar: a Nano só aparece por ~10-17 s depois de ligar ou de cair (docs/09 do projeto anterior);
   // fora disso, modo de pareamento (EXIT + CAPTURE por 1 s).
-  async loop() {
+  async loop(pause = 0) {
     if (this.looping) return;
     this.looping = true;
     this.searchSince = Date.now();
+    this.setStatus('searching');
+    if (pause) await new Promise(r => setTimeout(r, pause));
     while (this.wanted && !this.char) {
       this.setStatus('searching');
       let step = 'conectar';
@@ -211,7 +217,8 @@ export class NanoBle extends NanoBase {
       try {
         this.setStatus('connecting');
         begin('conectar');
-        const server = await this.device.gatt.connect(); // sem limite: fica esperando a Nano aparecer
+        // Fica esperando a Nano aparecer; sem resposta, solta e tenta de novo, sem mostrar erro.
+        const server = await within(this.device.gatt.connect(), this.connectMs);
         begin('serviço');
         let service = null, why = null;
         for (const uuid of UUID.services) { try { service = await within(server.getPrimaryService(uuid)); break; } catch (e) { why ??= e; } }
@@ -228,10 +235,10 @@ export class NanoBle extends NanoBase {
         this.request(!this.state.namesLoaded);
       } catch (e) {
         this.char = null;
-        this.emit('fail', step, e);
+        if (!(step === 'conectar' && e?.timeout)) this.emit('fail', step, e);
         try { this.device?.gatt?.disconnect(); } catch { /* já caiu */ } // recomeça do zero
         this.setStatus('searching');
-        await new Promise(r => setTimeout(r, 1500));
+        await new Promise(r => setTimeout(r, this.settleMs));
       }
     }
     this.looping = false;
