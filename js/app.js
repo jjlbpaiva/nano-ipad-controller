@@ -25,8 +25,14 @@ let browseBank = null, browseTimer = null;
 let lastPreset = 0;
 
 // ---------- Nano ----------
-// Diagnóstico só no Mac: cada etapa da conexão vira uma linha no registro do servidor local.
+// Cada etapa da conexão vira uma linha no Relatório dos Ajustes (no iPad não há console) e, no Mac, no registro do servidor local.
+const report = [], began = Date.now();
 function diag(msg) {
+  if (!/ midi |^recebido /.test(msg)) {
+    report.push(`${((Date.now() - began) / 1000).toFixed(1)}s ${msg}`);
+    if (report.length > 60) report.splice(20, 1); // guarda o começo, que mostra a volta após recarregar
+    $('report').textContent = report.join('\n');
+  }
   if (location.hostname === 'localhost') fetch('/__diag?' + encodeURIComponent(msg), { cache: 'no-store' }).catch(() => {});
 }
 function attachNano(n) {
@@ -309,7 +315,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 8; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 9; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;
@@ -371,7 +377,8 @@ if (!navigator.bluetooth) { $('noBt').hidden = false; $('wNano').disabled = $('w
 async function restore(key, prefixes, busy, start) {
   const id = localStorage.getItem(key);
   if (!id || demoAsked) return;
-  const device = await recall(id, prefixes, { stop: () => busy() || !localStorage.getItem(key) });
+  const device = await recall(id, prefixes, { stop: () => busy() || !localStorage.getItem(key), log: m => diag(`${key.split('.')[0]} ${m}`) });
+  diag(`${key.split('.')[0]} ${device ? 'achado, conectando sem lista' : busy() ? 'já escolhido na lista' : 'não achado, precisa da lista'}`);
   if (device) start(device); else if (!busy()) askTap.add(key);
   render();
 }

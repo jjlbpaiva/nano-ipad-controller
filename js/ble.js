@@ -42,15 +42,17 @@ export const explain = e => (e && typeof e === 'object' ? [e.name, e.message].fi
 
 // Procura, entre os aparelhos que o navegador ainda autoriza, o escolhido antes: pelo id e, se o id mudou, pelo nome.
 // Logo depois de carregar a página a relação pode vir vazia, então tenta algumas vezes. `stop` desiste no meio.
-export async function recall(id, prefixes, { tries = 5, gap = 1000, stop = () => false } = {}) {
-  if (!id || typeof navigator.bluetooth?.getDevices !== 'function') return null;
+export async function recall(id, prefixes, { tries = 5, gap = 1000, stop = () => false, log = () => {} } = {}) {
+  if (!id) return null;
+  if (typeof navigator.bluetooth?.getDevices !== 'function') { log('o navegador não tem getDevices'); return null; }
   for (let i = 0; i < tries && !stop(); i++) {
     if (i) await sleep(gap);
     try {
       const list = [...await within(navigator.bluetooth.getDevices(), 5000)];
+      log(`lembrados (${i + 1}ª vez): ${list.length ? list.map(x => (x.name || 'sem nome') + (x.id === id ? ' [mesmo id]' : '')).join(', ') : 'nenhum'}`);
       const d = list.find(x => x.id === id) || list.find(x => prefixes.some(p => x.name?.startsWith(p)));
       if (d && !stop()) return d;
-    } catch { /* tenta de novo */ }
+    } catch (e) { log('lembrados: ' + explain(e)); /* tenta de novo */ }
   }
   return null;
 }
