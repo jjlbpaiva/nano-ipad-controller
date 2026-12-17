@@ -130,3 +130,29 @@ test('as listas mostram só o aparelho certo, pelo nome', async () => {
   for (const other of ['GT-1000', 'MX KEYS S', 'Mouse do Jota']) assert.ok(!shows(nano, other) && !shows(choc, other));
   assert.ok(!shows(nano, 'FootCtrlPlus') && !shows(choc, 'Neural DSP Nano Cortex'));
 });
+
+test('Chocolate: reconecta depois de uma queda, mesmo se o navegador engolir a conexão', async () => {
+  const ch = new EventTarget(); ch.startNotifications = async () => {};
+  const server = { getPrimaryService: async () => ({ getCharacteristic: async () => ch }) };
+  const device = new EventTarget(); device.id = 'choc';
+  let connects = 0, droppedAt = 0, gap = null;
+  device.gatt = {
+    connect() {
+      connects++;
+      if (connects === 2) { gap = Date.now() - droppedAt; return new Promise(() => {}); } // nunca responde
+      return Promise.resolve(server);
+    },
+    disconnect() {},
+  };
+  const c = new Chocolate({ settle: 30, connect: 50 });
+  c.use(device); await wait(10);
+  assert.equal(c.status, 'connected');
+  droppedAt = Date.now();
+  device.dispatchEvent(new Event('gattserverdisconnected'));
+  assert.equal(c.status, 'searching');
+  await wait(250);
+  assert.ok(gap >= 25, 'espera o navegador encerrar a conexão antiga');
+  assert.equal(c.status, 'connected');
+  assert.equal(connects, 3);
+  c.forget();
+});

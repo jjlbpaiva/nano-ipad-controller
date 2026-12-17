@@ -13,8 +13,19 @@ import { MIDI_SERVICE, MIDI_CHAR, parseBleMidi } from './blemidi.js';
 
 export const DEFAULT_MAP = [20, 21, 22, 23].map(n => ({ kind: 'cc', num: n, ch: -1 }));
 
+// Depois de uma queda, o Chrome ainda está encerrando a conexão antiga e cancela em silêncio uma nova
+// feita na mesma hora: connect() nunca responde (visto em 17/12/2026). Por isso a pausa e o limite.
+const SETTLE_MS = 1000, CONNECT_MS = 10000, SETUP_MS = 20000;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function within(promise, ms) {
+  let t;
+  const limit = new Promise((_, no) => { t = setTimeout(() => no(new Error(`sem resposta em ${ms / 1000} s`)), ms); });
+  return Promise.race([promise, limit]).finally(() => clearTimeout(t));
+}
+
 export class Chocolate {
-  constructor() {
+  constructor({ settle = SETTLE_MS, connect = CONNECT_MS } = {}) {
+    this.settleMs = settle; this.connectMs = connect;
     this.listeners = {};
     this.status = 'disconnected';
     this.device = null; this.wanted = false;
@@ -27,7 +38,7 @@ export class Chocolate {
       const v = e.target.value;
       for (const m of parseBleMidi(new Uint8Array(v.buffer, v.byteOffset, v.byteLength))) this.midi(m);
     };
-    this.onDropped = () => { this.emit('lost'); if (this.wanted) this.loop(); else this.setStatus('disconnected'); };
+    this.onDropped = () => { this.emit('lost'); if (this.wanted) this.loop(this.settleMs); else this.setStatus('disconnected'); };
   }
   on(ev, fn) { (this.listeners[ev] ??= []).push(fn); return this; }
   emit(ev, ...a) { (this.listeners[ev] || []).forEach(fn => fn(...a)); }
@@ -61,23 +72,28 @@ export class Chocolate {
     this.emit('lost'); // solta o botão que estiver pisado
     this.setStatus('disconnected');
   }
-  async loop() {
+  async loop(pause = 0) {
     if (this.looping) return;
     this.looping = true;
+    this.setStatus('searching');
+    if (pause) await sleep(pause);
     while (this.wanted) {
       this.setStatus('searching');
+      const device = this.device;
       try {
-        const server = await this.device.gatt.connect();
-        const ch = await (await server.getPrimaryService(MIDI_SERVICE)).getCharacteristic(MIDI_CHAR);
+        const server = await within(device.gatt.connect(), this.connectMs);
+        const service = await within(server.getPrimaryService(MIDI_SERVICE), SETUP_MS);
+        const ch = await within(service.getCharacteristic(MIDI_CHAR), SETUP_MS);
         ch.addEventListener('characteristicvaluechanged', this.onValue);
-        await ch.startNotifications();
+        await within(ch.startNotifications(), SETUP_MS);
         if (!this.wanted) break; // desconectado no meio
         this.setStatus('connected');
         break;
       } catch (e) {
         if (!this.wanted) break;
         this.emit('fail', e);
-        await new Promise(r => setTimeout(r, 1500));
+        try { device.gatt.disconnect(); } catch { /* já caiu */ } // solta a tentativa presa
+        await sleep(this.settleMs);
       }
     }
     this.looping = false;
