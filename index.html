@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b0b0c">
+<title>Nano Stage</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app" class="mode-presets">
+
+  <header class="top">
+    <div class="brand"><span class="logo"></span>NANO<b>STAGE</b></div>
+    <div class="chips">
+      <button class="chip" id="chipNano" data-open="settings"><i></i><span class="k">NANO</span><span class="v">DESCONECTADA</span></button>
+      <button class="chip" id="chipChoc" data-open="settings"><i></i><span class="k">CHOCOLATE</span><span class="v">DESCONECTADO</span></button>
+      <div class="exp" id="expMeter" hidden><span class="k">EXP</span><span class="bar"><span></span></span></div>
+    </div>
+    <div class="right">
+      <span class="modeTag" id="modeTag">PRESETS</span>
+      <span class="clock" id="clock">--:--</span>
+      <button class="gear" id="gear" aria-label="Ajustes"><svg viewBox="0 0 24 24"><path d="M12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm7.43-2.53c.04-.32.07-.64.07-.97s-.03-.66-.07-.98l2.11-1.65a.5.5 0 0 0 .12-.64l-2-3.46a.5.5 0 0 0-.61-.22l-2.49 1a7.3 7.3 0 0 0-1.69-.98l-.38-2.65A.49.49 0 0 0 14 2h-4a.49.49 0 0 0-.49.42l-.38 2.65c-.61.25-1.17.58-1.69.98l-2.49-1a.5.5 0 0 0-.61.22l-2 3.46a.49.49 0 0 0 .12.64L4.57 11c-.04.32-.07.65-.07.98s.03.65.07.97l-2.11 1.66a.5.5 0 0 0-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.08.73 1.69.98l.38 2.65c.03.24.24.42.49.42h4c.25 0 .46-.18.49-.42l.38-2.65a7.7 7.7 0 0 0 1.69-.98l2.49 1.01c.22.08.49 0 .61-.22l2-3.46a.5.5 0 0 0-.12-.64l-2.11-1.66Z"/></svg></button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <section class="hero" id="hero">
+      <div class="meta">
+        <span class="pnum" id="pnum">P--</span>
+        <span class="bank" id="bankTag">BANCO --</span>
+        <span class="pill edited" id="edited" hidden>EDITADO</span>
+        <span class="pill sync" id="syncPill" hidden>SINCRONIZANDO</span>
+      </div>
+      <h1 class="pname" id="pname"><span>—</span></h1>
+      <div class="chain" id="chain"><span id="capture">—</span><em>•</em><span id="cab">—</span></div>
+    </section>
+
+    <section class="fxrow" id="fxrow"></section>
+
+    <section class="welcome" id="welcome" hidden>
+      <h2>Vamos ligar o palco</h2>
+      <p id="welcomeText">Conecte a Nano Cortex e o Chocolate pelo Bluetooth.</p>
+      <div class="actions">
+        <button class="btn primary" id="wNano">Conectar Nano</button>
+        <button class="btn" id="wChoc">Conectar Chocolate</button>
+        <button class="btn ghost" id="wDemo">Ver demonstração</button>
+      </div>
+      <p class="hint" id="noBt" hidden>Este navegador não tem Bluetooth para páginas. No iPad, abra a página no <b>Bluefy</b>.</p>
+    </section>
+  </main>
+
+  <footer class="switches" id="switches"></footer>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <div class="tuner" id="tuner" hidden>
+    <div class="tnote" id="tnote">—</div>
+    <div class="tscale"><div class="tticks"></div><div class="tcenter"></div><div class="tneedle" id="tneedle"></div><div class="tlabels"><span>−50</span><span>−25</span><span>0</span><span>+25</span><span>+50</span></div></div>
+    <div class="tcents" id="tcents" style="margin-top:34px">toque uma corda</div>
+    <div class="thint">pise qualquer botão para sair</div>
+  </div>
+
+  <div class="sheet" id="settings" hidden>
+    <div class="panel">
+      <div class="phead"><h3>Ajustes</h3><button class="btn ghost" id="closeSettings">Fechar</button></div>
+      <div class="grid">
+        <div class="card">
+          <h4>Nano Cortex</h4>
+          <p class="line" id="sNano">Desconectada</p>
+          <div class="actions">
+            <button class="btn primary" id="sNanoConnect">Conectar Nano</button>
+            <button class="btn" id="sDemo">Demonstração</button>
+            <button class="btn ghost" id="sNanoOff">Desconectar</button>
+          </div>
+          <p class="hint">A Nano aceita uma conexão Bluetooth por vez: feche o Cortex Cloud antes. Ela aparece por uns segundos depois de ligar; fora disso, segure <b>EXIT + CAPTURE</b> por 1 s.</p>
+        </div>
+        <div class="card">
+          <h4>Chocolate</h4>
+          <p class="line" id="sChoc">Desconectado</p>
+          <div class="actions">
+            <button class="btn primary" id="sChocConnect">Conectar Chocolate</button>
+            <button class="btn" id="sLearn">Aprender botões</button>
+            <button class="btn ghost" id="sMapReset">Mapa padrão</button>
+          </div>
+          <p class="line mono" id="sMidi">Último MIDI: —</p>
+          <p class="hint">Não pareie o Chocolate nos Ajustes do iPad; conecte por aqui. Padrão: CC 20 a 23 (modo Manufacturer Control).</p>
+        </div>
+        <div class="card">
+          <h4>Botões na tela Efeitos</h4>
+          <div class="slotpick" id="slotPick"></div>
+        </div>
+        <div class="card">
+          <h4>Segurar</h4>
+          <label class="range"><input type="range" id="holdMs" min="350" max="1200" step="50"><span id="holdMsV"></span></label>
+          <p class="hint">Tempo para contar como “segurar”. Segurar nunca dispara o toque curto.</p>
+          <div class="actions"><button class="btn" id="sFull">Tela cheia</button></div>
+        </div>
+      </div>
+      <div class="mapHelp">
+        <b>Presets</b> · pisar: carrega o preset · segurar 1/2: banco − / + · segurar 3: Efeitos · segurar 4: afinador<br>
+        <b>Efeitos</b> · pisar: liga/desliga · segurar 3: volta aos Presets · segurar 4: afinador
+      </div>
+    </div>
+  </div>
+
+  <div class="learn" id="learn" hidden>
+    <div class="lbox">
+      <div class="lstep" id="lstep">Pise o botão 1</div>
+      <div class="ldots" id="ldots"><i></i><i></i><i></i><i></i></div>
+      <button class="btn ghost" id="lcancel">Cancelar</button>
+    </div>
+  </div>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

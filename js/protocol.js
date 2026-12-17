@@ -1,0 +1,221 @@
+// Protocolo Bluetooth da Neural DSP Nano Cortex (NanOS 2.3.0). NÃO é BLE MIDI: é proprietário.
+//
+// Origem: DrD85/nano-cortex-controller (MIT, commit 7e19f2a, 11/12/2026), arquivos nano_state.c/.h,
+// reescritos aqui em JavaScript. Os mesmos layouts foram conferidos na Nano do Jota em 16 e 17/12/2026
+// pelo projeto anterior (jjlbpaiva/midi-foot-controller, docs/09). Nada aqui foi inventado: o que não
+// está na referência fica de fora.
+//
+// GATT: serviço A002 (A003 em algumas unidades), escrita em C304 (com resposta), notificações em C305.
+// Quadro: [tamanho = total − 2] C0 [payload protobuf] [tipo u32 little-endian], até 257 bytes.
+// Respostas longas chegam em vários pacotes: byte 1 com 0x40 no primeiro e 0x80 no último.
+
+export const UUID = {
+  services: [0xa002, 0xa003].map(n => `0000${n.toString(16)}-0000-1000-8000-00805f9b34fb`),
+  write: '0000c304-0000-1000-8000-00805f9b34fb',
+  notify: '0000c305-0000-1000-8000-00805f9b34fb',
+};
+
+export const MSG = {
+  StateRequest: 1, StateResponse: 2, SavePreset: 3, Value: 26, Selector: 28,
+  SetPresetSlots: 29, SetPresetSlotsResponse: 30, Bypass: 31, FxValue: 99,
+  DirtyChanged: 115, TunerMode: 127, TunerMetering: 128, FxType: 136,
+};
+
+export const PRESETS = 64;
+export const FX_SLOTS = 5;
+export const SLOT_NAMES = ['PRE 1', 'PRE 2', 'POST 1', 'POST 2', 'POST 3'];
+
+// ---------- quadro ----------
+
+export function frame(type, payload) {
+  const p = Uint8Array.from(payload);
+  if (p.length + 6 > 257) throw new RangeError('quadro da Nano grande demais');
+  const f = new Uint8Array(p.length + 6);
+  f[0] = p.length + 4;
+  f[1] = 0xc0;
+  f.set(p, 2);
+  for (let i = 0; i < 4; i++) f[2 + p.length + i] = (type >>> (8 * i)) & 0xff;
+  return f;
+}
+
+// Junta os pacotes de notificação; devolve {type, payload} quando a mensagem fecha.
+export class Reassembler {
+  constructor() { this.buf = []; this.active = false; }
+  push(packet) {
+    const p = packet instanceof Uint8Array ? packet : new Uint8Array(packet);
+    if (p.length < 2) return null;
+    const flags = p[1];
+    if (flags & 0x40) { this.buf = []; this.active = true; }
+    if (!this.active) return null;
+    if (this.buf.length + p.length - 2 > 8192) { this.active = false; this.buf = []; return null; }
+    for (let i = 2; i < p.length; i++) this.buf.push(p[i]);
+    if (!(flags & 0x80)) return null;
+    this.active = false;
+    const m = this.buf; this.buf = [];
+    if (m.length < 4) return null;
+    const n = m.length - 4;
+    const type = (m[n] | (m[n + 1] << 8) | (m[n + 2] << 16) | (m[n + 3] << 24)) >>> 0;
+    return { type, payload: Uint8Array.from(m.slice(0, n)) };
+  }
+}
+
+// ---------- protobuf mínimo ----------
+
+function readVarint(d, pos) {
+  let v = 0n, shift = 0n;
+  while (pos.i < d.length && shift < 70n) {
+    const b = d[pos.i++];
+    v |= BigInt(b & 0x7f) << shift;
+    if (!(b & 0x80)) return v;
+    shift += 7n;
+  }
+  return null;
+}
+
+// Campos de uma mensagem, um a um; para no fim ou no primeiro campo malformado.
+export function fields(d) {
+  const out = [];
+  const pos = { i: 0 };
+  let complete = true;
+  while (pos.i < d.length) {
+    const tag = readVarint(d, pos);
+    if (tag === null) { complete = false; break; }
+    const field = Number(tag >> 3n), wire = Number(tag & 7n);
+    if (wire === 0) {
+      const v = readVarint(d, pos);
+      if (v === null) { complete = false; break; }
+      out.push({ field, wire, value: v });
+      continue;
+    }
+    let n;
+    if (wire === 1) n = 8;
+    else if (wire === 5) n = 4;
+    else if (wire === 2) { const l = readVarint(d, pos); if (l === null) { complete = false; break; } n = Number(l); }
+    else { complete = false; break; }
+    if (n > d.length - pos.i) { complete = false; break; }
+    out.push({ field, wire, data: d.subarray(pos.i, pos.i + n) });
+    pos.i += n;
+  }
+  out.complete = complete && pos.i === d.length;
+  return out;
+}
+
+// Número de um campo varint, também quando chega como bytes com um varint dentro.
+function num(f) {
+  if (f.wire === 0) return Number(BigInt.asUintN(32, f.value));
+  if (f.wire === 2) { const v = readVarint(f.data, { i: 0 }); return v === null ? 0 : Number(BigInt.asUintN(32, v)); }
+  return 0;
+}
+const utf8 = new TextDecoder();
+function nestedString(data, field) {
+  for (const f of fields(data)) if (f.field === field && f.wire === 2) return utf8.decode(f.data);
+  return null;
+}
+function f32(data) { return new DataView(data.buffer, data.byteOffset, 4).getFloat32(0, true); }
+
+export function fieldVarint(payload, field) {
+  for (const f of fields(payload)) if (f.field === field) return num(f);
+  return 0;
+}
+
+// ---------- StateResponse (2) ----------
+// 13 preset atual (0-based), 14/15/38/39 presets nos slots A1/B1/A2/B2, 18 presets[] {1 nome} (estado completo),
+// 31 fxBypass (5 bytes, 0 = ligado), 48-52 modelo de cada posição, 41 alterado sem gravar, 24 versão,
+// 32 captura em uso {2 nome}, 33 cab em uso {2 nome}, 46 afinação de referência (float), 63 afinador mudo,
+// 23 contexto (1 = modo de captura). A Nano omite campos que valem 0.
+export function parseState(payload) {
+  const fs = fields(payload);
+  const s = {
+    complete: fs.complete, context: 0, preset: 1, slots: [0, 0, 0, 0], dirty: false,
+    fxOn: null, fxType: [0, 0, 0, 0, 0], names: null, firmware: null,
+    capture: null, cab: null, tunerHz: null, tunerMuted: false,
+  };
+  let presetIndex = 0, fxSeen = false;
+  for (const f of fs) {
+    switch (f.field) {
+      case 13: presetIndex = num(f); break;
+      case 14: s.slots[0] = num(f); break;
+      case 15: s.slots[1] = num(f); break;
+      case 38: s.slots[2] = num(f); break;
+      case 39: s.slots[3] = num(f); break;
+      case 41: s.dirty = num(f) !== 0; break;
+      case 23: s.context = num(f); break;
+      case 63: s.tunerMuted = num(f) !== 0; break;
+      case 24: if (f.wire === 2) s.firmware = utf8.decode(f.data); break;
+      case 46: if (f.wire === 5) { const hz = f32(f.data); if (hz >= 400 && hz <= 480) s.tunerHz = hz; } break;
+      case 31:
+        if (f.wire === 2 && f.data.length >= FX_SLOTS) { s.fxOn = Array.from(f.data.subarray(0, FX_SLOTS), b => b === 0); fxSeen = true; }
+        break;
+      case 48: case 49: case 50: case 51: case 52: s.fxType[f.field - 48] = num(f); break;
+      case 32: if (f.wire === 2) s.capture = nestedString(f.data, 2) ?? ''; break;
+      case 33: if (f.wire === 2) s.cab = nestedString(f.data, 2) ?? ''; break;
+      case 18:
+        if (f.wire === 2) { (s.names ??= []).push(nestedString(f.data, 1) ?? ''); }
+        break;
+      default: break;
+    }
+  }
+  if (!fxSeen) s.fxType = null; // sem a lista de on/off, os modelos também não valem
+  s.preset = presetIndex + 1;
+  if (s.names) while (s.names.length < PRESETS) s.names.push('');
+  return s;
+}
+
+// SetPresetSlots (29) vindo da Nano (preset trocado no próprio pedal): 4 preset (0-based), 5-8 slots.
+export function parsePresetChange(payload) {
+  return { preset: fieldVarint(payload, 4) + 1, slots: [5, 6, 7, 8].map(n => fieldVarint(payload, n)) };
+}
+
+// TunerMetering (128): 4 nota, 5 cents (float32 ou double), 7 centrado.
+export function parseTuner(payload) {
+  const r = { note: '', cents: 0, centered: false };
+  for (const f of fields(payload)) {
+    if (f.field === 4 && f.wire === 2) r.note = utf8.decode(f.data);
+    else if (f.field === 5 && f.wire === 5) r.cents = f32(f.data);
+    else if (f.field === 5 && f.wire === 1) r.cents = new DataView(f.data.buffer, f.data.byteOffset, 8).getFloat64(0, true);
+    else if (f.field === 7) r.centered = num(f) !== 0;
+  }
+  r.valid = r.note !== '';
+  return r;
+}
+
+// ---------- pedidos ----------
+
+function varint(v) {
+  const out = [];
+  let x = BigInt.asUintN(64, BigInt(v)); // int32 negativo vira varint de 10 bytes com sinal estendido
+  while (x > 0x7fn) { out.push(Number(x & 0x7fn) | 0x80); x >>= 7n; }
+  out.push(Number(x));
+  return out;
+}
+
+// StateRequest { 1: READ } -> tudo, com os nomes dos 64 presets.
+export const fullStateRequest = () => [0x08, 0x03];
+// StateRequest { 1: READ, 3: 1, 4: 1, 5: 1 } -> só o preset atual.
+export const currentStateRequest = () => [0x08, 0x03, 0x18, 0x01, 0x20, 0x01, 0x28, 0x01];
+
+// SetPresetSlots { 3 contexto = 0, 4 preset (0-based), 5-8 slots = -1 (sem mudança),
+// 9 slot do footswitch que tem esse preset, senão 4 (outro) }.
+export function presetChange(preset, slots = [0, 0, 0, 0]) {
+  const index = preset - 1;
+  let current = slots.indexOf(index);
+  if (current < 0) current = 4;
+  const out = [0x18, 0x00, 0x20, ...varint(index)];
+  for (let field = 5; field <= 8; field++) out.push(field << 3, ...varint(-1));
+  out.push(0x48, current);
+  return out;
+}
+
+// Resposta à troca feita no pedal { 4: sucesso }. Sem ela a Nano fica esperando.
+export const presetChangeAck = () => [0x20, 0x01];
+
+// BypassControl { 1: 1, 3: posição (FX 1-5 = 4-8), 4: 0 = ligado, 1 = desligado }.
+export const fxBypass = (slot, on) => [0x08, 0x01, 0x18, 4 + slot, 0x20, on ? 0 : 1];
+
+// TunerMode { 4: ligado, 5: referência (float32), 6: liveTuner, 7: mudo }.
+export function tunerMode(on, hz = 440, muted = false) {
+  if (!on) return [0x20, 0x00];
+  const b = new Uint8Array(4);
+  new DataView(b.buffer).setFloat32(0, hz, true);
+  return [0x20, 0x01, 0x2d, ...b, 0x30, 0x01, 0x38, muted ? 1 : 0];
+}

@@ -1,0 +1,83 @@
+// Bytes esperados gerados com o nano_state.c original (DrD85, commit 7e19f2a) compilado em C.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { frame, Reassembler, parseState, parseTuner, presetChange, fxBypass, tunerMode, fullStateRequest,
+  currentStateRequest, parsePresetChange, MSG } from '../js/protocol.js';
+
+const hex = a => Buffer.from(Uint8Array.from(a)).toString('hex');
+const SLOTS = [0, 5, 12, 40];
+
+test('pedidos iguais aos do C de referência', () => {
+  assert.equal(hex(presetChange(13, SLOTS)), '1800200c28ffffffffffffffffff0130ffffffffffffffffff0138ffffffffffffffffff0140ffffffffffffffffff014802');
+  assert.equal(hex(presetChange(64, SLOTS)), '1800203f28ffffffffffffffffff0130ffffffffffffffffff0138ffffffffffffffffff0140ffffffffffffffffff014804');
+  assert.equal(hex(fxBypass(2, true)), '080118062000');
+  assert.equal(hex(fxBypass(4, false)), '080118082001');
+  assert.equal(hex(tunerMode(true, 440, false)), '20012d0000dc4330013800');
+  assert.equal(hex(tunerMode(false)), '2000');
+  assert.equal(hex(fullStateRequest()), '0803');
+  assert.equal(hex(currentStateRequest()), '0803180120012801');
+});
+
+test('quadro e remontagem em vários pacotes', () => {
+  const f = frame(MSG.StateRequest, [8, 3]);
+  assert.equal(hex(f), '06c0080301000000');
+  const r = new Reassembler();
+  const msg = r.push(f);
+  assert.equal(msg.type, 1); assert.equal(hex(msg.payload), '0803');
+  // mensagem longa em 3 pacotes: 0x40 no primeiro, 0x80 no último
+  const body = [...Array(300).keys()].map(i => i & 0x7f);
+  const full = [...body, 2, 0, 0, 0];
+  assert.equal(r.push(Uint8Array.from([0, 0x40, ...full.slice(0, 100)])), null);
+  assert.equal(r.push(Uint8Array.from([0, 0x00, ...full.slice(100, 200)])), null);
+  const m = r.push(Uint8Array.from([0, 0x80, ...full.slice(200)]));
+  assert.equal(m.type, 2); assert.equal(m.payload.length, 300);
+  assert.equal(r.push(Uint8Array.from([0, 0x00, 1, 2])), null, 'pacote do meio sem começo é ignorado');
+});
+
+test('estado: preset, efeitos, modelos, nomes, alterado', () => {
+  const enc = s => [...new TextEncoder().encode(s)];
+  const tag = (field, wire) => { const v = (field << 3) | wire; return v > 127 ? [(v & 0x7f) | 0x80, v >> 7] : [v]; };
+  const sub = (field, inner, s) => [...tag(field, 2), enc(s).length + 2, (inner << 3) | 2, enc(s).length, ...enc(s)];
+  const p = [
+    13 << 3, 12,                       // preset 13
+    ...tag(41, 0), 1,                      // alterado
+    ...tag(24, 2), 14, ...enc('2.3.0+05c36621'),
+    ...tag(31, 2), 5, 0, 1, 0, 0, 1,   // 0 = ligado
+    ...tag(48, 0), 27,                   // campo 48 (Pre 1) = Green 808
+    ...tag(50, 0), 0xfe, 0x36,            // campo 50 (Post 1) = 7038? (varint)
+    ...sub(32, 2, 'Plexi'), ...sub(33, 2, 'V30 4x12'),
+    ...sub(18, 1, 'Clean'), ...sub(18, 1, 'Lead'),
+  ];
+  const s = parseState(Uint8Array.from(p));
+  assert.ok(s.complete);
+  assert.equal(s.preset, 13);
+  assert.equal(s.dirty, true);
+  assert.equal(s.firmware, '2.3.0+05c36621');
+  assert.deepEqual(s.fxOn, [true, false, true, true, false]);
+  assert.equal(s.fxType[0], 27);
+  assert.equal(s.fxType[2], 0x7e | (0x36 << 7));
+  assert.equal(s.capture, 'Plexi'); assert.equal(s.cab, 'V30 4x12');
+  assert.equal(s.names.length, 64); assert.equal(s.names[1], 'Lead'); assert.equal(s.names[2], '');
+  assert.equal(parseState(Uint8Array.from(p.slice(0, -3))).complete, false, 'cortado = incompleto');
+  assert.equal(parseState(Uint8Array.from([])).preset, 1, 'preset 1 vem sem o campo 13');
+});
+
+test('troca feita no pedal e afinador', () => {
+  const c = parsePresetChange(Uint8Array.from([0x18, 0, 0x20, 7, 0x28, 0, 0x30, 5, 0x38, 12, 0x40, 40, 0x48, 4]));
+  assert.equal(c.preset, 8); assert.deepEqual(c.slots, SLOTS);
+  const b = new Uint8Array(4); new DataView(b.buffer).setFloat32(0, -12.5, true);
+  const t = parseTuner(Uint8Array.from([0x22, 2, 0x41, 0x23, 0x2d, ...b, 0x38, 0]));
+  assert.equal(t.note, 'A#'); assert.equal(t.cents, -12.5); assert.equal(t.valid, true);
+});
+
+test('Nano simulada gera um estado que a leitura entende', async () => {
+  const { NanoDemo } = await import('../js/nano.js');
+  const d = new NanoDemo();
+  d.fake.preset = 21;
+  const s = parseState(Uint8Array.from(d.encodeState(true)));
+  assert.ok(s.complete);
+  assert.equal(s.preset, 21);
+  assert.deepEqual(s.fxType, [27, 5001, 7022, 6004, 8003]);
+  assert.equal(s.names[0], 'Clean Strat');
+  assert.equal(s.firmware, '2.3.0+DEMO');
+});
