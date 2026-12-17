@@ -81,3 +81,12 @@ test('Nano simulada gera um estado que a leitura entende', async () => {
   assert.equal(s.names[0], 'Clean Strat');
   assert.equal(s.firmware, '2.3.0+DEMO');
 });
+
+test('atualização: versões iguais no app e no sw.js, e todo arquivo js está na relação baixada', async () => {
+  const { readFile, readdir } = await import('node:fs/promises');
+  const at = f => new URL('../' + f, import.meta.url);
+  const app = await readFile(at('js/app.js'), 'utf8'), sw = await readFile(at('sw.js'), 'utf8');
+  assert.equal(sw.match(/nano-stage-v(\d+)/)[1], app.match(/const VERSION = (\d+)/)[1]);
+  const files = [...sw.match(/FILES = \[([\s\S]*?)\]/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
+  for (const f of await readdir(at('js'))) assert.ok(files.includes('js/' + f), f);
+});

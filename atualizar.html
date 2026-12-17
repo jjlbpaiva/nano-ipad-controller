@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Atualizar o Nano Stage</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-content: center; gap: 20px; padding: 24px; text-align: center; background: #0b0b0c; color: #f4f1ea; font: 22px/1.4 system-ui, sans-serif; }
+  a { color: #ffb224; }
+</style>
+</head>
+<body>
+<p id="msg">Baixando a versão mais nova…</p>
+<p id="back" hidden><a href="./">Voltar para a página</a></p>
+<script>
+// Baixa de novo todos os arquivos da página, sem usar os guardados pelo navegador (o GitHub Pages manda guardar por
+// 10 minutos), e abre a versão nova. Mapa dos botões, ajustes e aparelhos lembrados não são apagados.
+(async () => {
+  const msg = document.getElementById('msg');
+  try {
+    const t = Date.now();
+    const sw = await (await fetch('sw.js?t=' + t, { cache: 'no-store' })).text(); // a relação de arquivos fica no sw.js
+    const files = [...sw.match(/FILES = \[([\s\S]*?)\]/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
+    await Promise.all(files.concat('sw.js').map(async f => {
+      const r = await fetch(f, { cache: 'reload' });
+      if (!r.ok) throw new Error(f + ': ' + r.status);
+      await r.arrayBuffer();
+    }));
+    if (window.caches) for (const k of await caches.keys()) if (k.startsWith('nano-stage-')) await caches.delete(k);
+    const app = await (await fetch('js/app.js?t=' + t, { cache: 'no-store' })).text();
+    location.replace('./?v=' + (app.match(/const VERSION = (\d+)/)?.[1] || t));
+  } catch (e) {
+    msg.textContent = 'Não consegui atualizar: ' + (e.message || e) + '. Confira a internet e recarregue.';
+    document.getElementById('back').hidden = false;
+  }
+})();
+</script>
+</body>
+</html>

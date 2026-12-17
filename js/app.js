@@ -314,7 +314,18 @@ function buildSettings() {
   hold.value = prefs.holdMs; $('holdMsV').textContent = prefs.holdMs + ' ms';
   hold.addEventListener('input', () => { prefs.holdMs = fs.holdMs = Number(hold.value); $('holdMsV').textContent = hold.value + ' ms'; localStorage.setItem('holdMs', hold.value); render(); });
 }
-function showSettings() { $('settings').hidden = false; renderSettings(); }
+function showSettings() { $('settings').hidden = false; renderSettings(); checkVersion(); }
+
+// O navegador pode guardar uma versão velha por alguns minutos. Só avisa: atualizar derruba a conexão, então é sempre no toque.
+async function checkVersion() {
+  try {
+    const text = await (await fetch('js/app.js?t=' + Date.now(), { cache: 'no-store' })).text();
+    const latest = Number(text.match(/const VERSION = (\d+)/)?.[1]);
+    if (!(latest > VERSION)) return;
+    $('sUpdate').textContent = `Atualizar para a versão ${latest}`; $('sUpdate').classList.add('primary');
+    if (!checkVersion.told) { checkVersion.told = true; toast(`Versão ${latest} disponível: Ajustes > Atualizar`, 8000); }
+  } catch { /* sem internet */ }
+}
 function hideSettings() { $('settings').hidden = true; }
 
 function renderLearn() {
@@ -325,7 +336,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 10; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 11; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;
@@ -373,6 +384,7 @@ $('sChocOff').onclick = () => { localStorage.removeItem('choc.device'); choc.for
 $('sLearn').onclick = () => { if (choc.status !== 'connected') return toast('Conecte o Chocolate primeiro'); hideSettings(); choc.learn(); };
 $('sMapReset').onclick = () => { choc.resetMap(); toast('Mapa padrão: CC 20 a 23'); };
 $('lcancel').onclick = () => choc.cancelLearn();
+$('sUpdate').onclick = () => { location.href = 'atualizar.html?t=' + Date.now(); };
 $('sFull').onclick = async () => { // webkit*: nome antigo, usado por navegadores do iPad
   const el = document.documentElement, on = document.fullscreenElement || document.webkitFullscreenElement;
   const go = on ? document.exitFullscreen || document.webkitExitFullscreen : el.requestFullscreen || el.webkitRequestFullscreen;
@@ -398,4 +410,5 @@ if (demoAsked) startDemo();
 
 buildSettings();
 render();
+checkVersion();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
