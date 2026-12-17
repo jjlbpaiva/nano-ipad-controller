@@ -35,8 +35,10 @@ O que o segurar e o 2× fazem em cada botão se escolhe em *Ajustes > Segurar e 
   soltar e o segurar quando o tempo vence, ainda pisado. Botão com 2×: no primeiro tempo o segurar fica **armado**
   (o botão na tela mostra "SOLTE PARA …" e o que vem se continuar) e vale ao soltar; continuando até o dobro do
   tempo, vale o 2×, na hora.
-- Na tela: a barra embaixo do botão enche enquanto o pé está nele; com 2× ela tem um risco no meio (o primeiro
-  tempo) e fica âmbar depois dele. Quando uma função dispara, o botão mostra qual foi.
+- Na tela: com o pé no botão aparece uma barra com **um estágio por função** (pisar · segurar · segurar 2×; botão
+  com três funções, três estágios) e o nome de cada função em cima. O estágio em que o pé está enche com o tempo e
+  fica aceso: soltar ali dispara a função dele. O último estágio acende inteiro quando a função dele dispara.
+  Quando uma função dispara, o botão mostra qual foi.
 - Outras funções que podem ir no segurar ou no 2×: gravar cena nova, ligar/desligar uma posição de efeito.
   Tocar em PRESETS | EFEITOS, na barra de cima, também troca de tela.
 - Banco −/+ só mostra o outro banco; o preset só muda ao pisar. Sem escolher em 6 s, volta ao banco atual.

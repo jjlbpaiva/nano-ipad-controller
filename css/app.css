@@ -157,25 +157,37 @@ button:focus-visible { outline: none; }
 .sw.blank .label { color: #333; }
 .sw.down { transform: scale(.975); background: #222226; border-color: rgba(255,255,255,.25); }
 .sw.active.down { background: linear-gradient(180deg, #3a2908, #1a1307 70%); }
-/* Pé no botão: a barra enche até o "segurar". Com "segurar 2×", ela leva o dobro do tempo, tem um risco no meio
-   (o primeiro tempo) e fica âmbar depois dele. */
-.sw .progress { position: absolute; left: 0; bottom: 0; z-index: 2; height: 8px; width: 0; background: rgba(255,255,255,.8); }
-.sw.down .progress { animation: grow var(--hold, 600ms) linear forwards; }
-.sw.two.down .progress { animation-duration: calc(var(--hold, 600ms) * 2); }
-.sw.two.down::before { content: ""; position: absolute; left: 50%; bottom: 0; z-index: 3; width: 3px; height: 16px; margin-left: -1.5px; background: #fff; }
-.sw.armed .progress { background: var(--amber); box-shadow: 0 0 16px var(--amber); }
-.sw.nohold .progress { display: none; }
+/* Pé no botão: uma barra com um estágio por função (pisar · segurar · segurar 2×) e o nome de cada uma em cima.
+   O estágio do pé enche com o tempo; soltar nele dispara a função dele. O último acende inteiro ao disparar. */
+.sw .stages, .sw .stagelbl { position: absolute; left: 0; right: 0; z-index: 2; display: none; gap: 5px; padding: 0 10px; }
+.sw .stages { bottom: 0; height: 12px; padding-bottom: 0; }
+.sw .stagelbl { bottom: 12px; padding-top: 8px; padding-bottom: 6px; background: linear-gradient(180deg, transparent, #121214 35%); }
+.sw.down .stages, .sw.fired .stages, .sw.down .stagelbl, .sw.fired .stagelbl { display: flex; }
+.sw.nohold .stages, .sw.nohold .stagelbl { display: none; }
+.stages i { position: relative; flex: 1; overflow: hidden; border-radius: 4px 4px 0 0; background: rgba(255,255,255,.16); }
+.stages i b { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #fff; }
+.stages i:nth-child(2) b { background: var(--amber); }
+.stages i:nth-child(3) b { background: #ff6a1a; }
+.sw.down .stages i:first-child b { animation: grow var(--hold, 600ms) linear forwards; }
+.sw.armed .stages i:nth-child(2) b { animation: grow var(--hold, 600ms) linear forwards; }
+.stages i.done b { width: 100%; animation: none !important; }
+.stages i:nth-child(2).done { box-shadow: 0 0 14px rgba(255,178,36,.6); }
+.stages i:nth-child(3).done { box-shadow: 0 0 16px #ff6a1a; }
+.stagelbl span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: 14px; font-weight: 600; letter-spacing: .1em; color: var(--faint); }
+.stagelbl span.cur { color: #fff; }
+.stagelbl span.cur:nth-child(2) { color: var(--amber); }
+.stagelbl span.cur:nth-child(3) { color: #ff8a3a; }
 /* O botão diz o que vai acontecer (armado) e o que aconteceu (disparou). */
-.sw .arm { position: absolute; inset: 0; z-index: 1; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 10px; text-align: center; background: #12100b; }
+.sw .arm { position: absolute; inset: 0; z-index: 1; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 10px 10px 44px; text-align: center; background: #12100b; }
 .sw.armed .arm, .sw.fired .arm { display: flex; }
 .sw .arm small { font-size: 15px; letter-spacing: .26em; color: var(--dim); }
 .sw .arm b { font-size: clamp(28px, 5.6vh, 58px); line-height: 1; font-weight: 600; color: #fff; }
 .sw .arm em { font-style: normal; font-size: 16px; letter-spacing: .1em; color: var(--amber-soft); }
 .sw.armed { border-color: #fff; }
 .sw.fired .arm { animation: fired .8s forwards; }
-.sw.fired2 .arm b { color: var(--amber); }
+.sw.fired2 .arm b { color: #ff8a3a; }
 .sw.fired::after { content: ""; position: absolute; inset: 0; z-index: 3; border-radius: 22px; box-shadow: inset 0 0 0 3px #fff; animation: fade .5s forwards; }
-.sw.fired2::after { box-shadow: inset 0 0 0 3px var(--amber); }
+.sw.fired2::after { box-shadow: inset 0 0 0 3px #ff6a1a; }
 
 /* bancos navegando: os botões mostram o banco escolhido */
 .browsing-bank .sw { border-style: dashed; }

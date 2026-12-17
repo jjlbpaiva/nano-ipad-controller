@@ -137,36 +137,53 @@ const mapped = (kind, i) => { const a = ACTIONS[prefs.map[mode][kind][i]]; retur
 function actionsFor(i) {
   if (!$('tuner').hidden) return { press: () => closeTuner(true) };
   const a = {};
-  if (mode === 'presets') { const preset = shownBank() * BANK + i + 1; a.press = () => loadPreset(preset); }
-  else { const slot = prefs.stompSlots[i]; a.press = () => toggleFx(slot); }
+  if (mode === 'presets') {
+    const preset = shownBank() * BANK + i + 1;
+    a.press = () => loadPreset(preset);
+    a.pressLabel = preset !== nanoState()?.preset ? 'PRESET' : sceneList().length ? 'CENA' : '—';
+  } else { const slot = prefs.stompSlots[i]; a.press = () => toggleFx(slot); a.pressLabel = 'LIGA/DESL.'; }
   const h = mapped('hold', i), x = mapped('extra', i);
   if (h) { a.hold = h.run; a.holdLabel = h.label(); }
   if (x) { a.extra = x.run; a.extraLabel = x.label(); }
   return a;
 }
 fs.actions = actionsFor;
-// O que a tela mostra enquanto o pé está no botão: a barra enche até o "segurar" (e até o 2×, se houver); no
-// primeiro tempo o botão diz o que acontece ao soltar e o que vem se continuar; quando uma função dispara, o
-// botão mostra qual foi.
+// O que a tela mostra enquanto o pé está no botão: uma barra com um estágio por função do botão (pisar, segurar
+// e segurar 2×: três funções, três estágios; pedido do Jota), cada um com o nome da função em cima. O estágio
+// em que o pé está fica aceso: soltar ali dispara aquela função. O último estágio acende inteiro quando a função
+// dele dispara, ainda com o pé no botão. O botão também diz o que acontece ao soltar e o que acabou de acontecer.
 const firedTimer = [];
 fs.onVisual = (i, s) => {
   const el = document.querySelectorAll('.sw')[i];
   if (!el) return;
   const a = fs.sw[i].a || {}, arm = el.querySelector('.arm');
+  const segs = el.querySelector('.stages').children, labels = el.querySelector('.stagelbl').children;
+  const at = n => { // estágio n aceso; os anteriores, cheios
+    [...segs].forEach((seg, k) => seg.classList.toggle('done', k < n || (k === n && n === segs.length - 1)));
+    [...labels].forEach((l, k) => l.classList.toggle('cur', k === n));
+  };
   if (s === 'down') {
     clearTimeout(firedTimer[i]);
-    el.classList.remove('armed', 'fired');
+    const names = [a.pressLabel || 'PISAR'];
+    if (a.hold || a.extra) names.push(a.hold ? a.holdLabel : '—');
+    if (a.extra) names.push(a.extraLabel);
+    el.querySelector('.stages').innerHTML = names.map(() => '<i><b></b></i>').join('');
+    el.querySelector('.stagelbl').innerHTML = names.map((n, k) => `<span${k ? '' : ' class="cur"'}>${n}</span>`).join('');
+    el.classList.remove('armed', 'fired', 'fired2');
     el.classList.add('down');
-    el.classList.toggle('nohold', !a.hold && !a.extra);
+    el.classList.toggle('nohold', names.length === 1);
     el.classList.toggle('two', !!a.extra);
   }
   if (s === 'up') el.classList.remove('down', 'armed');
   if (s === 'armed') {
     arm.innerHTML = a.hold ? `<small>SOLTE PARA</small><b>${a.holdLabel}</b><em>continue pisando: ${a.extraLabel}</em>` : `<small>CONTINUE PISANDO</small><b>${a.extraLabel}</b>`;
     el.classList.add('armed');
+    at(1);
   }
   if (s === 'hold' || s === 'extra') {
     arm.innerHTML = `<small>${s === 'hold' ? 'SEGURAR' : 'SEGURAR 2×'}</small><b>${s === 'hold' ? a.holdLabel : a.extraLabel}</b>`;
+    at(s === 'hold' ? 1 : 2);
+    if (s === 'hold') segs[1]?.classList.add('done'); // disparou: o estágio do segurar fica cheio
     el.classList.remove('armed', 'fired'); void el.offsetWidth; el.classList.add('fired');
     el.classList.toggle('fired2', s === 'extra');
     clearTimeout(firedTimer[i]);
@@ -395,7 +412,7 @@ function renderSwitches(has) {
   const st = nanoState();
   const box = $('switches');
   if (!box.children.length) {
-    box.innerHTML = [0, 1, 2, 3].map(i => `<button class="sw" data-i="${i}"><div class="head"><span class="num">${i + 1}</span><span class="hold"></span></div><div class="label"></div><div class="sub"></div><div class="line"></div><div class="progress"></div><div class="arm"></div></button>`).join('');
+    box.innerHTML = [0, 1, 2, 3].map(i => `<button class="sw" data-i="${i}"><div class="head"><span class="num">${i + 1}</span><span class="hold"></span></div><div class="label"></div><div class="sub"></div><div class="line"></div><div class="arm"></div><div class="stagelbl"></div><div class="stages"></div></button>`).join('');
     [...box.children].forEach((el, i) => {
       el.addEventListener('pointerdown', e => { e.preventDefault(); el.setPointerCapture?.(e.pointerId); fs.press(i); });
       el.addEventListener('pointerup', () => fs.release(i));
@@ -533,7 +550,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 15; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 16; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;
