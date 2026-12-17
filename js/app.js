@@ -1,4 +1,5 @@
 // Nano Stage: a tela de palco. Chocolate (4 botões) -> esta página -> Nano Cortex, tudo por Bluetooth.
+import { isIos, explain } from './ble.js';
 import { NanoBle, NanoDemo } from './nano.js';
 import { Chocolate } from './chocolate.js';
 import { Footswitches } from './footswitch.js';
@@ -43,6 +44,11 @@ function attachNano(n) {
 function nanoState() { return nano?.state; }
 const nanoReady = () => !!nano && nano.ready;
 
+// Fechar a lista não é erro. No iPad, mostra mesmo assim: lá não há registro para consultar.
+function pickFailed(who, e) {
+  if (isIos()) toast(`${who}: ${explain(e)}`, 12000);
+  else if (e?.name !== 'NotFoundError') toast(`${who}: ${explain(e)}`);
+}
 async function connectNano() {
   if (!NanoBle.available()) { toast('Sem Bluetooth neste navegador. No iPad, abra no Bluefy.'); return; }
   try {
@@ -50,7 +56,7 @@ async function connectNano() {
     if (n !== nano) attachNano(n);
     await n.choose();
     hideSettings();
-  } catch (e) { if (e?.name !== 'NotFoundError') toast('Nano: ' + (e?.message || e)); }
+  } catch (e) { pickFailed('Nano', e); }
 }
 function startDemo() {
   const d = new NanoDemo();
@@ -73,7 +79,7 @@ choc.on('learned', () => renderLearn());
 
 async function connectChoc() {
   if (!navigator.bluetooth) { toast('Sem Bluetooth neste navegador. No iPad, abra no Bluefy.'); return; }
-  try { await choc.choose(); } catch (e) { if (e?.name !== 'NotFoundError') toast('Chocolate: ' + (e?.message || e)); }
+  try { await choc.choose(); } catch (e) { pickFailed('Chocolate', e); }
 }
 
 // ---------- o que cada botão faz ----------
@@ -274,6 +280,7 @@ function renderSettings() {
   $('sChoc').textContent = CHOC_LABEL[choc.status][0] + CHOC_LABEL[choc.status].slice(1).toLowerCase();
 }
 function buildSettings() {
+  $('about').textContent = `Versão ${VERSION} · Bluetooth para páginas: ${navigator.bluetooth ? 'sim' : 'não'} · ${isIos() ? (/Bluefy/i.test(navigator.userAgent) ? 'Bluefy' : 'iPad/iPhone') : 'computador'}`;
   $('slotPick').innerHTML = [0, 1, 2, 3].map(i => `<label>FS${i + 1}<select data-i="${i}">${SLOT_NAMES.map((n, s) => `<option value="${s}">${n}</option>`).join('')}</select></label>`).join('');
   $('slotPick').querySelectorAll('select').forEach(sel => {
     sel.value = prefs.stompSlots[sel.dataset.i];
@@ -294,6 +301,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
+const VERSION = 3; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;

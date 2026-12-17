@@ -1,5 +1,5 @@
 // Guarda a página no aparelho para abrir sem internet no palco (onde o navegador permitir).
-const CACHE = 'nano-stage-v2';
+const CACHE = 'nano-stage-v3';
 const FILES = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/nano.js', 'js/protocol.js', 'js/chocolate.js', 'js/ble.js',
   'js/blemidi.js', 'js/footswitch.js', 'js/fx-models.js', 'fonts/BarlowCondensed-Medium.ttf',
   'fonts/BarlowCondensed-SemiBold.ttf', 'icon.svg', 'icon-180.png', 'manifest.webmanifest'];
@@ -11,7 +11,7 @@ self.addEventListener('activate', e => {
 // Rede primeiro (pega a versão nova quando há internet); sem rede, o que foi guardado.
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
-  e.respondWith(fetch(e.request).then(r => {
+  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => {
     const copy = r.clone();
     caches.open(CACHE).then(c => c.put(e.request, copy));
     return r;

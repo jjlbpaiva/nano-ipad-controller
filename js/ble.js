@@ -29,3 +29,13 @@ export async function seen(device, ms) {
   } catch { return false; }
   finally { device.removeEventListener('advertisementreceived', heard); stop.abort(); }
 }
+
+// iPad/iPhone (Bluefy). O iPad se apresenta como Mac, mas com tela de toque.
+export const isIos = (n = globalThis.navigator) => /iPad|iPhone|Bluefy/i.test(n?.userAgent || '') || (/Macintosh/.test(n?.userAgent || '') && n.maxTouchPoints > 1);
+
+// Abre a lista. No Mac, só o aparelho certo. No iPad, todos: há relatos de lista vazia no Bluefy com filtro (17/12/2026).
+export const pick = (filters, optionalServices) => navigator.bluetooth.requestDevice(
+  isIos() ? { acceptAllDevices: true, optionalServices } : { filters, optionalServices });
+
+// O Bluefy pode recusar com um número solto ou sem mensagem; aqui vira sempre um texto que dá para ler num print.
+export const explain = e => (e && typeof e === 'object' ? [e.name, e.message].filter(Boolean).join(': ') || 'erro sem mensagem' : `código ${e}`);

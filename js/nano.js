@@ -8,7 +8,7 @@
 //   synced        o estado que está na tela veio da Nano
 //   error         a Nano não respondeu ou respondeu quebrado depois das novas tentativas
 
-import { SETTLE_MS, sleep, within, forgotten, canWatch, seen } from './ble.js';
+import { SETTLE_MS, sleep, within, forgotten, canWatch, seen, pick } from './ble.js';
 import { UUID, MSG, PRESETS, frame, Reassembler, parseState, parsePresetChange, parseTuner, fieldVarint,
   fullStateRequest, currentStateRequest, presetChange, presetChangeAck, fxBypass, tunerMode } from './protocol.js';
 
@@ -162,7 +162,7 @@ export class NanoBle extends NanoBase {
 
   async choose() { // precisa de um toque do usuário
     // Só a Nano na lista. Ela se chama "Neural DSP Nano Cortex" e o nome não muda.
-    const device = await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: 'Neural DSP' }, { namePrefix: 'Nano Cortex' }], optionalServices: UUID.services });
+    const device = await pick([{ namePrefix: 'Neural DSP' }, { namePrefix: 'Nano Cortex' }], UUID.services);
     this.use(device);
   }
   async reuse(id) { // Nano escolhida antes (se o navegador deixar)

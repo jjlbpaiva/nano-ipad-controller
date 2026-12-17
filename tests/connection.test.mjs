@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { NanoBle } from '../js/nano.js';
 import { Chocolate } from '../js/chocolate.js';
+import { isIos, pick, explain } from '../js/ble.js';
 import { MSG, Reassembler, parseState } from '../js/protocol.js';
 
 globalThis.localStorage ??= { setItem() {}, getItem() { return null; }, removeItem() {} };
@@ -229,4 +230,22 @@ test('aparelho esquecido, com watchAdvertisements: volta sem toque', async () =>
   assert.equal(c.status, 'connected');
   assert.equal(asked, false); assert.equal(watching, 0);
   c.forget();
+});
+
+test('no iPad a lista mostra todos os aparelhos; no Mac, só o certo', async () => {
+  const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)';
+  assert.equal(isIos({ userAgent: mac, maxTouchPoints: 0 }), false);
+  assert.equal(isIos({ userAgent: mac, maxTouchPoints: 5 }), true);
+  assert.equal(isIos({ userAgent: 'Mozilla/5.0 (iPad; CPU OS 18_0) Bluefy/3.8', maxTouchPoints: 5 }), true);
+  const old = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const ask = async maxTouchPoints => {
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent: mac, maxTouchPoints, bluetooth: { requestDevice: async o => o } } });
+    try { return await pick([{ namePrefix: 'X' }], ['s']); }
+    finally { if (old) Object.defineProperty(globalThis, 'navigator', old); else delete globalThis.navigator; }
+  };
+  assert.deepEqual(await ask(5), { acceptAllDevices: true, optionalServices: ['s'] });
+  assert.deepEqual(await ask(0), { filters: [{ namePrefix: 'X' }], optionalServices: ['s'] });
+  assert.equal(explain(2), 'código 2');
+  assert.equal(explain({}), 'erro sem mensagem');
+  assert.equal(explain(new TypeError('x')), 'TypeError: x');
 });

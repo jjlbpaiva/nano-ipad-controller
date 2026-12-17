@@ -9,7 +9,7 @@
 // Qualquer outro mapa se ensina na página ("Aprender botões"). Nota (Note On/Off) também serve.
 // Program Change não diz quando o pé sai: vale como toque curto, sem segurar.
 
-import { SETTLE_MS, sleep, within, forgotten, canWatch, seen } from './ble.js';
+import { SETTLE_MS, sleep, within, forgotten, canWatch, seen, pick } from './ble.js';
 import { MIDI_SERVICE, MIDI_CHAR, parseBleMidi } from './blemidi.js';
 
 export const DEFAULT_MAP = [20, 21, 22, 23].map(n => ({ kind: 'cc', num: n, ch: -1 }));
@@ -42,7 +42,7 @@ export class Chocolate {
   async choose() {
     // O Chocolate (FootCtrlPlus) não anuncia o serviço MIDI, só o de teclado/mouse:
     // filtrar só por MIDI deixa a lista vazia. Filtra pelo nome.
-    const device = await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: 'FootCtrl' }, { services: [MIDI_SERVICE] }], optionalServices: [MIDI_SERVICE] });
+    const device = await pick([{ namePrefix: 'FootCtrl' }, { services: [MIDI_SERVICE] }], [MIDI_SERVICE]);
     this.use(device);
   }
   async reuse(id) {
