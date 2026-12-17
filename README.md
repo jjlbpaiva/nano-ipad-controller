@@ -13,7 +13,7 @@ Projeto de Jota. Sucessor do `midi-foot-controller` (pausado), de onde vêm o pr
 3. **Nano**: feche o Cortex Cloud (a Nano aceita uma conexão por vez), toque em *Conectar Nano* e escolha a Nano
    na lista. Ela aparece por alguns segundos depois de ligada; fora disso, segure **EXIT + CAPTURE** por 1 s.
    Se a ligação cair, a página fica procurando e reconecta sozinha.
-4. **Chocolate**: toque em *Conectar Chocolate* e escolha **FootCtrlPlus** na lista. O iPad pode emparelhar sozinho. Se ele não aparecer, feche a lista e toque de novo, ou escolha-o na lista de *Conectar Nano*.
+4. **Chocolate**: toque em *Conectar Chocolate* e escolha **FootCtrlPlus** na lista. O iPad pode emparelhar sozinho. Se ele não aparecer, ou não voltar sozinho depois de recarregar, desligue e ligue o pedal.
    Padrão: CC 20 a 23 (modo Manufacturer Control, 127 ao pisar e 0 ao soltar). Se ele mandar outra coisa,
    *Ajustes > Aprender botões* e pise 1, 2, 3, 4.
 5. Sem Nano por perto: *Ver demonstração* (ou `?demo` no endereço) mostra tudo com dados de mentira, marcados DEMO.

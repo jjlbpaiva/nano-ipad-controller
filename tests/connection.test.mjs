@@ -310,3 +310,18 @@ test('Bluefy recusa com código 2 depois de recarregar: procura o anúncio e con
     x.forget();
   }
 });
+
+test('Chocolate preso ao iPad: avisa, pede o aparelho de novo ao navegador e conecta nele', async () => {
+  const { device: good, real } = fakeChocolate(); good.name = 'FootCtrlPlus'; good.gatt.connect = real;
+  const stale = new EventTarget(); stale.id = good.id; stale.name = good.name;
+  stale.watchAdvertisements = async () => {};
+  stale.gatt = { disconnect() {}, connect: async () => { throw 2; } };
+  const old = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent: 'iPad', bluetooth: { getDevices: async () => [good] } } });
+  try {
+    const c = new Chocolate({ settle: 5, connect: 50 });
+    let held = 0; c.on('held', () => held++);
+    c.use(stale); await wait(120);
+    assert.equal(held, 1); assert.equal(c.device, good); assert.equal(c.status, 'connected'); c.forget();
+  } finally { if (old) Object.defineProperty(globalThis, 'navigator', old); else delete globalThis.navigator; }
+});

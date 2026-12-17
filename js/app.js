@@ -77,6 +77,8 @@ function startDemo() {
 choc.on('change', render);
 choc.on('change', () => diag('chocolate ' + choc.status));
 choc.on('fail', e => diag('chocolate falha ' + explain(e)));
+let heldTold = false;
+choc.on('held', () => { if (!heldTold) { heldTold = true; toast('Chocolate preso ao iPad. Desligue e ligue o pedal: ele volta sozinho.', 12000); } });
 choc.on('note', m => diag('chocolate ' + m));
 choc.on('fail', e => { if (e?.name === 'SecurityError') toast('Chocolate: o navegador não liberou o MIDI dele. ' + explain(e), 9000); });
 choc.on('midi', ev => diag(`chocolate midi ${ev.kind} ${ev.num} = ${ev.value} canal ${ev.ch + 1}`));
@@ -336,7 +338,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 11; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 12; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;
@@ -407,6 +409,9 @@ async function restore(key, prefixes, busy, start) {
 restore('nano.device', NANO_NAMES, () => !!(nano?.device || nano?.demo), d => { const n = new NanoBle(); attachNano(n); n.use(d); });
 restore('choc.device', CHOC_NAMES, () => !!choc.device, d => choc.use(d));
 if (demoAsked) startDemo();
+
+// Ao recarregar ou fechar, solta os aparelhos: sem isso o navegador do iPad pode ficar com a conexão da página velha.
+addEventListener('pagehide', () => { for (const d of [nano?.device, choc.device]) try { d?.gatt?.disconnect(); } catch { /* já caiu */ } });
 
 buildSettings();
 render();

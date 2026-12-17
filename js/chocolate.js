@@ -9,7 +9,7 @@
 // Qualquer outro mapa se ensina na página ("Aprender botões"). Nota (Note On/Off) também serve.
 // Program Change não diz quando o pé sai: vale como toque curto, sem segurar.
 
-import { SETTLE_MS, sleep, within, forgotten, canWatch, seen, pick, isIos, named, refused, ask, explain, NANO_NAMES } from './ble.js';
+import { SETTLE_MS, sleep, within, forgotten, canWatch, seen, pick, isIos, named, CHOC_NAMES, refused, ask, explain, recall, NANO_NAMES } from './ble.js';
 import { MIDI_SERVICE, MIDI_CHAR, parseBleMidi } from './blemidi.js';
 import { UUID } from './protocol.js';
 
@@ -104,8 +104,19 @@ export class Chocolate {
         this.emit('fail', e);
         try { device.gatt.disconnect(); } catch { /* já caiu */ } // solta a tentativa presa
         const gone = forgotten(e) || refused(e);
-        const back = gone && canWatch(device) && await seen(device, CONNECT_MS);
+        const back = gone && canWatch(device) && await seen(device, this.connectMs);
         if (gone) this.emit('note', `${explain(e)}; procurado pelo anúncio: ${!canWatch(device) ? 'sem suporte' : back ? 'apareceu' : 'não apareceu'}`);
+        if (!back && refused(e)) {
+          // Depois de recarregar, o iPad continua conectado ao Chocolate (teclado) e ele não anuncia (Jota, 17/12/2026).
+          // Pede o aparelho de novo ao navegador e tenta direto; se não der, desligar e ligar o pedal o traz de volta.
+          this.emit('held');
+          const fresh = await recall(device.id, CHOC_NAMES, { tries: 1 });
+          if (fresh && fresh !== device && this.wanted && this.device === device) {
+            device.removeEventListener('gattserverdisconnected', this.onDropped);
+            fresh.addEventListener('gattserverdisconnected', this.onDropped);
+            this.device = fresh;
+          }
+        }
         if (!back) { this.setNeedsTap(gone); await sleep(this.settleMs); }
       }
     }
