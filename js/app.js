@@ -199,6 +199,7 @@ function render() {
   $('syncPill').hidden = !(status === 'syncing' && has);
   const nameEl = $('pname');
   const name = has ? presetName(p) || `Preset ${p}` : status === 'searching' || status === 'connecting' ? (nano.needsTap ? 'Segure EXIT + CAPTURE e toque em NANO' : nano.step === 'conectar' ? 'Segure EXIT + CAPTURE na Nano' : 'Conectando…') : status === 'syncing' ? 'Lendo a Nano…' : '—';
+  nameEl.classList.toggle('note', !has);
   if (nameEl.firstChild.textContent !== name) {
     nameEl.firstChild.textContent = name;
     if (has && p !== lastPreset) { nameEl.classList.remove('flash'); void nameEl.offsetWidth; nameEl.classList.add('flash'); }
@@ -269,6 +270,7 @@ function renderSwitches(has) {
 // Nome do preset o maior possível sem cortar.
 function fitName() {
   const el = $('pname'), span = el.firstChild;
+  if (el.classList.contains('note')) { el.style.fontSize = Math.max(28, Math.min(window.innerWidth * 0.06, window.innerHeight * 0.09, 72)) + 'px'; return; }
   const max = Math.min(window.innerHeight * (matchMedia('(orientation: portrait)').matches ? 0.11 : 0.24), 260);
   let size = max;
   el.style.fontSize = size + 'px';
@@ -307,7 +309,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 7; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 8; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;

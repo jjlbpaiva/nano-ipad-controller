@@ -31,7 +31,7 @@ body {
 button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 
 #app {
-  height: 100dvh; display: grid; grid-template-rows: auto 1fr auto;
+  height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto;
   padding: 0 calc(18px + var(--safe-r)) var(--safe-b) calc(18px + var(--safe-l));
   background:
     radial-gradient(120% 60% at 50% -10%, rgba(255,178,36,.10), transparent 60%),
@@ -68,8 +68,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .gear:active { background: rgba(255,255,255,.08); }
 
 /* ---------- centro ---------- */
-.stage { display: grid; grid-template-rows: 1fr auto; min-height: 0; position: relative; }
-.hero { display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 0; padding: 1vh 2vw 0; text-align: center; }
+.stage { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr auto; min-height: 0; position: relative; }
+.hero { min-width: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 0; padding: 1vh 2vw 0; text-align: center; }
 .meta { display: flex; align-items: center; gap: 14px; font-size: clamp(18px, 2.6vh, 28px); letter-spacing: .2em; color: var(--dim); height: 1.6em; }
 .pnum { color: var(--amber-soft); font-weight: 600; }
 .bank { color: var(--faint); }
@@ -78,6 +78,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .pill.edited { color: var(--amber); border: 1.5px solid var(--amber); }
 .pill.sync { color: var(--warn); background: rgba(255,197,61,.1); }
 .pname { margin: .5vh 0 0; width: 100%; font-weight: 600; line-height: .95; letter-spacing: .005em; white-space: nowrap; font-size: 20vh; color: var(--text); text-shadow: 0 0 60px rgba(255,178,36,.12); }
+/* avisos ("Segure EXIT + CAPTURE…"): quebram linha e são menores que um nome de preset */
+.pname.note { white-space: normal; line-height: 1.1; max-width: 90%; text-wrap: balance; }
 .pname span { display: inline-block; transition: opacity .12s; }
 .pname.pending span { opacity: .55; }
 .pname.flash span { animation: land .35s ease-out; }
