@@ -302,7 +302,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 4; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 5; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;
@@ -350,7 +350,12 @@ $('sChocOff').onclick = () => { choc.forget(); localStorage.removeItem('choc.dev
 $('sLearn').onclick = () => { if (choc.status !== 'connected') return toast('Conecte o Chocolate primeiro'); hideSettings(); choc.learn(); };
 $('sMapReset').onclick = () => { choc.resetMap(); toast('Mapa padrão: CC 20 a 23'); };
 $('lcancel').onclick = () => choc.cancelLearn();
-$('sFull').onclick = () => document.documentElement.requestFullscreen?.().catch(() => toast('Tela cheia não disponível aqui'));
+$('sFull').onclick = async () => { // webkit*: nome antigo, usado por navegadores do iPad
+  const el = document.documentElement, on = document.fullscreenElement || document.webkitFullscreenElement;
+  const go = on ? document.exitFullscreen || document.webkitExitFullscreen : el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!go) return toast('Este navegador não deixa a página abrir em tela cheia', 6000);
+  try { await go.call(on ? document : el); if (!on) hideSettings(); } catch (e) { toast('Tela cheia recusada: ' + explain(e), 6000); }
+};
 
 if (!navigator.bluetooth) { $('noBt').hidden = false; $('wNano').disabled = $('wChoc').disabled = true; $('wNano').style.opacity = $('wChoc').style.opacity = .4; }
 
