@@ -10,17 +10,36 @@
 
 import { SETTLE_MS, sleep, within, forgotten, canWatch, seen, pick, named, refused, explain, NANO_NAMES, CHOC_NAMES } from './ble.js';
 import { UUID, MSG, PRESETS, frame, Reassembler, parseState, parsePresetChange, parseTuner, fieldVarint,
-  fullStateRequest, currentStateRequest, presetChange, presetChangeAck, fxBypass, tunerMode } from './protocol.js';
+  fullStateRequest, currentStateRequest, presetChange, presetChangeAck, fxBypass, tunerMode,
+  ampKnob, fxParam, fxParamsRequest, parseFxParams } from './protocol.js';
+import { FX_PARAMS } from './fx-params.js';
 
 const REPLY_MS = 4000;   // sem nenhum pacote da Nano por 4 s, pede de novo (proposta). O estado completo pode levar
                          // mais que isso num Bluetooth ruim: cada pacote que chega renova a espera.
 const RETRIES = 3;
 const STEP_MS = 20000;   // cada etapa depois de conectar; sem isso, uma etapa que não responde trava a busca para sempre
 const CONNECT_MS = 20000;
+// Valores dos efeitos (Edição Rápida). Esperas do app do Mac (projeto anterior, docs/09), que as tirou da referência
+// do DrD85 e as conferiu na Nano do Jota em 17/12/2026.
+const VALUE_MS = {
+  loading: 900,     // depois de carregar um preset a Nano está ocupada: nada de ler valores
+  switchedOn: 400,  // efeito recém-ligado: os valores são lidos um instante depois
+  reply: 2000,      // espera pela resposta com os valores
+  confirm: 500,     // depois da última mudança feita daqui, relê para confirmar
+  echo: 700,        // um aviso de valor que chega logo depois de uma mudança daqui é o eco dela
+};
+const VALUE_TRIES = 3;
 
 function emptyState() {
   return { preset: 0, names: Array(PRESETS).fill(''), namesLoaded: false, slots: [0, 0, 0, 0], fxOn: null,
-    fxType: null, baseFx: null, dirty: false, capture: '', cab: '', firmware: '', tunerHz: 440, tunerMuted: false };
+    fxType: null, baseFx: null, dirty: false, capture: '', cab: '', firmware: '', tunerHz: 440, tunerMuted: false,
+    // Edição Rápida. amp: Gain, Level, Bass, Mid, Treble da captura (0-255). params[posição]: valores 0-1 do efeito,
+    // na ordem dos índices. *Read: como foram lidos (antes das mudanças daqui). *Pending: mudado daqui e ainda
+    // não confirmado pela Nano (ampPending por botão; paramsPending[posição]: conjunto de índices, ou null).
+    // paramsFailed: a Nano não respondeu com os valores.
+    amp: null, ampRead: null, ampPending: [false, false, false, false, false],
+    params: [null, null, null, null, null], paramsRead: [null, null, null, null, null],
+    paramsPending: [null, null, null, null, null], paramsFailed: [false, false, false, false, false] };
 }
 
 class Emitter {
@@ -41,6 +60,13 @@ class NanoBase extends Emitter {
     this.tunerOn = false;
     this.demo = false;
     this.fxStale = false;    // o preset mudou e os efeitos na tela ainda são os do preset anterior
+    this.ms = { ...VALUE_MS };
+    this.watch = new Set();  // posições cujos valores a tela quer (Edição Rápida aberta)
+    this.reading = null;     // leitura de valores em curso: { slot, type }. Uma por vez: a resposta não diz de quem é
+    this.readTries = 0; this.readTimer = null; this.pumpTimer = null;
+    this.quietUntil = 0; this.lastOwn = 0;
+    this.ampTimer = null; this.paramTimer = [null, null, null, null, null];
+    this.oddCount = [-1, -1, -1, -1, -1];
   }
   get ready() { return this.status === 'synced' || this.status === 'syncing' || this.status === 'error'; }
   setStatus(s) { if (s !== this.status) { this.status = s; this.emit('change'); } }
@@ -87,13 +113,18 @@ class NanoBase extends Emitter {
         if (s.fxOn) this.fxStale = false;
         // Sem alteração por gravar, os efeitos ligados são os do preset como está gravado: o padrão dele.
         if (s.fxOn && !s.dirty) st.baseFx = [...s.fxOn];
+        // Gain e Level: com uma mudança daqui ainda por confirmar, o valor local é o mais novo.
+        if (!this.ampTimer) { st.amp = s.amp; st.ampRead ??= [...s.amp]; st.ampPending = [false, false, false, false, false]; }
         if (!st.namesLoaded) { this.request(true); return; }
         this.setStatus('synced');
+        this.emit('change');
+        this.readParams();
         return;
       }
       case MSG.SetPresetSlots: { // trocado no próprio pedal: a Nano espera a resposta
         const c = parsePresetChange(p);
         if (c.preset !== st.preset) { this.fxStale = true; st.baseFx = null; }
+        this.presetLoading();
         st.preset = c.preset; st.slots = c.slots;
         this.send(MSG.SetPresetSlotsResponse, presetChangeAck());
         this.expectPreset = 0;
@@ -114,7 +145,35 @@ class NanoBase extends Emitter {
       case MSG.TunerMetering:
         if (this.tunerOn) this.emit('tuner', parseTuner(p));
         return;
-      case MSG.Bypass: case MSG.FxValue: case MSG.FxType: case MSG.Selector:
+      case MSG.FxParamsResponse: {
+        const r = this.reading;
+        if (!r) return; // não pedida, ou de um preset que já saiu
+        clearTimeout(this.readTimer); this.reading = null; this.readTries = 0;
+        const values = parseFxParams(p), slot = r.slot;
+        if (st.fxType?.[slot] === r.type && !this.fxStale) { // senão: valores de um modelo que já saiu da posição
+          // Quantidade diferente da que o modelo tem: descartada uma vez, aceita se vier igual de novo.
+          if (values.length !== FX_PARAMS[r.type]?.length && this.oddCount[slot] !== values.length) this.oddCount[slot] = values.length;
+          else if (!this.paramTimer[slot]) { // com mudança daqui por confirmar, o valor local é o mais novo
+            st.params[slot] = values; st.paramsRead[slot] ??= [...values];
+            st.paramsPending[slot] = null; this.oddCount[slot] = -1;
+            this.emit('change');
+          }
+        }
+        this.readParams();
+        return;
+      }
+      case MSG.Value: case MSG.FxValue: case MSG.FxType:
+        if (Date.now() - this.lastOwn < this.ms.echo) return; // eco de uma mudança daqui
+        if (type !== MSG.Value) { const slot = fieldVarint(p, 3); if (slot < 5) this.forgetValues(slot); }
+        this.request(); // mudou no pedal ou em outro app: relê
+        return;
+      case MSG.Bypass: { // ligado ou desligado no pedal: os valores são lidos de novo, um instante depois
+        const slot = fieldVarint(p, 3) - 4;
+        if (slot >= 0 && slot < 5) { this.forgetValues(slot); this.quiet(this.ms.switchedOn); }
+        this.request();
+        return;
+      }
+      case MSG.Selector:
         this.request(); // mudou no pedal ou em outro app: relê
         return;
       default: return; // 4, 63, 170, 199... vistos na Nano, sem significado conhecido: ignorar
@@ -129,6 +188,7 @@ class NanoBase extends Emitter {
     this.expectPreset = n; this.retries = 0;
     if (n !== this.state.preset) this.state.baseFx = null;
     if (n !== this.state.preset || reload) this.fxStale = true;
+    this.presetLoading();
     this.state.preset = n; // mostra já, marcado como sincronizando
     this.send(MSG.SetPresetSlots, presetChange(n, this.state.slots));
     this.setStatus('syncing');
@@ -140,6 +200,7 @@ class NanoBase extends Emitter {
     const st = this.state;
     if (!this.ready || !st.fxOn || !st.fxType?.[slot]) return false;
     st.fxOn[slot] = !st.fxOn[slot];
+    if (st.fxOn[slot]) { this.forgetValues(slot); this.quiet(this.ms.switchedOn); }
     this.send(MSG.Bypass, fxBypass(slot, st.fxOn[slot]));
     this.request();
     this.emit('change');
@@ -155,12 +216,88 @@ class NanoBase extends Emitter {
       const on = !!target[slot];
       if (!st.fxType?.[slot] || st.fxOn[slot] === on) continue;
       st.fxOn[slot] = on;
+      if (on) { this.forgetValues(slot); this.quiet(this.ms.switchedOn); }
       this.send(MSG.Bypass, fxBypass(slot, on));
       n++;
     }
     if (n) { this.request(); this.emit('change'); }
     return n;
   }
+
+  // ---- valores (Edição Rápida) ----
+  // Uma espera menor nunca encurta uma maior em curso (na Nano do Jota o aviso que segue a carga do preset
+  // cortava os 900 ms; docs/09 do projeto anterior).
+  quiet(ms) { const until = Date.now() + ms; if (until > this.quietUntil) this.quietUntil = until; }
+  forgetValues(slot) {
+    const st = this.state;
+    st.params[slot] = null; st.paramsRead[slot] = null; st.paramsPending[slot] = null; st.paramsFailed[slot] = false;
+    this.oddCount[slot] = -1;
+    clearTimeout(this.paramTimer[slot]); this.paramTimer[slot] = null;
+  }
+  cancelRead() { clearTimeout(this.readTimer); clearTimeout(this.pumpTimer); this.reading = null; this.readTries = 0; }
+  // Tudo que foi lido deixa de valer (ligação caiu).
+  valuesLost() {
+    for (let slot = 0; slot < 5; slot++) this.forgetValues(slot);
+    this.cancelRead();
+    clearTimeout(this.ampTimer); this.ampTimer = null;
+    this.state.ampRead = null; this.state.ampPending = [false, false, false, false, false];
+  }
+  // Um preset está sendo carregado (daqui ou no pedal; o mesmo de novo também): os valores lidos antes podem ser
+  // outros agora, e uma resposta de valores a caminho é do que já saiu.
+  presetLoading() { this.valuesLost(); this.quiet(this.ms.loading); }
+  // Quais posições a tela quer ver. Os valores são lidos um efeito por vez, só de efeito ligado.
+  watchParams(slots) {
+    const next = new Set(slots);
+    if (next.size === this.watch.size && [...next].every(s => this.watch.has(s))) return;
+    for (const s of next) if (!this.watch.has(s)) this.state.paramsFailed[s] = false; // nova tentativa
+    this.watch = next;
+    this.readParams();
+  }
+  readParams() {
+    clearTimeout(this.pumpTimer); this.pumpTimer = null;
+    // Uma leitura por vez, só com o estado confirmado, e não enquanto a Nano carrega.
+    if (this.reading || this.status !== 'synced' || this.fxStale) return;
+    const st = this.state;
+    // Só efeito LIGADO: ler os valores de um efeito desligado travou a Nano (nota do DrD85).
+    const slot = [...this.watch].sort().find(s => st.fxOn?.[s] && FX_PARAMS[st.fxType?.[s]] && !st.paramsFailed[s]
+      && (!st.params[s] || (st.paramsPending[s] && !this.paramTimer[s])));
+    if (slot === undefined) return;
+    const wait = this.quietUntil - Date.now();
+    if (wait > 0) { this.pumpTimer = setTimeout(() => this.readParams(), wait + 5); return; }
+    this.reading = { slot, type: st.fxType[slot] };
+    this.send(MSG.FxParamsRequest, fxParamsRequest(slot));
+    this.readTimer = setTimeout(() => { // a resposta não veio: pede de novo, algumas vezes
+      this.reading = null;
+      if (++this.readTries >= VALUE_TRIES) { this.readTries = 0; st.paramsFailed[slot] = true; st.paramsPending[slot] = null; this.emit('change'); }
+      this.readParams();
+    }, this.ms.reply);
+  }
+  get canEdit() { return (this.status === 'synced' || this.status === 'syncing') && !this.fxStale; }
+  // Gain, Level… da captura (0-255). Resposta local na hora; a releitura do estado confirma depois.
+  setAmp(knob, raw) {
+    const st = this.state;
+    if (!this.canEdit || !st.amp || raw < 0 || raw > 255) return false;
+    st.amp[knob] = raw; st.dirty = true; st.ampPending[knob] = true;
+    this.send(MSG.Value, ampKnob(knob, raw));
+    this.lastOwn = Date.now();
+    clearTimeout(this.ampTimer);
+    this.ampTimer = setTimeout(() => { this.ampTimer = null; if (this.ready) this.request(); }, this.ms.confirm);
+    this.emit('change');
+    return true;
+  }
+  // Um parâmetro de um efeito (0-1). Só de efeito ligado e com os valores já lidos.
+  setParam(slot, index, n) {
+    const st = this.state;
+    if (!this.canEdit || !st.fxOn?.[slot] || !st.params[slot] || index >= st.params[slot].length || !(n >= 0 && n <= 1)) return false;
+    st.params[slot][index] = n; st.dirty = true; (st.paramsPending[slot] ??= new Set()).add(index);
+    this.send(MSG.FxValue, fxParam(slot, index, n));
+    this.lastOwn = Date.now();
+    clearTimeout(this.paramTimer[slot]);
+    this.paramTimer[slot] = setTimeout(() => { this.paramTimer[slot] = null; this.readParams(); }, this.ms.confirm);
+    this.emit('change');
+    return true;
+  }
+
   tuner(on) {
     if (!this.ready) return false;
     this.tunerOn = on;
@@ -206,12 +343,14 @@ export class NanoBle extends NanoBase {
     try { this.device?.gatt?.disconnect(); } catch { /* já caiu */ }
     this.device = null; this.char = null; this.needsTap = false;
     clearTimeout(this.replyTimer);
+    this.valuesLost();
     this.setStatus('disconnected');
   }
   dropped() {
     this.emit('drop');
     this.char = null; this.rx = new Reassembler();
     clearTimeout(this.replyTimer);
+    this.valuesLost();
     if (this.tunerOn) { this.tunerOn = false; this.emit('tuner', null); }
     if (this.wanted) this.loop(this.settleMs); else this.setStatus('disconnected');
   }
@@ -286,25 +425,35 @@ export class NanoBle extends NanoBase {
 const DEMO_NAMES = ['Clean Strat', 'Edge of Breakup', 'Plexi Crunch', 'Lead 808', 'Ambient Swell', 'Funk Comp',
   'Blues Drive', 'Modern Metal', 'Shimmer Pad', 'Slap Back', 'Jazz Box', 'Fuzz Face', 'Tape Echo Solo',
   'Worship Verb', 'Rhythm Tight', 'Acoustic Sim'];
+const demoAmp = preset => [96 + (preset * 23) % 90, 120 + (preset * 31) % 80, 128, 128, 128];
+const demoParams = preset => [27, 5001, 7022, 6004, 8003].map((type, slot) => FX_PARAMS[type].map((p, i) => ((preset * 13 + slot * 7 + i * 29) % 70 + 15) / 100));
 const demoFx = preset => [0, 1, 2, 3, 4].map(k => (preset * 7 + k * 3) % 4 !== 1); // cada preset "gravado" de um jeito
 export class NanoDemo extends NanoBase {
   constructor() {
     super();
     this.demo = true;
-    this.fake = { preset: 1, fxOn: demoFx(1), fxType: [27, 5001, 7022, 6004, 8003], dirty: false };
+    this.fake = { preset: 1, fxOn: demoFx(1), fxType: [27, 5001, 7022, 6004, 8003], dirty: false, amp: demoAmp(1), params: demoParams(1) };
     this.tunerTimer = null;
   }
   start() { this.setStatus('connecting'); setTimeout(() => this.request(true), 300); }
-  forget() { clearInterval(this.tunerTimer); clearTimeout(this.replyTimer); this.setStatus('disconnected'); }
+  forget() { clearInterval(this.tunerTimer); clearTimeout(this.replyTimer); this.valuesLost(); this.setStatus('disconnected'); }
   reply(type, payload) { setTimeout(() => this.onMessage(type, Uint8Array.from(payload)), 120 + Math.random() * 120); }
   send(type, payload) {
     const f = this.fake;
     if (type === MSG.StateRequest) this.reply(MSG.StateResponse, this.encodeState(payload.length === 2));
-    else if (type === MSG.SetPresetSlots) { f.preset = fieldVarint(Uint8Array.from(payload), 4) + 1; f.dirty = false; f.fxOn = demoFx(f.preset); this.reply(MSG.SetPresetSlotsResponse, [0x20, 1]); }
+    else if (type === MSG.SetPresetSlots) { f.preset = fieldVarint(Uint8Array.from(payload), 4) + 1; f.dirty = false; f.fxOn = demoFx(f.preset); f.amp = demoAmp(f.preset); f.params = demoParams(f.preset); this.reply(MSG.SetPresetSlotsResponse, [0x20, 1]); }
     else if (type === MSG.Bypass) { // como a Nano: volta a "sem alteração" quando os efeitos voltam ao gravado
       const p = Uint8Array.from(payload); f.fxOn[fieldVarint(p, 3) - 4] = fieldVarint(p, 4) === 0;
-      f.dirty = demoFx(f.preset).some((on, k) => on !== f.fxOn[k]);
-      this.reply(MSG.DirtyChanged, f.dirty ? [0x18, 1] : []);
+      this.touched();
+    } else if (type === MSG.Value) { f.amp[payload[1]] = fieldVarint(Uint8Array.from(payload), 4); this.touched(); }
+    else if (type === MSG.FxValue) {
+      const p = Uint8Array.from(payload);
+      f.params[p[3]][p[5]] = new DataView(p.buffer).getFloat32(7, true);
+      this.touched();
+    } else if (type === MSG.FxParamsRequest) {
+      const values = f.params[payload[3]], b = new Uint8Array(values.length * 4);
+      values.forEach((v, i) => new DataView(b.buffer).setFloat32(4 * i, v, true));
+      this.reply(MSG.FxParamsResponse, [0x08, 6, 0x22, b.length, ...b]);
     }
     else if (type === MSG.TunerMode) {
       clearInterval(this.tunerTimer);
@@ -318,6 +467,13 @@ export class NanoDemo extends NanoBase {
       }
     }
   }
+  // Como a Nano: "alterado" enquanto algo difere do que está gravado; volta a "sem alteração" quando tudo volta.
+  touched() {
+    const f = this.fake, same = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-6);
+    f.dirty = !(same(f.fxOn.map(Number), demoFx(f.preset).map(Number)) && same(f.amp, demoAmp(f.preset))
+      && f.params.every((values, slot) => same(values, demoParams(f.preset)[slot])));
+    this.reply(MSG.DirtyChanged, f.dirty ? [0x18, 1] : []);
+  }
   encodeState(full) {
     const f = this.fake, out = [];
     const tag = (field, wire) => pushVarint(out, (field << 3) | wire);
@@ -325,6 +481,7 @@ export class NanoDemo extends NanoBase {
     const sub = (field, inner, s) => { const b = new TextEncoder().encode(s); tag(field, 2); out.push(b.length + 2, (inner << 3) | 2, b.length, ...b); };
     if (f.preset > 1) { tag(13, 0); out.push(f.preset - 1); }
     if (f.dirty) { tag(41, 0); out.push(1); }
+    f.amp.forEach((v, i) => { if (v) { tag(3 + i, 0); pushVarint(out, v); } });
     str(24, '2.3.0+DEMO');
     tag(31, 2); out.push(5, ...f.fxOn.map(on => on ? 0 : 1));
     f.fxType.forEach((t, i) => { tag(48 + i, 0); pushVarint(out, t); });

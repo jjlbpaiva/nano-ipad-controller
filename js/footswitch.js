@@ -11,17 +11,20 @@
 // - botão só com "segurar" age quando o tempo vence, ainda pisado;
 // - botão com "segurar 2×": aos `holdMs` o segurar fica ARMADO (a tela mostra) e vale ao soltar; continuando pisado
 //   até o dobro do tempo, vale o 2×, na hora, e o segurar não acontece;
+// - botão de valor (`repeat`): age ao pisar e, ficando pisado, repete a cada `repeatMs` depois de `holdMs`
+//   (os − e + da Edição Rápida);
 // - proteção contra repetição involuntária: pisar de novo menos de `guardMs` depois de soltar é ignorado.
 
 export class Footswitches {
-  constructor({ count = 4, holdMs = 600, guardMs = 60, now = () => performance.now(), setTimer = (fn, ms) => setTimeout(fn, ms), clearTimer = h => clearTimeout(h) } = {}) {
+  constructor({ count = 4, holdMs = 600, guardMs = 60, repeatMs = 120, now = () => performance.now(), setTimer = (fn, ms) => setTimeout(fn, ms), clearTimer = h => clearTimeout(h) } = {}) {
     this.holdMs = holdMs;
     this.guardMs = guardMs;
+    this.repeatMs = repeatMs;
     this.now = now;
     this.setTimer = setTimer;
     this.clearTimer = clearTimer;
     this.sw = Array.from({ length: count }, () => ({ down: false, upAt: -1e9, level: 0, timer: null, acted: false, a: {} }));
-    this.actions = () => ({}); // (índice) -> { press?, hold?, extra? }
+    this.actions = () => ({}); // (índice) -> { press?, hold?, extra?, repeat? }
     // (índice, estado): 'down' pisou · 'up' soltou · 'armed' passou do primeiro tempo e espera (soltar = segurar,
     // continuar = 2×) · 'hold' o segurar aconteceu · 'extra' o 2× aconteceu
     this.onVisual = () => {};
@@ -38,9 +41,18 @@ export class Footswitches {
     if (!a.hold && !a.extra) { // sem segurar: age agora
       s.acted = true;
       a.press?.();
+      if (a.repeat) s.timer = this.setTimer(() => this.again(i), this.holdMs);
       return;
     }
     s.timer = this.setTimer(() => this.first(i), this.holdMs);
+  }
+
+  again(i) { // botão de valor ainda pisado: mais um passo
+    const s = this.sw[i];
+    s.timer = null;
+    if (!s.down) return;
+    s.a.press?.();
+    s.timer = this.setTimer(() => this.again(i), this.repeatMs);
   }
 
   first(i) { // venceu o tempo de segurar

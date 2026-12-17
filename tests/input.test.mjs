@@ -90,6 +90,17 @@ test('o tempo do 2× acompanha o de segurar; cancelar armado não dispara', () =
   assert.deepEqual(log, ['extra']);
 });
 
+test('botão de valor: age ao pisar e repete enquanto fica pisado', () => {
+  const { f, advance } = rig(); let n = 0;
+  f.actions = () => ({ press: () => n++, repeat: true });
+  f.press(2); assert.equal(n, 1, 'na hora');
+  advance(590); assert.equal(n, 1, 'antes do tempo de segurar, só o primeiro');
+  advance(10); assert.equal(n, 2);
+  advance(360); assert.equal(n, 5, 'um passo a cada 120 ms');
+  f.release(2); advance(1000); assert.equal(n, 5, 'soltou: para');
+  f.press(2); f.release(2); assert.equal(n, 6);
+});
+
 test('cancelar não dispara nada', () => {
   const { f, advance } = rig(); const log = [];
   f.actions = () => ({ press: () => log.push('p'), hold: () => log.push('h') });

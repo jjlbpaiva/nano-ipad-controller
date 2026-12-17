@@ -7,6 +7,7 @@ import { FX_MODELS } from './fx-models.js';
 import { SLOT_NAMES, PRESETS } from './protocol.js';
 import { Scenes, MAX_SCENES, sameScene, matchScene } from './scenes.js';
 import { pedalSvg } from './pedals.js';
+import { quickList, paramText, shownValue, stepped, ampPercent, ampStepped } from './quick.js';
 
 const $ = id => document.getElementById(id);
 const app = $('app');
@@ -16,8 +17,8 @@ const BROWSE_MS = 6000;               // navegando bancos: volta ao banco atual 
 
 // O que "segurar" e "segurar 2×" fazem em cada botão, por tela. Proposta inicial; muda-se nos Ajustes.
 const DEFAULT_MAP = {
-  presets: { hold: ['bankDown', 'bankUp', 'mode', 'tuner'], extra: ['scenePrev', 'sceneNext', 'none', 'none'] },
-  stomp: { hold: ['none', 'none', 'mode', 'tuner'], extra: ['none', 'none', 'sceneNext', 'none'] },
+  presets: { hold: ['bankDown', 'bankUp', 'mode', 'tuner'], extra: ['scenePrev', 'sceneNext', 'edit', 'none'] },
+  stomp: { hold: ['none', 'none', 'mode', 'tuner'], extra: ['none', 'none', 'edit', 'none'] },
 };
 const prefs = {
   holdMs: Number(localStorage.getItem('holdMs')) || 600,
@@ -28,7 +29,8 @@ const prefs = {
 let nano = null;
 const choc = new Chocolate();
 const fs = new Footswitches({ holdMs: prefs.holdMs });
-let mode = 'presets';
+let mode = 'presets';               // 'presets' | 'stomp' (Efeitos) | 'edit' (Edição Rápida)
+let editSel = null;                 // Edição Rápida: a barra escolhida
 let browseBank = null, browseTimer = null;
 let lastPreset = 0;
 const scenes = new Scenes(localStorage);
@@ -126,18 +128,28 @@ const ACTIONS = {
   sceneNext: { name: 'Próxima cena', label: () => 'CENA +', run: () => stepScene(+1) },
   scenePrev: { name: 'Cena anterior', label: () => 'CENA −', run: () => stepScene(-1) },
   sceneSave: { name: 'Gravar cena nova', label: () => 'GRAVAR CENA', run: () => saveScene() },
+  edit: { name: 'Edição Rápida', label: () => 'EDIÇÃO', run: () => setMode('edit') },
 };
 SLOT_NAMES.forEach((n, slot) => { ACTIONS['fx' + slot] = { name: `Liga/desliga ${n}`, label: () => n, run: () => toggleFx(slot) }; });
 try { // o que foi escolhido nos Ajustes; qualquer coisa desconhecida volta ao padrão
   const saved = JSON.parse(localStorage.getItem('fsMap') || 'null');
   for (const m of ['presets', 'stomp']) for (const k of ['hold', 'extra']) for (let i = 0; i < 4; i++) if (ACTIONS[saved?.[m]?.[k]?.[i]]) prefs.map[m][k][i] = saved[m][k][i];
 } catch { /* fica o padrão */ }
-const mapped = (kind, i) => { const a = ACTIONS[prefs.map[mode][kind][i]]; return a?.run ? a : null; };
+// Na Edição Rápida os botões são fixos: 1 e 2 escolhem a barra (segurar sai para Presets / Efeitos), 3 e 4 mudam o valor.
+const EDIT_HOLD = [{ label: () => 'PRESETS', run: () => setMode('presets') }, { label: () => 'EFEITOS', run: () => setMode('stomp') }];
+const mapped = (kind, i) => {
+  if (mode === 'edit') return kind === 'hold' ? EDIT_HOLD[i] || null : null;
+  const a = ACTIONS[prefs.map[mode][kind][i]];
+  return a?.run ? a : null;
+};
 
 function actionsFor(i) {
   if (!$('tuner').hidden) return { press: () => closeTuner(true) };
   const a = {};
-  if (mode === 'presets') {
+  if (mode === 'edit') {
+    if (i < 2) { a.press = () => editMove(i ? +1 : -1); a.pressLabel = i ? 'PRÓXIMO' : 'ANTERIOR'; }
+    else return { press: () => editStep(i === 2 ? -1 : +1), repeat: true }; // valor: age ao pisar, segurar repete
+  } else if (mode === 'presets') {
     const preset = shownBank() * BANK + i + 1;
     a.press = () => loadPreset(preset);
     a.pressLabel = preset !== nanoState()?.preset ? 'PRESET' : sceneList().length ? 'CENA' : '—';
@@ -277,6 +289,48 @@ function browse(dir) {
 function stopBrowse() { clearTimeout(browseTimer); browseBank = null; render(); }
 function setMode(m) { mode = m; stopBrowse(); fitName(); }
 
+// ---------- Edição Rápida ----------
+const editItems = () => (hasPreset() ? quickList(nanoState()) : []);
+// A barra escolhida; se ela sumiu (outro preset, efeito desligado), a primeira em que dá para mexer.
+function editCurrent(list = editItems()) {
+  let it = list.find(x => x.id === editSel && !x.off);
+  if (!it) { it = list.find(x => !x.off) || null; editSel = it?.id ?? null; }
+  return it;
+}
+// Valor de uma barra: { n: altura 0-1, text, pending: mudado daqui e ainda não confirmado }; null = ainda não lido.
+function editValue(it) {
+  const st = nanoState();
+  if (it.kind === 'amp') return st.amp ? { n: st.amp[it.knob] / 255, text: ampPercent(st.amp[it.knob]) + '%', pending: st.ampPending[it.knob] } : null;
+  const v = st.params[it.slot]?.[it.index];
+  return v === undefined ? null : { n: v, text: paramText(it.param, v), pending: !!st.paramsPending[it.slot]?.has(it.index) };
+}
+function editMove(dir) {
+  const list = editItems().filter(x => !x.off);
+  if (!list.length) return;
+  const i = list.findIndex(x => x.id === editCurrent()?.id);
+  editSel = list[(i + dir + list.length) % list.length].id;
+  render();
+}
+function editStep(dir) {
+  if (!nanoReady()) return toast('Nano não conectada');
+  const it = editCurrent(), st = nanoState();
+  if (!it) return;
+  if (it.kind === 'amp') {
+    if (!st.amp) return;
+    const raw = ampStepped(st.amp[it.knob], dir, st.ampRead?.[it.knob] ?? -1);
+    if (raw !== null) nano.setAmp(it.knob, raw);
+    return;
+  }
+  const v = st.params[it.slot]?.[it.index];
+  if (v === undefined) return toast(st.paramsFailed[it.slot] ? `Não consegui ler ${it.name} na Nano` : `Lendo ${it.name} na Nano…`);
+  let n = stepped(it.param, v, dir);
+  if (n === null) return; // fim do curso
+  // De volta ao valor que foi lido: manda o exato, para a Nano reconhecer que o preset voltou ao que estava.
+  const read = st.paramsRead[it.slot]?.[it.index];
+  if (read !== undefined && shownValue(it.param, read) === shownValue(it.param, n)) n = read;
+  nano.setParam(it.slot, it.index, n);
+}
+
 // ---------- afinador ----------
 function openTuner() {
   if (!nanoReady()) return toast('Nano não conectada');
@@ -330,7 +384,7 @@ function render() {
   const showWelcome = !nano || status === 'disconnected';
   $('welcome').hidden = !showWelcome;
   $('hero').style.visibility = showWelcome ? 'hidden' : '';
-  $('fxrow').style.visibility = $('pedals').style.visibility = showWelcome ? 'hidden' : '';
+  $('fxrow').style.visibility = $('pedals').style.visibility = $('qbars').style.visibility = showWelcome ? 'hidden' : '';
 
   // preset
   const has = !!(st && st.preset > 0 && st.namesLoaded);
@@ -370,6 +424,7 @@ function render() {
   });
 
   renderPedals(has);
+  renderEdit(has);
   renderSwitches(has);
   renderSettings();
   renderSceneSheet();
@@ -380,7 +435,7 @@ function render() {
 function renderScenes(has) {
   const strip = $('sceneStrip');
   const list = has ? sceneList() : [], cur = has ? scenePosNow() : -1;
-  const show = has && (list.length > 0 || mode === 'stomp');
+  const show = has && mode !== 'edit' && (list.length > 0 || mode === 'stomp');
   if (strip.hidden === show) { strip.hidden = !show; fitName(); }
   if (!show) return;
   const html = (list.length ? `<button class="scene${cur === 0 ? ' on' : ''}" data-scene="0">PADRÃO</button>` : '')
@@ -388,6 +443,31 @@ function renderScenes(has) {
     + (mode === 'stomp' && list.length < MAX_SCENES ? '<button class="scene tool" data-scene="new">＋ CENA</button>' : '')
     + (list.length ? '<button class="scene tool" data-scene="edit">EDITAR</button>' : '');
   if (strip.dataset.html !== html) { strip.innerHTML = strip.dataset.html = html; }
+}
+
+// Edição Rápida: uma barra por valor, com o número no meio. A escolhida fica acesa; os botões 3 e 4 mexem nela.
+function renderEdit(has) {
+  const box = $('qbars');
+  if (mode !== 'edit' || !nano) { nano?.watchParams([]); return; }
+  const st = nanoState(), list = has ? editItems() : [], cur = editCurrent(list);
+  nano.watchParams([...new Set(list.filter(x => x.kind === 'fx' && !x.off).map(x => x.slot))]);
+  const key = list.map(x => x.id + x.group).join('|');
+  if (box.dataset.key !== key) { // outro preset ou outros efeitos: monta de novo; senão só atualiza (a barra desliza)
+    box.dataset.key = key;
+    box.innerHTML = list.map((it, k) => {
+      const first = k === 0 || list[k - 1].group !== it.group || list[k - 1].slot !== it.slot;
+      return `<button class="qbar${first ? ' first' : ''}" data-id="${it.id}"><div class="qgroup">${first ? esc(it.group) : ''}</div><div class="qtrack"><div class="qfill"></div><div class="qval"></div></div><div class="qname">${esc(it.name)}</div></button>`;
+    }).join('') || '<p class="qnone">Conecte a Nano para ver os valores do preset.</p>';
+  }
+  list.forEach((it, k) => {
+    const el = box.children[k], v = it.off ? null : editValue(it);
+    el.classList.toggle('sel', it.id === cur?.id);
+    el.classList.toggle('off', !!it.off);
+    el.classList.toggle('pending', !!v?.pending);
+    el.classList.toggle('blank', !v);
+    el.querySelector('.qfill').style.height = (v ? Math.round(v.n * 1000) / 10 : 0) + '%';
+    el.querySelector('.qval').textContent = it.off ? 'DESLIGADO' : v ? v.text : it.kind === 'fx' && st.paramsFailed[it.slot] ? 'SEM LEITURA' : '…';
+  });
 }
 
 // Tela Efeitos: os cinco efeitos do preset como pedais (ilustrações), na ordem do sinal.
@@ -423,7 +503,12 @@ function renderSwitches(has) {
   box.style.setProperty('--hold', prefs.holdMs + 'ms');
   [...box.children].forEach((el, i) => {
     let label = '—', sub = '', active = false, off = false, blank = false;
-    if (mode === 'presets') {
+    if (mode === 'edit') {
+      const list = has ? editItems().filter(x => !x.off) : [], cur = has ? editCurrent() : null;
+      const at = list.findIndex(x => x.id === cur?.id), near = d => list[(at + d + list.length) % list.length];
+      if (i < 2) { label = i ? 'PRÓXIMO ▸' : '◂ ANTERIOR'; sub = cur && list.length > 1 ? `${near(i ? 1 : -1).group} · ${near(i ? 1 : -1).name}`.toUpperCase() : ''; }
+      else { label = cur ? `${cur.name} ${i === 2 ? '−' : '+'}` : '—'; sub = cur ? `${cur.group} · ${editValue(cur)?.text ?? '…'}`.toUpperCase() : ''; blank = !cur; }
+    } else if (mode === 'presets') {
       const n = shownBank() * BANK + i + 1;
       label = has ? presetName(n) || `Preset ${n}` : '—';
       blank = has && !presetName(n);
@@ -443,7 +528,8 @@ function renderSwitches(has) {
     el.querySelector('.label').textContent = label;
     el.querySelector('.sub').textContent = sub;
     const h = mapped('hold', i), x = mapped('extra', i);
-    el.querySelector('.hold').innerHTML = (h ? `<span><small>SEGURAR</small> ${h.label()}</span>` : '') + (x ? `<span class="x2"><small>SEGURAR 2×</small> ${x.label()}</span>` : '');
+    el.querySelector('.hold').innerHTML = (h ? `<span><small>SEGURAR</small> ${h.label()}</span>` : mode === 'edit' ? '<span><small>SEGURAR</small> REPETE</span>' : '')
+      + (x ? `<span class="x2"><small>SEGURAR 2×</small> ${x.label()}</span>` : '');
     el.classList.toggle('active', !!active);
     el.classList.toggle('off', !!off);
     el.classList.toggle('blank', !!blank);
@@ -456,7 +542,7 @@ function fitName() {
   if (el.classList.contains('note')) { el.style.fontSize = Math.max(28, Math.min(window.innerWidth * 0.06, window.innerHeight * 0.09, 72)) + 'px'; return; }
   // Na tela Efeitos o nome do preset fica pequeno: o centro é dos pedais. Com cenas na tela, sobra menos altura.
   const tall = matchMedia('(orientation: portrait)').matches;
-  const max = mode === 'stomp' ? Math.min(window.innerHeight * 0.07, 70)
+  const max = mode !== 'presets' ? Math.min(window.innerHeight * 0.07, 70)
     : Math.min(window.innerHeight * (tall ? 0.11 : $('sceneStrip').hidden ? 0.24 : 0.19), 260);
   let size = max;
   el.style.fontSize = size + 'px';
@@ -506,7 +592,8 @@ function mapHelp() {
     return h.run || x.run ? `botão ${i + 1}: ${[h.run && 'segurar = ' + h.name, x.run && '2× = ' + x.name].filter(Boolean).join(', ')}` : '';
   }).filter(Boolean).join(' · ');
   $('mapHelp').innerHTML = `<b>Presets</b> · pisar: carrega o preset; no preset já carregado, alterna entre o padrão dele e as cenas · ${line('presets')}<br>`
-    + `<b>Efeitos</b> · pisar: liga/desliga · ${line('stomp')}`;
+    + `<b>Efeitos</b> · pisar: liga/desliga · ${line('stomp')}<br>`
+    + '<b>Edição Rápida</b> · botões 1 e 2: valor anterior e próximo · botões 3 e 4: − e + (segurar repete) · segurar 1: Presets · segurar 2: Efeitos';
 }
 function showSettings() { $('settings').hidden = false; renderSettings(); checkVersion(); }
 
@@ -550,7 +637,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 16; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 17; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;
@@ -584,7 +671,13 @@ setInterval(tick, 1000); tick();
 
 // ---------- botões ----------
 $('gear').onclick = showSettings;
-$('modeTag').onclick = () => setMode(mode === 'presets' ? 'stomp' : 'presets');
+$('modeTag').onclick = e => { const m = e.target.closest('[data-mode]')?.dataset.mode; if (m) setMode(m); };
+$('qbars').addEventListener('click', e => {
+  const el = e.target.closest('.qbar'), it = el && editItems().find(x => x.id === el.dataset.id);
+  if (!it) return;
+  if (it.off) return toast(`${it.group} está desligado. Ligue na tela Efeitos para mexer nele`);
+  editSel = it.id; render();
+});
 $('sActDefault').onclick = () => { prefs.map = JSON.parse(JSON.stringify(DEFAULT_MAP)); localStorage.removeItem('fsMap'); buildMap(); render(); toast('Funções de segurar: de volta ao padrão'); };
 $('sceneStrip').addEventListener('click', e => {
   const b = e.target.closest('[data-scene]');

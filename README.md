@@ -26,8 +26,9 @@ O que o segurar e o 2× fazem em cada botão se escolhe em *Ajustes > Segurar e 
 
 | Tela | Pisar | Botão 1 | Botão 2 | Botão 3 | Botão 4 |
 |---|---|---|---|---|---|
-| **Presets** (bancos de 4, 16 bancos = 64 presets) | carrega o preset do botão; no preset já carregado, alterna entre o padrão dele e as cenas | segurar: banco − · 2×: cena anterior | segurar: banco + · 2×: próxima cena | segurar: Efeitos | segurar: afinador |
-| **Efeitos** | liga/desliga o efeito do botão | — | — | segurar: Presets · 2×: próxima cena | segurar: afinador |
+| **Presets** (bancos de 4, 16 bancos = 64 presets) | carrega o preset do botão; no preset já carregado, alterna entre o padrão dele e as cenas | segurar: banco − · 2×: cena anterior | segurar: banco + · 2×: próxima cena | segurar: Efeitos · 2×: Edição Rápida | segurar: afinador |
+| **Efeitos** | liga/desliga o efeito do botão | — | — | segurar: Presets · 2×: Edição Rápida | segurar: afinador |
+| **Edição Rápida** | 1 e 2 escolhem o parâmetro, 3 e 4 mudam o valor | parâmetro anterior · segurar: Presets | próximo parâmetro · segurar: Efeitos | valor − · segurar: repete | valor + · segurar: repete |
 | **Afinador** | qualquer botão sai | | | | |
 
 - Segurar = 600 ms (ajustável); 2× = sempre o dobro. Segurar nunca dispara o toque curto.
@@ -40,7 +41,7 @@ O que o segurar e o 2× fazem em cada botão se escolhe em *Ajustes > Segurar e 
   fica aceso: soltar ali dispara a função dele. O último estágio acende inteiro quando a função dele dispara.
   Quando uma função dispara, o botão mostra qual foi.
 - Outras funções que podem ir no segurar ou no 2×: gravar cena nova, ligar/desligar uma posição de efeito.
-  Tocar em PRESETS | EFEITOS, na barra de cima, também troca de tela.
+  Tocar em PRESETS | EFEITOS | EDIÇÃO, na barra de cima, também troca de tela.
 - Banco −/+ só mostra o outro banco; o preset só muda ao pisar. Sem escolher em 6 s, volta ao banco atual.
 - Pisar no preset que já está carregado e não tem cenas não faz nada (recarregar jogaria fora o que não foi gravado).
 - Em Efeitos, quais 4 das 5 posições vão nos botões se escolhe nos Ajustes (padrão: Pre 1, Post 1, Post 2, Post 3).
@@ -66,6 +67,26 @@ Uma cena guarda quais efeitos do preset ficam ligados (só liga/desliga; não gu
 - Trocar de cena deixa o preset como EDITADO na Nano (é o que ela faz quando um efeito é ligado ou desligado).
 - A conferir na Nano de verdade: vários liga/desliga seguidos (um por posição que muda) e o tempo que a troca leva.
 
+## Edição Rápida
+Para pequenos ajustes no palco (pedido do Jota, 17/12/2026), no molde do Quick Edit do app do Mac.
+- Entrar: **segurar 2×** no botão 3 (em Presets e em Efeitos; dá para trocar nos Ajustes) ou tocar em EDIÇÃO na
+  barra de cima. Sair: segurar o botão 1 (Presets) ou o 2 (Efeitos).
+- Barras de pé com o valor no meio: **Gain** e **Level** da captura; de cada delay do preset, **Mix**, **Feedback** e
+  **Delay Time**; de cada reverb, **Mix** e **Decay**. Botões 1 e 2 andam entre as barras (tocar numa barra também
+  escolhe), 3 diminui e 4 aumenta. O valor muda já ao pisar; segurando, repete.
+- Passo: Gain e Level, 5 pontos; parâmetro de efeito, 1/20 do curso (arredondado ao passo do parâmetro). Voltar ao
+  valor lido manda exatamente o valor lido, e aí a Nano tira o EDITADO sozinha.
+- O valor aparece na hora e fica apagado até a Nano confirmar (a página relê meio segundo depois da última
+  mudança). Se o valor mudar no próprio pedal, a página relê.
+- Efeito **desligado** mostra DESLIGADO e é pulado: a página nunca pede os valores de um efeito desligado (no
+  projeto anterior esse pedido travou a Nano). Ligue o efeito na tela Efeitos e volte.
+- Não grava: o ajuste fica como EDITADO e se perde ao trocar de preset (a página não tem SAVE).
+- Nomes, faixas e passos dos parâmetros vêm do `fx_models.c` do DrD85 (`js/fx-params.js`, gerado). Regras de tempo
+  vêm dos testes na Nano do projeto anterior (docs/09 de lá): esperar 0,9 s depois de carregar um preset e 0,4 s
+  depois de ligar um efeito antes de pedir valores; resposta em até 2 s, 3 tentativas.
+- A conferir na Nano de verdade com esta página: toda a Edição Rápida (até aqui só na demonstração e nos testes de
+  bytes contra o C original); Delay Time com o Sync do delay ligado.
+
 ## Estados (nunca mostra SYNC sem confirmação)
 Na barra de cima, a Nano e o Chocolate são um semáforo: verde = certo (sem palavra), amarelo = a caminho, vermelho =
 sem ligação ou erro; a palavra só aparece quando há algo a saber ou fazer. No centro, a captura e o cab/IR em uso
@@ -79,7 +100,7 @@ alteração não gravada na Nano.
 - Pedal de expressão: a página mostra a posição que o Chocolate manda, mas **não** repassa à Nano. Por Bluetooth
   não há mensagem conhecida para mover a expressão da Nano (só por MIDI, CC#1). A conferir: o que o Chocolate do
   Jota manda (CC, resolução).
-- Tap tempo (não há mensagem Bluetooth conhecida; na Nano é CC#42 por MIDI), editor de efeitos, troca de captura/cab, SAVE.
+- Tap tempo (não há mensagem Bluetooth conhecida; na Nano é CC#42 por MIDI), editor completo de efeito (trocar modelo, outros parâmetros), troca de captura/cab, SAVE.
 - Chocolate por cabo USB-C no iPad: a página precisaria de Web MIDI, que o Bluefy não anuncia (só Web Bluetooth). Por isso, Bluetooth.
 
 ## Desenvolvimento
@@ -91,10 +112,12 @@ python3 -m http.server   # http://localhost:8000/?demo
 - `js/protocol.js` — quadro, protobuf e mensagens da Nano. Reescrito do `nano_state.c` do DrD85
   (`DrD85/nano-cortex-controller`, MIT, commit `7e19f2a`; licença em `THIRD_PARTY_LICENSE_DrD85.txt`).
   Os testes comparam os bytes com o C original compilado.
-- `js/fx-models.js` — nomes dos modelos, gerado por `tools/gen_models.py` a partir de `fx_models.c` (mesma origem).
+- `js/fx-models.js` e `js/fx-params.js` — nomes dos modelos e parâmetros de cada modelo (nome, faixa, passo, curva,
+  unidade), gerados por `tools/gen_models.py` a partir de `fx_models.c` (mesma origem).
 - `js/nano.js` — ligação Web Bluetooth, fila de escrita (uma por vez), confirmação pelo estado, Nano simulada.
 - `js/chocolate.js` + `js/blemidi.js` — Chocolate por BLE MIDI, mapa e aprendizado dos botões.
-- `js/footswitch.js` — pisar × segurar × segurar 2×.
+- `js/footswitch.js` — pisar × segurar × segurar 2×, e o botão que repete.
+- `js/quick.js` — Edição Rápida: quais barras aparecem, conversão e passo dos valores.
 - `js/scenes.js` — cenas por preset (localStorage).
 - `js/pedals.js` — ilustrações dos pedais (SVG gerado, por categoria).
 - `js/app.js` — telas.

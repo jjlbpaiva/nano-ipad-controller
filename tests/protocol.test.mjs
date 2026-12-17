@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { frame, Reassembler, parseState, parseTuner, presetChange, fxBypass, tunerMode, fullStateRequest,
-  currentStateRequest, parsePresetChange, MSG } from '../js/protocol.js';
+  currentStateRequest, parsePresetChange, MSG, AMP, ampKnob, fxParam, fxParamsRequest, parseFxParams } from '../js/protocol.js';
 
 const hex = a => Buffer.from(Uint8Array.from(a)).toString('hex');
 const SLOTS = [0, 5, 12, 40];
@@ -89,4 +89,26 @@ test('atualização: versões iguais no app e no sw.js, e todo arquivo js está 
   assert.equal(sw.match(/nano-stage-v(\d+)/)[1], app.match(/const VERSION = (\d+)/)[1]);
   const files = [...sw.match(/FILES = \[([\s\S]*?)\]/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
   for (const f of await readdir(at('js'))) assert.ok(files.includes('js/' + f), f);
+});
+
+test('Edição Rápida: mensagens de valor iguais às do C de referência', () => {
+  assert.equal(hex(ampKnob(AMP.gain, 128)), '18002080012800');
+  assert.equal(hex(ampKnob(AMP.level, 255)), '180120ff012800');
+  assert.equal(hex(ampKnob(AMP.level, 0)), '180120002800');
+  assert.equal(hex(ampKnob(AMP.level, 999)), '180120ff012800', 'nunca passa de 255');
+  assert.equal(hex(fxParam(3, 0, 0.25)), '0801180320002d0000803e');
+  assert.equal(hex(fxParam(4, 5, 0.2238)), '0801180420052dd42b653e');
+  assert.equal(hex(fxParamsRequest(2)), '08031802');
+  assert.equal(MSG.FxParamsRequest, 137); assert.equal(MSG.FxParamsResponse, 138);
+});
+
+test('Edição Rápida: Gain/Level do estado (campos 3-7) e valores de um efeito (138)', () => {
+  const s = parseState(Uint8Array.from([0x18, 0x80, 0x01, 0x20, 0xff, 0x01, 0x28, 0x07, 0x68, 0x02])); // mesmo quadro dado ao C: 128 255 7
+  assert.deepEqual(s.amp, [128, 255, 7, 0, 0]);
+  assert.equal(s.preset, 3);
+  assert.deepEqual(parseState(Uint8Array.from([0x68, 0x02])).amp, [0, 0, 0, 0, 0], 'campo que vale 0 não vem');
+  const b = new Uint8Array(12); const v = new DataView(b.buffer);
+  v.setFloat32(0, 0.25, true); v.setFloat32(4, 1, true); v.setFloat32(8, 0, true);
+  assert.deepEqual(parseFxParams(Uint8Array.from([0x08, 6, 0x22, 12, ...b])), [0.25, 1, 0]);
+  assert.deepEqual(parseFxParams(Uint8Array.from([0x08, 6])), []);
 });

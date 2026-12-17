@@ -19,6 +19,7 @@ export const MSG = {
   StateRequest: 1, StateResponse: 2, SavePreset: 3, Value: 26, Selector: 28,
   SetPresetSlots: 29, SetPresetSlotsResponse: 30, Bypass: 31, FxValue: 99,
   DirtyChanged: 115, TunerMode: 127, TunerMetering: 128, FxType: 136,
+  FxParamsRequest: 137, FxParamsResponse: 138,
 };
 
 export const PRESETS = 64;
@@ -125,17 +126,19 @@ export function fieldVarint(payload, field) {
 // 13 preset atual (0-based), 14/15/38/39 presets nos slots A1/B1/A2/B2, 18 presets[] {1 nome} (estado completo),
 // 31 fxBypass (5 bytes, 0 = ligado), 48-52 modelo de cada posição, 41 alterado sem gravar, 24 versão,
 // 32 captura em uso {2 nome}, 33 cab em uso {2 nome}, 46 afinação de referência (float), 63 afinador mudo,
-// 23 contexto (1 = modo de captura). A Nano omite campos que valem 0.
+// 23 contexto (1 = modo de captura), 3-7 botões da captura: Gain, Level, Bass, Mid, Treble (0-255).
+// A Nano omite campos que valem 0.
 export function parseState(payload) {
   const fs = fields(payload);
   const s = {
     complete: fs.complete, context: 0, preset: 1, slots: [0, 0, 0, 0], dirty: false,
     fxOn: null, fxType: [0, 0, 0, 0, 0], names: null, firmware: null,
-    capture: null, cab: null, tunerHz: null, tunerMuted: false,
+    capture: null, cab: null, tunerHz: null, tunerMuted: false, amp: [0, 0, 0, 0, 0],
   };
   let presetIndex = 0, fxSeen = false;
   for (const f of fs) {
     switch (f.field) {
+      case 3: case 4: case 5: case 6: case 7: s.amp[f.field - 3] = Math.min(255, num(f)); break;
       case 13: presetIndex = num(f); break;
       case 14: s.slots[0] = num(f); break;
       case 15: s.slots[1] = num(f); break;
@@ -221,4 +224,33 @@ export function tunerMode(on, hz = 440, muted = false) {
   const b = new Uint8Array(4);
   new DataView(b.buffer).setFloat32(0, hz, true);
   return [0x20, 0x01, 0x2d, ...b, 0x30, 0x01, 0x38, muted ? 1 : 0];
+}
+
+// ---------- valores (Edição Rápida) ----------
+export const AMP = { gain: 0, level: 1, bass: 2, mid: 3, treble: 4 };
+
+// ValueMessage (26) { 3: qual botão da captura (AMP), 4: valor 0-255, 5: 0 }.
+export function ampKnob(knob, value) {
+  const v = Math.max(0, Math.min(255, Math.round(value)));
+  return [0x18, knob, 0x20, ...varint(v), 0x28, 0x00];
+}
+
+// FxValue (99) { 1: 1, 3: posição 0-4, 4: índice do parâmetro, 5: valor 0-1 (float32) }.
+export function fxParam(slot, param, normalized) {
+  const b = new Uint8Array(4);
+  new DataView(b.buffer).setFloat32(0, normalized, true);
+  return [0x08, 0x01, 0x18, slot, 0x20, param, 0x2d, ...b];
+}
+
+// FxParameters (137) { 1: READ, 3: posição 0-4 }. NUNCA para um efeito desligado: travou a Nano (nota do DrD85).
+export const fxParamsRequest = slot => [0x08, 0x03, 0x18, slot];
+
+// Resposta (138) { 4: valores 0-1 (float32 em sequência), na ordem dos índices }. Não diz de qual posição é.
+export function parseFxParams(payload) {
+  for (const f of fields(payload)) {
+    if (f.field !== 4 || f.wire !== 2) continue;
+    const view = new DataView(f.data.buffer, f.data.byteOffset, f.data.byteLength);
+    return Array.from({ length: Math.floor(f.data.length / 4) }, (_, i) => view.getFloat32(4 * i, true));
+  }
+  return [];
 }

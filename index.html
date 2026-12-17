@@ -18,7 +18,7 @@
 
   <header class="top">
     <div class="brand"><span class="logo"></span>NANO<b>STAGE</b></div>
-    <button class="modeTag" id="modeTag" aria-label="Trocar de tela"><span class="m-presets">PRESETS</span><span class="m-stomp">EFEITOS</span></button>
+    <button class="modeTag" id="modeTag" aria-label="Trocar de tela"><span class="m-presets" data-mode="presets">PRESETS</span><span class="m-stomp" data-mode="stomp">EFEITOS</span><span class="m-edit" data-mode="edit">EDIÇÃO</span></button>
     <div class="right">
       <div class="exp" id="expMeter" hidden><span class="k">EXP</span><span class="bar"><span></span></span></div>
       <button class="chip" id="chipNano" data-open="settings"><i></i><span class="k">NANO</span><span class="v">DESCONECTADA</span></button>
@@ -45,6 +45,7 @@
     </section>
 
     <section class="pedals" id="pedals"></section>
+    <section class="qbars" id="qbars"></section>
     <section class="fxrow" id="fxrow"></section>
 
     <section class="welcome" id="welcome" hidden>
