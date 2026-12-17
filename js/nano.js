@@ -20,7 +20,7 @@ const CONNECT_MS = 20000;
 
 function emptyState() {
   return { preset: 0, names: Array(PRESETS).fill(''), namesLoaded: false, slots: [0, 0, 0, 0], fxOn: null,
-    fxType: null, dirty: false, capture: '', cab: '', firmware: '', tunerHz: 440, tunerMuted: false };
+    fxType: null, baseFx: null, dirty: false, capture: '', cab: '', firmware: '', tunerHz: 440, tunerMuted: false };
 }
 
 class Emitter {
@@ -85,13 +85,15 @@ class NanoBase extends Emitter {
         clearTimeout(this.replyTimer); this.replyTimer = null;
         this.expectPreset = 0; this.retries = 0;
         if (s.fxOn) this.fxStale = false;
+        // Sem alteração por gravar, os efeitos ligados são os do preset como está gravado: o padrão dele.
+        if (s.fxOn && !s.dirty) st.baseFx = [...s.fxOn];
         if (!st.namesLoaded) { this.request(true); return; }
         this.setStatus('synced');
         return;
       }
       case MSG.SetPresetSlots: { // trocado no próprio pedal: a Nano espera a resposta
         const c = parsePresetChange(p);
-        if (c.preset !== st.preset) this.fxStale = true;
+        if (c.preset !== st.preset) { this.fxStale = true; st.baseFx = null; }
         st.preset = c.preset; st.slots = c.slots;
         this.send(MSG.SetPresetSlotsResponse, presetChangeAck());
         this.expectPreset = 0;
@@ -120,10 +122,13 @@ class NanoBase extends Emitter {
   }
 
   // ---- comandos (resposta local na hora; o estado da Nano confirma depois) ----
-  setPreset(n) {
+  // Carrega de novo o preset atual: volta ao que está gravado na Nano (joga fora o que não foi gravado).
+  reloadPreset() { return this.setPreset(this.state.preset, true); }
+  setPreset(n, reload = false) {
     if (!this.ready || n < 1 || n > PRESETS) return false;
     this.expectPreset = n; this.retries = 0;
-    if (n !== this.state.preset) this.fxStale = true;
+    if (n !== this.state.preset) this.state.baseFx = null;
+    if (n !== this.state.preset || reload) this.fxStale = true;
     this.state.preset = n; // mostra já, marcado como sincronizando
     this.send(MSG.SetPresetSlots, presetChange(n, this.state.slots));
     this.setStatus('syncing');
@@ -296,7 +301,11 @@ export class NanoDemo extends NanoBase {
     const f = this.fake;
     if (type === MSG.StateRequest) this.reply(MSG.StateResponse, this.encodeState(payload.length === 2));
     else if (type === MSG.SetPresetSlots) { f.preset = fieldVarint(Uint8Array.from(payload), 4) + 1; f.dirty = false; f.fxOn = demoFx(f.preset); this.reply(MSG.SetPresetSlotsResponse, [0x20, 1]); }
-    else if (type === MSG.Bypass) { const p = Uint8Array.from(payload); f.fxOn[fieldVarint(p, 3) - 4] = fieldVarint(p, 4) === 0; f.dirty = true; this.reply(MSG.DirtyChanged, [0x18, 1]); }
+    else if (type === MSG.Bypass) { // como a Nano: volta a "sem alteração" quando os efeitos voltam ao gravado
+      const p = Uint8Array.from(payload); f.fxOn[fieldVarint(p, 3) - 4] = fieldVarint(p, 4) === 0;
+      f.dirty = demoFx(f.preset).some((on, k) => on !== f.fxOn[k]);
+      this.reply(MSG.DirtyChanged, f.dirty ? [0x18, 1] : []);
+    }
     else if (type === MSG.TunerMode) {
       clearInterval(this.tunerTimer);
       if (payload[1]) {

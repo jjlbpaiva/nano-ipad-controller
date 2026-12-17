@@ -32,7 +32,9 @@ let mode = 'presets';
 let browseBank = null, browseTimer = null;
 let lastPreset = 0;
 const scenes = new Scenes(localStorage);
-let sceneIdx = -1, scenePreset = 0;   // cena escolhida por último neste preset (vale enquanto a Nano estiver igual a ela)
+// Posição escolhida por último neste preset: 0 = padrão do preset, 1..N = cenas, -1 = nenhuma. Vale enquanto os
+// efeitos da Nano forem os dela.
+let scenePos = -1, scenePreset = 0;
 
 // ---------- Nano ----------
 // Cada etapa da conexão vira uma linha no Relatório dos Ajustes (no iPad não há console) e, no Mac, no registro do servidor local.
@@ -176,46 +178,69 @@ function loadPreset(n) {
   if (!nanoReady()) return toast('Nano não conectada');
   stopBrowse();
   if (n !== nanoState().preset) return nano.setPreset(n);
-  // No preset que já está carregado: com cenas, vai para a próxima; sem cenas, nada (carregar de novo jogaria
-  // fora o que não foi gravado).
+  // No preset que já está carregado: com cenas, anda na volta padrão → cena 1 → … → padrão (pedido do Jota);
+  // sem cenas, nada (carregar de novo jogaria fora o que não foi gravado).
   if (sceneList().length) stepScene(+1); else render();
 }
 
 // ---------- cenas ----------
 const hasPreset = () => { const st = nanoState(); return !!(st && st.preset > 0 && st.namesLoaded); };
 function sceneList() { return hasPreset() ? scenes.list(nanoState().preset, presetName(nanoState().preset)) : []; }
-// Qual cena está valendo: a escolhida por último, enquanto os efeitos da Nano forem os dela; senão, a primeira
-// que bate com a Nano; senão nenhuma (-1). Nunca mostra uma cena que a Nano não está tocando.
-function currentScene() {
+// Padrão do preset: os efeitos ligados como a Nano o carrega (o que está gravado nela). A página aprende isso
+// quando vê o preset sem alteração; guarda junto das cenas para o caso de abrir já com o preset alterado.
+function baseFx() {
+  if (!hasPreset()) return null;
+  const st = nanoState(), name = presetName(st.preset);
+  if (st.baseFx) { scenes.setBase(st.preset, name, st.baseFx); return st.baseFx; }
+  return scenes.base(st.preset, name);
+}
+// Em que posição da volta a Nano está: 0 = padrão do preset, 1..N = cena, -1 = nenhuma (efeitos mexidos à mão).
+// A escolhida por último vale enquanto os efeitos da Nano forem os dela; senão, a primeira que bate com a Nano.
+// Nunca mostra uma posição que a Nano não está tocando.
+function scenePosNow() {
   const st = nanoState(), list = sceneList();
   if (!list.length || !st.fxOn || nano.fxStale) return -1;
-  if (scenePreset !== st.preset) { scenePreset = st.preset; sceneIdx = -1; }
-  if (!(list[sceneIdx] && sameScene(list[sceneIdx].on, st.fxOn, st.fxType))) sceneIdx = matchScene(list, st.fxOn, st.fxType);
-  return sceneIdx;
+  if (scenePreset !== st.preset) { scenePreset = st.preset; scenePos = -1; }
+  const base = baseFx(), target = p => (p === 0 ? base : list[p - 1]?.on);
+  if (scenePos >= 0 && sameScene(target(scenePos), st.fxOn, st.fxType)) return scenePos;
+  if (sameScene(base, st.fxOn, st.fxType)) return (scenePos = 0);
+  return (scenePos = matchScene(list, st.fxOn, st.fxType) + 1 || -1);
 }
-function applyScene(i) {
+// Vai para o padrão do preset (0) ou para uma cena (1..N).
+function goScene(pos) {
   if (!nanoReady()) return toast('Nano não conectada');
   const list = sceneList(), st = nanoState();
-  if (!list[i] || !st.fxOn || nano.fxStale) return;
-  scenePreset = st.preset; sceneIdx = i;
-  nano.setFx(list[i].on);
+  if (!st.fxOn || nano.fxStale) return;
+  if (pos === 0) {
+    const base = baseFx();
+    if (base) { scenePos = 0; nano.setFx(base); }
+    else { // a página nunca viu este preset sem alteração: o padrão é o que a Nano tem gravado, então recarrega
+      scenePos = -1; nano.reloadPreset();
+      toast('Preset recarregado: voltou ao que está gravado na Nano');
+    }
+  } else if (list[pos - 1]) { scenePos = pos; nano.setFx(list[pos - 1].on); }
+  else return;
+  scenePreset = st.preset;
   render();
 }
+// A volta: padrão → cena 1 → … → última cena → padrão.
 function stepScene(dir) {
   if (!nanoReady()) return toast('Nano não conectada');
   const list = sceneList();
   if (!list.length) return toast('Este preset não tem cenas. Para criar: tela Efeitos, ＋ CENA');
-  const cur = currentScene();
-  applyScene(cur < 0 ? (dir > 0 ? 0 : list.length - 1) : (cur + dir + list.length) % list.length);
+  const cur = scenePosNow(), n = list.length + 1;
+  goScene(cur < 0 ? (dir > 0 ? 1 : 0) : (cur + dir + n) % n);
 }
 function saveScene() {
   if (!nanoReady() || !hasPreset() || !nanoState().fxOn || nano.fxStale) return toast('Nano não conectada');
-  const st = nanoState(), list = sceneList();
+  const st = nanoState(), list = sceneList(), name = presetName(st.preset), base = baseFx();
+  if (sameScene(base, st.fxOn, st.fxType)) return toast('Os efeitos estão como no padrão do preset. Ligue ou desligue algum e grave a cena');
   const same = matchScene(list, st.fxOn, st.fxType);
   if (same >= 0) return toast(`Os efeitos já estão como na ${list[same].name}`);
-  const i = scenes.add(st.preset, presetName(st.preset), st.fxOn);
+  const i = scenes.add(st.preset, name, st.fxOn);
   if (i < 0) return toast(`Este preset já tem ${MAX_SCENES} cenas`);
-  scenePreset = st.preset; sceneIdx = i;
+  if (base) scenes.setBase(st.preset, name, base);
+  scenePreset = st.preset; scenePos = i + 1;
   toast(`${sceneList()[i].name} gravada em P${String(st.preset).padStart(2, '0')}`);
   render();
 }
@@ -337,11 +362,12 @@ function render() {
 // efeitos como estão agora) e "EDITAR".
 function renderScenes(has) {
   const strip = $('sceneStrip');
-  const list = has ? sceneList() : [], cur = has ? currentScene() : -1;
+  const list = has ? sceneList() : [], cur = has ? scenePosNow() : -1;
   const show = has && (list.length > 0 || mode === 'stomp');
   if (strip.hidden === show) { strip.hidden = !show; fitName(); }
   if (!show) return;
-  const html = list.map((sc, i) => `<button class="scene${i === cur ? ' on' : ''}" data-scene="${i}"><small>${i + 1}</small>${esc(sc.name)}</button>`).join('')
+  const html = (list.length ? `<button class="scene${cur === 0 ? ' on' : ''}" data-scene="0">PADRÃO</button>` : '')
+    + list.map((sc, i) => `<button class="scene${i + 1 === cur ? ' on' : ''}" data-scene="${i + 1}"><small>${i + 1}</small>${esc(sc.name)}</button>`).join('')
     + (mode === 'stomp' && list.length < MAX_SCENES ? '<button class="scene tool" data-scene="new">＋ CENA</button>' : '')
     + (list.length ? '<button class="scene tool" data-scene="edit">EDITAR</button>' : '');
   if (strip.dataset.html !== html) { strip.innerHTML = strip.dataset.html = html; }
@@ -386,8 +412,8 @@ function renderSwitches(has) {
       blank = has && !presetName(n);
       sub = 'P' + String(n).padStart(2, '0');
       active = has && st.preset === n;
-      const count = has ? scenes.list(n, presetName(n)).length : 0, cur = active ? currentScene() : -1;
-      if (count) sub += cur >= 0 ? ` · CENA ${cur + 1}/${count}` : ` · ${count} CENA${count > 1 ? 'S' : ''}`;
+      const count = has ? scenes.list(n, presetName(n)).length : 0, cur = active ? scenePosNow() : -1;
+      if (count) sub += cur > 0 ? ` · CENA ${cur}/${count}` : cur === 0 ? ' · PADRÃO' : ` · ${count} CENA${count > 1 ? 'S' : ''}`;
     } else {
       const slot = prefs.stompSlots[i];
       const type = st?.fxType?.[slot] || 0;
@@ -462,7 +488,7 @@ function mapHelp() {
     const h = ACTIONS[prefs.map[m].hold[i]], x = ACTIONS[prefs.map[m].extra[i]];
     return h.run || x.run ? `botão ${i + 1}: ${[h.run && 'segurar = ' + h.name, x.run && '2× = ' + x.name].filter(Boolean).join(', ')}` : '';
   }).filter(Boolean).join(' · ');
-  $('mapHelp').innerHTML = `<b>Presets</b> · pisar: carrega o preset; no preset já carregado, passa para a próxima cena · ${line('presets')}<br>`
+  $('mapHelp').innerHTML = `<b>Presets</b> · pisar: carrega o preset; no preset já carregado, alterna entre o padrão dele e as cenas · ${line('presets')}<br>`
     + `<b>Efeitos</b> · pisar: liga/desliga · ${line('stomp')}`;
 }
 function showSettings() { $('settings').hidden = false; renderSettings(); checkVersion(); }
@@ -485,14 +511,15 @@ function renderSceneSheet() {
   const sheet = $('sceneSheet');
   if (sheet.hidden) return;
   const has = hasPreset(), st = nanoState();
-  const list = sceneList(), cur = has ? currentScene() : -1;
+  const list = sceneList(), cur = has ? scenePosNow() : -1, base = has ? baseFx() : null;
   $('sceneTitle').textContent = has ? `Cenas · P${String(st.preset).padStart(2, '0')} ${presetName(st.preset) || ''}` : 'Cenas';
   $('sceneNew').disabled = !has || list.length >= MAX_SCENES;
   const tags = on => SLOT_NAMES.map((n, k) => `<i class="${on[k] ? 'on' : ''}${st?.fxType && !st.fxType[k] ? ' none' : ''}">${st?.fxType?.[k] ? esc(modelName(st.fxType[k])) : n}</i>`).join('');
   const html = !has ? '<p class="hint">Conecte a Nano (ou abra a demonstração) para ver as cenas do preset.</p>'
-    : (list.length ? list.map((sc, i) => `<div class="srow${i === cur ? ' on' : ''}" data-i="${i}"><span class="n">${i + 1}</span><input value="${esc(sc.name)}" maxlength="24" aria-label="Nome da cena" enterkeyhint="done"><span class="tags">${tags(sc.on)}</span>`
+    : (list.length ? list.map((sc, i) => `<div class="srow${i + 1 === cur ? ' on' : ''}" data-i="${i}"><span class="n">${i + 1}</span><input value="${esc(sc.name)}" maxlength="24" aria-label="Nome da cena" enterkeyhint="done"><span class="tags">${tags(sc.on)}</span>`
       + `<span class="sbtns"><button class="btn" data-act="apply">Usar</button><button class="btn" data-act="update">Regravar</button>${i ? '<button class="btn ghost" data-act="up">↑</button>' : ''}<button class="btn ghost" data-act="del">Apagar</button></span></div>`).join('')
       : '<p class="hint">Este preset ainda não tem cenas.</p>')
+    + `<div class="srow now${cur === 0 ? ' on' : ''}" data-i="-1"><span class="n">0</span><span class="nowl">Padrão do preset</span><span class="tags">${base ? tags(base) : 'o que está gravado na Nano'}</span><span class="sbtns"><button class="btn" data-act="base">Usar</button></span></div>`
     + `<div class="srow now"><span class="n">●</span><span class="nowl">Efeitos agora</span><span class="tags">${st.fxOn ? tags(st.fxOn) : ''}</span></div>`;
   // Não redesenha com o teclado aberto num nome: o campo perderia o que está sendo escrito.
   if (sheet.dataset.html !== html && !sheet.contains(document.activeElement?.tagName === 'INPUT' ? document.activeElement : null)) { $('sceneList').innerHTML = html; sheet.dataset.html = html; }
@@ -506,7 +533,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 14; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 15; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;
@@ -545,7 +572,7 @@ $('sActDefault').onclick = () => { prefs.map = JSON.parse(JSON.stringify(DEFAULT
 $('sceneStrip').addEventListener('click', e => {
   const b = e.target.closest('[data-scene]');
   if (!b) return;
-  if (b.dataset.scene === 'new') saveScene(); else if (b.dataset.scene === 'edit') openScenes(); else applyScene(Number(b.dataset.scene));
+  if (b.dataset.scene === 'new') saveScene(); else if (b.dataset.scene === 'edit') openScenes(); else goScene(Number(b.dataset.scene));
 });
 $('closeScenes').onclick = () => { $('sceneSheet').hidden = true; };
 $('sceneSheet').addEventListener('pointerdown', e => { if (e.target.id === 'sceneSheet') $('sceneSheet').hidden = true; });
@@ -555,14 +582,15 @@ $('sceneList').addEventListener('click', e => {
   const b = e.target.closest('button[data-act]'), row = e.target.closest('.srow');
   if (!b || !row || !hasPreset()) return;
   const st = nanoState(), name = presetName(st.preset), i = Number(row.dataset.i), act = b.dataset.act;
-  if (act === 'apply') applyScene(i);
+  if (act === 'apply') goScene(i + 1);
+  else if (act === 'base') goScene(0);
   else if (act === 'update') {
     if (!st.fxOn || nano.fxStale) return;
-    scenes.update(st.preset, name, i, st.fxOn); sceneIdx = i; toast(`${sceneList()[i].name} regravada com os efeitos de agora`);
-  } else if (act === 'up') { scenes.move(st.preset, name, i, -1); sceneIdx = -1; }
+    scenes.update(st.preset, name, i, st.fxOn); scenePos = i + 1; toast(`${sceneList()[i].name} regravada com os efeitos de agora`);
+  } else if (act === 'up') { scenes.move(st.preset, name, i, -1); scenePos = -1; }
   else if (act === 'del') {
     if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Apagar mesmo?'; return; } // dois toques
-    scenes.remove(st.preset, name, i); sceneIdx = -1;
+    scenes.remove(st.preset, name, i); scenePos = -1;
   }
   $('sceneSheet').dataset.html = '';
   render();

@@ -1,5 +1,6 @@
 // Cenas: por preset, um conjunto de efeitos ligados/desligados. Ficam guardadas neste navegador (localStorage),
 // não na Nano: a Nano não tem cenas. Aplicar uma cena é mandar o liga/desliga de cada posição que precisa mudar.
+// O "padrão" do preset (como ele está gravado na Nano) faz parte da volta: padrão → cena 1 → … → padrão.
 //
 // Cada preset guarda também o nome que tinha quando as cenas foram criadas: se o preset daquele número for
 // trocado por outro na Nano (nome diferente), as cenas antigas deixam de valer em vez de mexer no preset errado.
@@ -37,6 +38,20 @@ export class Scenes {
     list.push({ name: label || this.freeName(list), on: Array.from({ length: SLOTS }, (_, i) => (on[i] ? 1 : 0)) });
     this.save();
     return list.length - 1;
+  }
+  // Padrão do preset (os efeitos como a Nano o carrega), guardado junto das cenas dele. null se não se sabe.
+  base(preset, name) {
+    const e = this.all[preset];
+    return e && e.name === name && Array.isArray(e.base) ? e.base : null;
+  }
+  setBase(preset, name, on) {
+    const e = this.all[preset];
+    if (!e || e.name !== name || !on) return false;
+    const base = Array.from({ length: SLOTS }, (_, i) => (on[i] ? 1 : 0));
+    if (e.base && base.every((v, i) => v === e.base[i])) return false; // nada mudou: não regrava
+    e.base = base;
+    this.save();
+    return true;
   }
   freeName(list) {
     for (let n = list.length + 1; ; n++) if (!list.some(s => s.name === `Cena ${n}`)) return `Cena ${n}`;

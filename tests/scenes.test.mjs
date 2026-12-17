@@ -41,6 +41,40 @@ test('cenas: preset trocado por outro (nome diferente) não herda as cenas; limi
   assert.equal(s.add(5, 'Lead', [1, 1, 1, 1, 1]), -1);
 });
 
+test('cenas: o padrão do preset fica guardado junto das cenas dele', () => {
+  const st = store(), s = new Scenes(st);
+  assert.equal(s.base(3, 'Clean'), null);
+  assert.ok(!s.setBase(3, 'Clean', [1, 0, 1, 0, 0]), 'preset sem cenas não guarda padrão');
+  s.add(3, 'Clean', [1, 1, 1, 0, 0]);
+  assert.ok(s.setBase(3, 'Clean', [true, false, true, false, false]));
+  assert.ok(!s.setBase(3, 'Clean', [1, 0, 1, 0, 0]), 'igual ao guardado: não regrava');
+  assert.deepEqual(new Scenes(st).base(3, 'Clean'), [1, 0, 1, 0, 0]);
+  assert.equal(s.base(3, 'Outro'), null, 'preset trocado por outro: padrão antigo não vale');
+  assert.ok(s.setBase(3, 'Clean', [0, 0, 1, 0, 0]), 'preset regravado na Nano de outro jeito');
+  assert.deepEqual(s.list(3, 'Clean').length, 1);
+});
+
+test('Nano: aprende o padrão do preset quando o vê sem alteração; recarregar pede o mesmo preset', () => {
+  const n = new NanoDemo(), sent = [];
+  n.send = (type, payload) => sent.push([type, [...payload]]);
+  n.status = 'synced'; n.state.namesLoaded = true;
+  const state = (fx, dirty) => Uint8Array.from([0x68, 2, ...(dirty ? [0xc8, 2, 1] : []), 0xfa, 1, 5, ...fx.map(on => (on ? 0 : 1)), 0x80, 3, 27]);
+  n.onMessage(MSG.StateResponse, state([true, false, true, false, false], false));
+  assert.equal(n.state.preset, 3);
+  assert.deepEqual(n.state.baseFx, [true, false, true, false, false]);
+  n.onMessage(MSG.StateResponse, state([false, false, true, false, false], true)); // efeito desligado: alterado
+  assert.deepEqual(n.state.baseFx, [true, false, true, false, false], 'alterado não muda o padrão');
+  sent.length = 0;
+  assert.ok(n.reloadPreset());
+  assert.equal(sent[0][0], MSG.SetPresetSlots);
+  assert.ok(n.fxStale, 'até a Nano responder, os efeitos na tela não valem');
+  assert.deepEqual(n.state.baseFx, [true, false, true, false, false], 'mesmo preset: o padrão continua');
+  clearTimeout(n.replyTimer);
+  n.setPreset(7);
+  assert.equal(n.state.baseFx, null, 'outro preset: padrão ainda desconhecido');
+  clearTimeout(n.replyTimer);
+});
+
 test('cenas: guardado estragado vira lista vazia', () => {
   const st = store(); st.data.scenes = '{isso não é JSON';
   assert.deepEqual(new Scenes(st).list(1, 'x'), []);

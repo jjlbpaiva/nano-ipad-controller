@@ -26,7 +26,7 @@ O que o segurar e o 2× fazem em cada botão se escolhe em *Ajustes > Segurar e 
 
 | Tela | Pisar | Botão 1 | Botão 2 | Botão 3 | Botão 4 |
 |---|---|---|---|---|---|
-| **Presets** (bancos de 4, 16 bancos = 64 presets) | carrega o preset do botão; no preset já carregado, próxima cena | segurar: banco − · 2×: cena anterior | segurar: banco + · 2×: próxima cena | segurar: Efeitos | segurar: afinador |
+| **Presets** (bancos de 4, 16 bancos = 64 presets) | carrega o preset do botão; no preset já carregado, alterna entre o padrão dele e as cenas | segurar: banco − · 2×: cena anterior | segurar: banco + · 2×: próxima cena | segurar: Efeitos | segurar: afinador |
 | **Efeitos** | liga/desliga o efeito do botão | — | — | segurar: Presets · 2×: próxima cena | segurar: afinador |
 | **Afinador** | qualquer botão sai | | | | |
 
@@ -49,10 +49,15 @@ O que o segurar e o 2× fazem em cada botão se escolhe em *Ajustes > Segurar e 
 Uma cena guarda quais efeitos do preset ficam ligados (só liga/desliga; não guarda valores dos botões do efeito).
 - Criar: na tela Efeitos, deixe os efeitos como quer e toque em **＋ CENA**. Até 8 por preset. **EDITAR** abre a
   lista: dar nome, regravar com os efeitos de agora, mudar a ordem, apagar.
-- Usar: pisar no preset que já está carregado passa para a próxima cena (dá a volta); tocar numa cena na tela vai
-  direto a ela; "próxima cena" e "cena anterior" também podem ir no segurar/2× de um botão.
-- A cena acesa na tela é sempre a que a Nano está tocando: se os efeitos não batem com nenhuma cena (preset
-  recém-carregado gravado de outro jeito, efeito mexido à mão), nenhuma fica acesa e a próxima pisada vai para a cena 1.
+- Usar: pisar no preset que já está carregado anda na volta **padrão → cena 1 → … → última cena → padrão**
+  (decisão do Jota, 17/12/2026). Com uma cena só, a pisada alterna entre o padrão e ela. Tocar em PADRÃO ou numa
+  cena na tela vai direto; "próxima cena" e "cena anterior" também podem ir no segurar/2× de um botão.
+- **Padrão** é o preset como está gravado na Nano. A página aprende quais efeitos ele liga quando vê o preset sem
+  alteração (ao carregar) e guarda isso junto das cenas. Voltar ao padrão manda só os liga/desliga que faltam, sem
+  recarregar o preset. Se a página nunca viu o preset sem alteração (abriu com ele já mexido), voltar ao padrão
+  recarrega o preset na Nano.
+- A posição acesa na tela é sempre a que a Nano está tocando: se os efeitos não batem com o padrão nem com nenhuma
+  cena (efeito mexido à mão), nenhuma fica acesa e a próxima pisada vai para a cena 1.
 - As cenas ficam guardadas **neste navegador** (localStorage), não na Nano: a Nano não tem cenas. Outro navegador,
   ou apagar os dados do Bluefy, começa sem cenas. Elas valem para o número e o nome do preset: se o preset daquele
   número for trocado por outro na Nano, as cenas antigas deixam de valer.
