@@ -35,6 +35,7 @@ Padrão (mapas do Jota, 18/12/2026):
 | **Captura e Cab/IR** (fixo) | | sobe · segurar: repete | desce · segurar: repete | troca de lista (captura ↔ Cab/IR) | carrega o escolhido · 2×: Presets |
 | **Lista de presets** (fixo) | | sobe · segurar: repete | desce · segurar: repete | cancela | confirma e carrega |
 | **Tap / Tempo** (fixo) | | −1 BPM · segurar: repete | +1 BPM · segurar: repete | tap | sai para Presets |
+| **Violeta** (fixo) | a cifra da música na tela | cifra sobe · segurar: música anterior · 2×: Presets | cifra desce · segurar: repete | cena | próxima música · segurar: afinador |
 | **Afinador** | qualquer botão sai | | | | |
 
 - Segurar = 600 ms (ajustável); 2× = sempre o dobro. Segurar nunca dispara o toque curto.
@@ -221,6 +222,47 @@ Pedido do Jota (18/12/2026). Segurar 2× no botão 3, em Presets, abre a tela: o
   de referência. A conferir: se o tempo muda, se o delay com Sync acompanha, o que a Nano faz com a tela de tempo
   aberta, e o metrônomo.
 
+## Modo Violeta (repertório com a cifra na tela)
+Pedido do Jota (18/12/2026) para a banda dele, a Violeta Genciana (Los Hermanos): ele tem um preset por música, então
+quer a cifra sempre na tela, um botão para passar para a próxima música (o preset e a cifra trocam juntos), um para
+trocar de cena e um para rolar a cifra. Entra tocando em **VIOLETA**, na barra de cima; "Modo Violeta (cifras)"
+também pode ir no segurar ou no 2× de um botão, nos Ajustes. Recarregar a página no meio do show volta para ele.
+- **Botões** (o Jota pediu as três funções; em que botão cada uma fica, e o resto, é proposta): 1 = cifra sobe
+  (segurar: música anterior; segurar 2×: Presets), 2 = cifra desce (segurar repete), 3 = cena (a mesma volta
+  padrão → cena 1 → … das outras telas; age ao pisar), 4 = próxima música (segurar: afinador). Não dá a volta: na
+  última música, "próxima" só avisa.
+- **Música × preset**: cada música usa o preset da Nano que tem o mesmo nome (acento, maiúscula e pontuação não
+  contam; vale também nome de preset cortado ou com complemento). Se o nome for outro, escolhe-se o preset no
+  **Repertório** (toque no nome da música ou no "3/23"). Música sem preset só troca a cifra.
+- **Repertório**: quais músicas entram no show e em que ordem; fica guardado neste navegador (`show.set`), como as
+  cenas. "Abrir" vai direto para uma música.
+- **A cifra acompanha a Nano**: se o preset mudar por fora (no pedal, na tela Presets) para o de uma música do
+  repertório, a cifra dela aparece. Entrar no modo não manda nada para a Nano; se o preset dela não é o da música
+  na tela, um aviso amarelo mostra isso e um toque nele carrega o preset certo.
+- **Tela**: a letra tem largura fixa, como nos arquivos da banda (acordes em cima da sílaba). Música estreita aparece
+  em **duas colunas**, a da direita continuando a da esquerda; música larga, em uma, com a letra encolhida até a
+  linha mais comprida caber. Tudo anda em linhas inteiras: com duas colunas a pisada rola uma coluna menos uma
+  linha (a da direita vai para a esquerda); com uma, a tela menos duas linhas. **A−** e **A+** mudam a letra
+  (`show.font`, padrão 22); com letra maior, menos músicas cabem em duas colunas. Arrastar com o dedo também rola.
+- **Sem a Nano** a cifra continua na tela (se o Bluetooth cair no meio do show, a letra não some). SALVAR e
+  CANCELAR não aparecem neste modo: trocar de cena deixa o preset como EDITADO, e ali não se salva nada.
+- Trocar de música troca de preset, e isso joga fora alterações não salvas, como em Presets.
+
+### As cifras ficam cifradas
+O repositório é público e as letras não são nossas, então as cifras só entram nele protegidas (decisão do Jota,
+18/12/2026): `cifras/violeta.bin` é um pacote AES-GCM com chave de 256 bits. A chave **não** está no repositório.
+- O Jota abre uma vez, em cada navegador, o endereço da página terminado em `#chave=…`; a chave fica guardada ali
+  (`show.key`) e sai do endereço. Também dá para colar a chave (ou o link) no Repertório.
+- A página baixa o pacote, abre com a chave e guarda uma cópia (ainda cifrada) para quando não houver internet.
+- Para refazer o pacote quando as cifras mudarem: `node tools/cifras.mjs <pasta com os .html> <chave>`. Com a mesma
+  chave, o link que já está no iPad continua valendo; sem chave, a ferramenta cria uma nova.
+- De cada arquivo só passam acorde, título de parte, corda da tablatura e observação (`parseCifra`, em
+  `js/show.js`); qualquer outra marca vira texto.
+- Sem chave, na demonstração (`?demo`), o modo mostra quatro músicas de mentira, marcadas DEMO.
+- **Não testado no iPad nem com a Nano de verdade.** A conferir: se os nomes dos presets do Jota batem com os das
+  músicas, a troca de preset pela "próxima música", o tamanho da letra no palco e a cópia guardada sem internet no
+  Bluefy.
+
 ## Estados (nunca mostra SYNC sem confirmação)
 Na barra de cima, a Nano e o Chocolate são um semáforo: verde = certo (sem palavra), amarelo = a caminho, vermelho =
 sem ligação ou erro; a palavra só aparece quando há algo a saber ou fazer. No centro, a captura e o cab/IR em uso
@@ -256,6 +298,8 @@ python3 -m http.server   # http://localhost:8000/?demo
 - `js/fx-info.js` — descrição de cada efeito e o aparelho de verdade em que se baseia (lista oficial da Neural).
 - `js/tap.js` — Tap: o tempo medido pelas pisadas.
 - `js/scenes.js` — cenas por preset (localStorage).
+- `js/show.js` + `css/show.css` — modo Violeta: leitura da cifra, música × preset, repertório, pacote cifrado e
+  como a cifra cabe na tela. `tools/cifras.mjs` monta o pacote.
 - `js/pedals.js` — ilustrações dos pedais (SVG gerado, por categoria).
 - `js/app.js` — telas.
 - Fonte Barlow Condensed (OFL, `fonts/OFL.txt`).
