@@ -175,7 +175,7 @@ const ACTIONS = {
   sceneNext: { name: 'Próxima cena', label: () => 'CENA +', run: () => stepScene(+1) },
   scenePrev: { name: 'Cena anterior', label: () => 'CENA −', run: () => stepScene(-1) },
   sceneSave: { name: 'Gravar cena nova', label: () => 'GRAVAR CENA', run: () => saveScene() },
-  edit: { name: 'Param', label: () => 'PARAM', run: () => setMode('edit') }, // a Edição Rápida: na tela chama-se Param (pedido do Jota, 18/12/2026)
+  edit: { name: 'Params', label: () => 'PARAMS', run: () => setMode('edit') }, // a Edição Rápida: na tela chama-se Params (pedido do Jota, 18/12/2026)
   list: { name: 'Lista de presets', label: () => 'LISTA', run: () => openList() },
   blocks: { name: 'Captura e Cab/IR', label: () => 'CAPTURA / CAB', run: () => openBlocks() },
   tap: { name: 'Tap / Tempo', label: () => 'TAP', run: () => setMode('tap') },
@@ -1753,7 +1753,7 @@ function mapHelp() {
   $('mapHelp').innerHTML = `<b>Home</b> · pisar: carrega o preset; no preset já carregado, alterna entre o padrão dele e as cenas · ${line('presets')}<br>`
     + `<b>Efeitos</b> · botão 1: PRE 1 ou PRE 2 · botões 2, 3 e 4: POST 1, 2 e 3 · pisar: liga/desliga · ${line('stomp')}<br>`
     + '<b>Editor de efeito</b> · botões 1 e 2: item anterior e próximo · botão 3: − · botão 4: + (segurar repete) · no item do efeito, 3 ou 4 abrem a lista para trocar · segurar 2× no botão 1: Efeitos<br>'
-    + '<b>Param</b> · botões 1 e 2: valor anterior e próximo · botão 3: − · botão 4: + (segurar repete) · segurar 2× no botão 1: Home<br>'
+    + '<b>Params</b> · botões 1 e 2: valor anterior e próximo · botão 3: − · botão 4: + (segurar repete) · segurar 2× no botão 1: Home<br>'
     + '<b>Captura e Cab/IR</b> · botão 1: sobe · botão 2: desce (segurar repete) · botão 3: troca de lista · botão 4: carrega o escolhido · segurar 2× no botão 4: Home<br>'
     + '<b>Lista de presets</b> · botão 1: sobe · botão 2: desce (segurar repete) · botão 3: cancela · botão 4: confirma e carrega<br>'
     + '<b>Tap / Tempo</b> · botão 1: −1 BPM · botão 2: +1 BPM (segurar repete) · botão 3: pisar no tempo da música · botão 4: sai para Home<br>'
@@ -1836,7 +1836,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 44; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 45; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;
