@@ -765,3 +765,6 @@
 [data-theme=blocos] .mode-show .sw .label { font-size: clamp(20px, 3.2vh, 28px); line-height: 1.12; }
 [data-theme=blocos] .mode-show .sw .line { height: 6px; }
 [data-theme=blocos] .pedal .slot { position: relative; z-index: 1; padding-right: 8px; background: #101010; color: var(--cream); }
+[data-theme=rack] .mode-show .sw .hold { flex-direction: column; align-items: flex-end; gap: 0; font-size: 10px; line-height: 1.15; text-align: right; }
+[data-theme=rack] .mode-show .sw .hold small { font-size: 8px; }
+[data-theme=rack] .mode-show .sw .label { padding-top: 27px; font-size: clamp(18px, 2.9vh, 25px); }
