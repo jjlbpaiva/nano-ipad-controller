@@ -30,7 +30,12 @@ const DEFAULT_MAP = {
 };
 const MAP_KEY = 'fsMap3'; // o mapa escolhido nos Ajustes. Número novo: o padrão mudou e escolhas antigas deixam de valer
 localStorage.removeItem('fsMap'); localStorage.removeItem('fsMap2'); localStorage.removeItem('stompSlots');
+// Visuais (pedido do Jota, 18/12/2026): a mesma página com outra cara, escolhida nos Ajustes. Só o CSS muda
+// (css/themes.css, pelo atributo data-theme do <html>); botões, telas e funções são os mesmos. [id, nome, cor de fundo]
+const THEMES = [['ambar', 'Âmbar', '#0b0b0c'], ['rack', 'Rack', '#26282c'], ['papel', 'Papel', '#f1ecdf'], ['neon', 'Neon', '#0c0420'],
+  ['terminal', 'Terminal', '#020804'], ['blocos', 'Blocos', '#101010']];
 const prefs = {
+  theme: THEMES.some(t => t[0] === localStorage.getItem('theme')) ? localStorage.getItem('theme') : 'ambar',
   holdMs: Number(localStorage.getItem('holdMs')) || 600,
   preSlot: localStorage.getItem('preSlot') === '1' ? 1 : 0, // qual dos dois PRE fica no botão 1 da tela Efeitos
   map: JSON.parse(JSON.stringify(DEFAULT_MAP)),
@@ -1257,7 +1262,7 @@ function fitName() {
   const tall = matchMedia('(orientation: portrait)').matches;
   const max = mode !== 'presets' ? Math.min(window.innerHeight * 0.07, 70)
     : Math.min(window.innerHeight * (tall ? 0.11 : $('sceneStrip').hidden ? 0.24 : 0.19), 260);
-  let size = max;
+  let size = max * (parseFloat(getComputedStyle(el).getPropertyValue('--name-k')) || 1); // cada visual pode pedir o nome maior ou menor
   el.style.fontSize = size + 'px';
   const room = el.clientWidth * 0.96;
   if (span.offsetWidth > room) { size = Math.max(32, size * room / span.offsetWidth); el.style.fontSize = size + 'px'; }
@@ -1265,6 +1270,22 @@ function fitName() {
 addEventListener('resize', fitName);
 addEventListener('resize', () => { if (mode === 'show') render(); });
 document.fonts?.ready.then(fitName);
+document.fonts?.addEventListener?.('loadingdone', fitName); // a letra de um visual chega depois da troca
+
+// ---------- visual ----------
+function applyTheme() {
+  const t = THEMES.find(x => x[0] === prefs.theme) || THEMES[0];
+  if (t[0] === 'ambar') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t[0];
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t[2]);
+  $('themePick')?.querySelectorAll('.theme').forEach(b => b.classList.toggle('on', b.dataset.pick === t[0]));
+  fitName();
+  if (mode === 'show') render(); // a cifra é medida de novo: cada visual tem as suas margens
+}
+function buildThemes() {
+  $('themePick').innerHTML = THEMES.map(([id, name]) => `<button class="theme t-${id}" data-pick="${id}"><i></i>${name}</button>`).join('');
+  $('themePick').querySelectorAll('.theme').forEach(b => { b.onclick = () => { prefs.theme = b.dataset.pick; localStorage.setItem('theme', prefs.theme); applyTheme(); }; });
+  applyTheme();
+}
 
 // ---------- ajustes ----------
 function renderSettings() {
@@ -1281,6 +1302,7 @@ function buildSettings() {
   hold.value = prefs.holdMs; showHold();
   hold.addEventListener('input', () => { prefs.holdMs = fs.holdMs = Number(hold.value); showHold(); localStorage.setItem('holdMs', hold.value); render(); });
   buildMap();
+  buildThemes();
 }
 // Ajustes: o que "segurar" e "segurar 2×" fazem em cada botão, em cada tela.
 function buildMap() {
@@ -1351,7 +1373,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 24; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 25; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;

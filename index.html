@@ -13,6 +13,8 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/show.css">
+<link rel="stylesheet" href="css/themes.css">
+<script>try { var v = localStorage.getItem('theme'); if (v) document.documentElement.dataset.theme = v; } catch (e) {}</script>
 </head>
 <body>
 <div id="app" class="mode-presets">
@@ -130,6 +132,11 @@
           <label class="range"><input type="range" id="holdMs" min="350" max="1200" step="50"><span id="holdMsV"></span></label>
           <p class="hint">Tempo para contar como “segurar”. O “segurar 2×” é sempre o dobro. Segurar nunca dispara o toque curto. Tela cheia no Bluefy: menu <b>≡</b> dele, <b>Enable full screen mode</b>.</p>
           <div class="actions"><button class="btn" id="sFull">Tela cheia</button><button class="btn" id="sUpdate">Atualizar página</button></div>
+        </div>
+        <div class="card wide">
+          <h4>Visual</h4>
+          <div class="themes" id="themePick"></div>
+          <p class="hint">Muda só a aparência: os botões, as telas e as funções são os mesmos em todos os visuais. A escolha fica guardada neste aparelho.</p>
         </div>
         <div class="card wide">
           <h4>Segurar e segurar 2× em cada botão</h4>

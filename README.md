@@ -273,6 +273,28 @@ O repositório é público e as letras não são nossas, então as cifras só en
   músicas, a troca de preset pela "próxima música", o tamanho da letra no palco e a cópia guardada sem internet no
   Bluefy.
 
+## Visuais
+
+Nos Ajustes, o cartão **Visual** troca a cara da página inteira. A escolha fica guardada no aparelho. São seis:
+
+| Visual | Como é |
+|---|---|
+| **Âmbar** | O original: escuro, sem cartões, o que está ligado em âmbar. |
+| **Rack** | Painel de metal escovado. O nome, as listas e o texto de cada botão aparecem em visores de cristal líquido com letra de pontos; cada botão é um botão cromado com anel de luz. |
+| **Papel** | Claro, para palco de dia: tinta preta e vermelha, letra de jornal, o número do preset gigante ao lado do nome, cartões com sombra dura. |
+| **Neon** | Letreiro de néon sobre a noite: rosa e ciano, botões inclinados, chão quadriculado em perspectiva. |
+| **Terminal** | Fósforo verde e letra de terminal; o que está ligado fica em vídeo invertido, os efeitos viram caixas de marcar. |
+| **Blocos** | Cartaz de blocos de cor chapada: cada botão tem a sua cor (vermelho, amarelo, azul e creme) e o nome do preset ocupa a tela em letra pesada. |
+
+Regras que valem para todos:
+
+- Nenhum visual muda função, botão, pisada ou aviso: só a aparência (`css/themes.css`, por cima do `css/app.css`; o `<html>` recebe `data-theme`).
+- Os Ajustes, os avisos e a tela de aprender os botões continuam com a cara do Âmbar em qualquer visual.
+- No modo Violeta a cifra mantém a mesma letra em todos (as colunas são medidas por ela); só muda a cor.
+- Os pedais continuam sendo desenhos genéricos, e nenhum visual copia a tela de outro produto.
+
+Letras (todas com a SIL Open Font License, arquivos sem alteração em `fonts/`, licença de cada uma em `fonts/OFL-*.txt`): Doto (Rack), DM Serif Display (Papel), Orbitron (Neon), VT323 (Terminal), Anton (Blocos) e Barlow Condensed (Âmbar e textos pequenos de todos).
+
 ## Estados (nunca mostra SYNC sem confirmação)
 Na barra de cima, a Nano e o Chocolate são um semáforo: verde = certo (sem palavra), amarelo = a caminho, vermelho =
 sem ligação ou erro; a palavra só aparece quando há algo a saber ou fazer. No centro, a captura e o cab/IR em uso
