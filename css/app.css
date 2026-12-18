@@ -176,6 +176,21 @@ button:focus-visible { outline: none; }
 .qbar.text .qval b { font-size: clamp(13px, min(3vh, calc(100vw / var(--qn) * .21)), 30px); line-height: 1.02; text-align: center; overflow-wrap: anywhere; }
 .qbar.text.off .qval b, .qbar.text.blank .qval b { font-size: clamp(12px, calc(100vw / var(--qn) * .16), 15px); }
 
+/* A barra que o dedo arrasta, grande no meio da tela; o resto escurece e desfoca (pedido do Jota). É uma .qbar como
+   as outras: cada visual a desenha do seu jeito. Sem suporte a desfoque, fica só o véu escuro. */
+.qfocus { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: var(--veil, rgb(0 0 0 / .66)); -webkit-backdrop-filter: blur(9px); backdrop-filter: blur(9px); animation: qfin .12s ease-out; pointer-events: none; }
+#qfocus .qbar { flex: none; width: clamp(170px, 21vw, 260px); max-width: none; height: min(76vh, 640px); gap: 1.4vh; animation: qfbar .14s ease-out; }
+#qfocus .qgroup { height: auto; font-size: clamp(18px, 2.8vh, 26px); text-align: center; opacity: 1; }
+#qfocus .qtrack { border-width: 3px; border-radius: 22px; border-color: var(--c); box-shadow: 0 0 46px var(--cg); }
+#qfocus .qfill { transition: none; opacity: 1; }
+#qfocus .qval { gap: 1vh; opacity: 1; }
+#qfocus .qval b { font-size: clamp(54px, 11vh, 100px); }
+#qfocus .qval small { font-size: clamp(20px, 3.6vh, 34px); }
+#qfocus .qbar.text .qval b { font-size: clamp(34px, 7vh, 64px); }
+#qfocus .qname { height: auto; font-size: clamp(26px, 4.4vh, 42px); color: var(--c); }
+@keyframes qfin { from { opacity: 0; } to { opacity: 1; } }
+@keyframes qfbar { from { transform: scale(.86); } to { transform: none; } }
+
 /* Cabeçalho do editor de efeito: posição, efeito e o que ele é */
 .fxhead { flex: none; padding: 1.2vh 2vw 0; text-align: center; }
 .fxh-top { display: flex; justify-content: center; align-items: center; gap: 14px; font-size: clamp(15px, 2.3vh, 22px); letter-spacing: .2em; color: var(--dim); text-transform: uppercase; }

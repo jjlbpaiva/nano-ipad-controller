@@ -942,3 +942,12 @@
 [data-theme=blocos] .mode-show .scs i { font-size: 12px; border-radius: 4px; }
 [data-theme=papel] .mode-show .scs i { border-width: 1.5px; border-radius: 3px; }
 [data-theme=rack] .mode-show .scs i { border-width: 1.5px; }
+
+/* barra grande do arrasto (css/app.css, .qfocus): o véu de cada visual */
+[data-theme=papel] .qfocus { --veil: rgb(241 236 223 / .78); }
+[data-theme=papel] #qfocus .qtrack { box-shadow: 8px 8px 0 var(--text); }
+[data-theme=terminal] .qfocus { --veil: rgb(2 8 4 / .8); }
+[data-theme=neon] .qfocus { --veil: rgb(12 4 32 / .7); }
+[data-theme=minimo] .qfocus { --veil: rgb(0 0 0 / .8); }
+[data-theme=minimo] #qfocus .qtrack { box-shadow: none; border: 0; }
+[data-theme=minimo] #qfocus .qfill { width: 14px; margin-left: -7px; }

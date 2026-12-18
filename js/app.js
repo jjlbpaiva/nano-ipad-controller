@@ -1174,6 +1174,7 @@ function renderScenes(has) {
 // 3 e 4 mexem nela. No editor, as duas primeiras são o próprio efeito (trocar) e o liga/desliga.
 function renderEdit(has) {
   const box = $('qbars'), full = mode === 'fxedit';
+  if (!barDrag?.from) $('qfocus').hidden = true;
   if ((mode !== 'edit' && !full) || !nano) { if (mode !== 'fxpick') nano?.watchParams([]); return; }
   const st = nanoState(), list = has ? editItems() : [], cur = editCurrent(list);
   nano.watchParams([...new Set(list.filter(x => (x.kind === 'fx' || x.kind === 'opt') && !x.off).map(x => x.slot))]);
@@ -1205,6 +1206,18 @@ function renderEdit(has) {
     el.querySelector('.qval b').textContent = it.off ? 'OFF' : v ? v.parts[0] + (pct ? '%' : '') : st.paramsFailed[it.slot] ? 'ERRO' : '…';
     el.querySelector('.qval small').textContent = v && !pct ? v.parts[1] : '';
   });
+  // A barra que o dedo está arrastando, grande no meio da tela, com o resto desfocado (pedido do Jota, 18/12/2026).
+  const live = barDrag?.from && list.find(x => x.id === barDrag.it.id && !x.off), focus = $('qfocus');
+  if (live) {
+    const el = focus.firstElementChild, v = editValue(live), pct = v?.parts[1] === '%';
+    el.className = `qbar sel c-${live.cat} k-${live.kind}${live.kind === 'opt' || live.kind === 'power' ? ' text' : ''}`;
+    el.querySelector('.qgroup').textContent = live.group;
+    el.querySelector('.qname').textContent = live.name;
+    el.querySelector('.qfill').style.height = (v ? Math.round(v.n * 1000) / 10 : 0) + '%';
+    el.querySelector('.qval b').textContent = v ? v.parts[0] + (pct ? '%' : '') : '…';
+    el.querySelector('.qval small').textContent = v && !pct ? v.parts[1] : '';
+  }
+  focus.hidden = !live;
 }
 
 // Tela Efeitos: um pedal (ilustração) em cima de cada botão. Na coluna do botão 1 ficam os dois PRE, um atrás do
@@ -1461,7 +1474,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 29; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 30; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;
@@ -1559,6 +1572,7 @@ function barEnd(e) {
   barDrag = null;
   clearTimeout(d.timer);
   qbox.classList.remove('dragging');
+  $('qfocus').hidden = true;
   if (d.from) barApply(d); // o último ponto do dedo
   else if (e?.type === 'pointerup' && d.it.kind === 'model' && mode === d.mode) openPick();
   render();
@@ -1582,6 +1596,8 @@ qbox.addEventListener('pointermove', e => {
     if (!nanoReady() || !(d.from = barStart(d.it))) return;
     d.y = e.clientY; // o valor parte daqui, sem pulo
     qbox.classList.add('dragging');
+    render(); // abre a barra grande no meio da tela: o curso do dedo passa a ser a altura dela (ajuste mais fino)
+    d.h = Math.max(d.h, $('qfocus').querySelector('.qtrack').clientHeight);
   }
   d.dy = d.y - e.clientY;
   barPump();
