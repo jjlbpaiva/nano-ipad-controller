@@ -338,3 +338,140 @@ test('Nano: gravar o preset faz dos valores de agora os gravados', () => {
   clearTimeout(n.saveTimer); clearTimeout(n.saveRead);
   stop();
 });
+
+// ---------- captura, Cab/IR e botões da captura nas cenas (pedido do Jota, 18/12/2026) ----------
+import { tidyExtra, countExtra, extraTargets, extraComplete, sameExtra, extraFits } from '../js/scenes.js';
+import { captureSelect, cabSelect, ampKnob } from '../js/protocol.js';
+
+test('cenas: guardam botões da captura, captura e cab; só o que é válido', () => {
+  assert.deepEqual(tidyExtra({ amp: { 0: 110, 1: 300, 7: 5, 2: 1.5 }, cap: 7, capn: 'Clean 2', cab: 9, cabn: 'x' }), { amp: { 0: 110 }, cap: 7, capn: 'Clean 2' });
+  assert.deepEqual(tidyExtra({ cap: -1, cab: 0 }), { cap: -1, cab: 0 }, 'Library e desligado valem');
+  assert.deepEqual(tidyExtra(null), {});
+  const s = new Scenes(store());
+  s.add(1, 'A', [1, 0, 0, 0, 0], '', null, { amp: { 0: 110 }, cap: 7, capn: 'Clean 2' });
+  s.add(1, 'A', [1, 1, 0, 0, 0], '', null, {});
+  const list = s.list(1, 'A');
+  assert.deepEqual(list[0], { name: 'Cena 1', on: [1, 0, 0, 0, 0], amp: { 0: 110 }, cap: 7, capn: 'Clean 2' });
+  assert.deepEqual(countExtra(list[0]), { knobs: [0], cap: true, cab: false, any: true });
+  assert.equal(countExtra(list[1]).any, false);
+  // o gravado, guardado junto das cenas; o que vier depois substitui só o que veio
+  assert.equal(s.setBaseExtra(1, 'A', { amp: { 0: 100, 1: 120 }, cap: 2, cab: 3 }), true);
+  assert.equal(s.setBaseExtra(1, 'A', { amp: { 0: 100, 1: 120 }, cap: 2, cab: 3 }), false, 'igual: não regrava');
+  assert.equal(s.setBaseExtra(1, 'A', { amp: { 1: 125 } }), true);
+  assert.deepEqual(s.baseExtra(1, 'A'), { amp: { 0: 100, 1: 125 }, cap: 2, cab: 3 });
+  assert.deepEqual(s.baseExtra(1, 'B'), {}, 'outro preset no mesmo número: nada');
+  assert.deepEqual(new Scenes(s.storage).baseExtra(1, 'A'), { amp: { 0: 100, 1: 125 }, cap: 2, cab: 3 }, 'fica guardado');
+  // regravar sem nada disso tira o que a cena tinha
+  s.update(1, 'A', 0, [1, 0, 0, 0, 0], null, {});
+  assert.deepEqual(s.list(1, 'A')[0], { name: 'Cena 1', on: [1, 0, 0, 0, 0] });
+});
+
+test('cenas: para onde levar captura, cab e botões em cada posição da volta', () => {
+  const base = { amp: { 0: 100, 1: 120, 2: 128 }, cap: 2, cab: 3 };
+  const list = [{ amp: { 0: 110 }, cap: 7 }, { cab: -1 }, {}];
+  // só o que alguma cena mexe: Gain, captura e cab. O Level e o Bass ninguém mexe: ficam de fora.
+  assert.deepEqual(extraTargets(list, base, list[0]), { amp: { 0: 110 }, cap: 7, cab: 3 });
+  assert.deepEqual(extraTargets(list, base, list[1]), { amp: { 0: 100 }, cap: 2, cab: -1 });
+  assert.deepEqual(extraTargets(list, base, list[2]), { amp: { 0: 100 }, cap: 2, cab: 3 }, 'cena que não mexe: o gravado');
+  assert.deepEqual(extraTargets(list, base, null), { amp: { 0: 100 }, cap: 2, cab: 3 }, 'padrão');
+  // sem o gravado: o que não se sabe não é mexido, e o padrão não dá para montar só com mensagens
+  assert.deepEqual(extraTargets(list, {}, list[1]), { amp: {}, cab: -1 });
+  assert.equal(extraComplete(list, base), true);
+  assert.equal(extraComplete(list, { amp: { 0: 100 }, cap: 2 }), false);
+  assert.equal(extraComplete([{}], {}), true, 'cenas só de efeitos: nada a saber');
+  // mesma cena, escrita de dois jeitos (uma gravada sem saber o gravado, com tudo; outra só com a diferença)
+  assert.equal(sameExtra({ amp: { 0: 110, 1: 120 }, cap: 7, cab: 3 }, { amp: { 0: 110 }, cap: 7 }, base), true);
+  assert.equal(sameExtra({ amp: { 0: 110 }, cap: 7 }, { amp: { 0: 110 }, cap: 8 }, base), false);
+  // a Nano está como a posição pede?
+  assert.equal(extraFits({ amp: { 0: 110 }, cap: 7, cab: 3 }, { amp: [110, 120, 0, 0, 0], cap: 7, cab: 3 }), true);
+  assert.equal(extraFits({ amp: { 0: 110 }, cap: 7, cab: 3 }, { amp: [100, 120, 0, 0, 0], cap: 7, cab: 3 }), false);
+  assert.equal(extraFits({ amp: {}, cap: 7 }, { amp: [1, 2, 3, 4, 5], cap: 2, cab: 3 }), false);
+  assert.equal(extraFits({ amp: {} }, { amp: null, cap: null, cab: null }), true);
+});
+
+function blocksRig() {
+  const n = new NanoDemo(), sent = [];
+  n.send = (type, payload) => sent.push([type, [...payload]]);
+  Object.assign(n.ms, { loading: 0, switchedOn: 0, reply: 40, confirm: 20, echo: 10, model: 20 });
+  n.status = 'synced'; n.state.namesLoaded = true;
+  // estado: preset 3, Gain e Level, banco e posição da captura, cab, um efeito na posição 1
+  const state = ({ gain = 100, level = 120, bank = 1, pos = 2, cab = 3, dirty = false, on = true } = {}) => Uint8Array.from([
+    0x18, gain, 0x20, level, 0x48, bank, ...(pos ? [0x58, pos] : []), ...(cab ? [0x60, cab] : []), 0x68, 2, ...(dirty ? [0xc8, 2, 1] : []),
+    0xfa, 1, 5, on ? 0 : 1, 1, 1, 1, 1, 0x80, 3, 27]);
+  const settle = () => { for (const t of ['blockTimer', 'ampTimer', 'replyTimer']) { clearTimeout(n[t]); n[t] = null; } };
+  const load = s => { n.loadSeen = true; n.onMessage(MSG.StateResponse, state(s)); n.state.blocksLoaded = true; settle(); sent.length = 0; };
+  const stop = () => { settle(); n.valuesLost(); clearTimeout(n.replyTimer); };
+  return { n, sent, state, settle, load, stop };
+}
+
+test('Nano: o estado que segue a carga ensina captura, cab e botões gravados; o que vem depois de mexer, não', () => {
+  const { n, state, settle, stop } = blocksRig();
+  n.onMessage(MSG.StateResponse, state({ dirty: true })); // ligação com o preset já editado: nada se sabe
+  assert.equal(n.state.storedAmp, null); assert.equal(n.state.storedBlocks, null);
+  n.loadSeen = true; n.onMessage(MSG.StateResponse, state({ dirty: true })); // carga: vale, diga a marca o que disser
+  assert.deepEqual(n.state.storedAmp, [100, 120, 0, 0, 0]);
+  assert.deepEqual(n.state.storedBlocks, [2, 3]);
+  n.state.blocksLoaded = true;
+  assert.equal(n.selectBlock(0, 7), true); settle();
+  n.onMessage(MSG.StateResponse, state({ bank: 2, pos: 2 })); // a marca de alterado ainda não chegou (docs/09)
+  assert.deepEqual(n.blockPlaces(), [7, 3]);
+  assert.deepEqual(n.state.storedBlocks, [2, 3], 'continua sabendo o gravado');
+  n.setAmp(0, 110); settle();
+  n.onMessage(MSG.StateResponse, state({ bank: 2, pos: 2, gain: 110 }));
+  assert.deepEqual(n.state.storedAmp, [100, 120, 0, 0, 0]);
+  // posição 6 = item da Library; desligado = 0
+  n.loadSeen = true; n.onMessage(MSG.StateResponse, state({ pos: 0, cab: 6 }));
+  assert.deepEqual(n.state.storedBlocks, [0, -1]);
+  stop();
+});
+
+test('Nano: cena com captura, cab e botões: captura e cab primeiro, botões depois, e confere os botões se a captura trocou', () => {
+  const { n, sent, state, settle, load, stop } = blocksRig();
+  load();
+  const on = [true, false, false, false, false];
+  // cena: captura no lugar 7 (banco 2, posição 2), cab igual, Gain 110 (Level como gravado)
+  assert.equal(n.applyScene(on, [], { blocks: [7, 3], amp: { 0: 110, 1: 120 } }), 3);
+  assert.deepEqual(sent.filter(x => x[0] !== MSG.StateRequest), [[MSG.Selector, captureSelect(7)], [MSG.Value, ampKnob(0, 110)], [MSG.Value, ampKnob(1, 120)]],
+    'com a captura trocada os botões vão todos: não se sabe o que a Nano fez com eles');
+  assert.deepEqual(n.blockPlaces(), [7, 3]);
+  assert.ok(n.state.dirty); assert.notEqual(n.status, 'synced', 'nada de SYNC antes de a Nano confirmar');
+  // a Nano trocou a captura e voltou o Gain ao que tinha: o Gain da cena vai de novo, uma vez só
+  settle(); sent.length = 0;
+  n.onMessage(MSG.StateResponse, state({ bank: 2, pos: 2, gain: 100, dirty: true }));
+  assert.deepEqual(sent.filter(x => x[0] === MSG.Value), [[MSG.Value, ampKnob(0, 110)]]);
+  settle(); sent.length = 0;
+  n.onMessage(MSG.StateResponse, state({ bank: 2, pos: 2, gain: 100, dirty: true }));
+  assert.deepEqual(sent.filter(x => x[0] === MSG.Value), [], 'não insiste');
+  // a mesma cena com a Nano já nela: nada
+  n.onMessage(MSG.StateResponse, state({ bank: 2, pos: 2, gain: 110, dirty: true })); settle(); sent.length = 0;
+  assert.equal(n.applyScene(on, [], { blocks: [7, 3], amp: { 0: 110, 1: 120 } }), 0);
+  assert.deepEqual(sent, []);
+  // padrão: captura de volta ao lugar gravado e os botões gravados; o cab troca sem mexer nos botões
+  assert.equal(n.applyScene(on, [], { blocks: [2, 5], amp: { 0: 100, 1: 120 } }), 4);
+  assert.deepEqual(sent.filter(x => x[0] !== MSG.StateRequest), [[MSG.Selector, captureSelect(2)], [MSG.Selector, cabSelect(5)], [MSG.Value, ampKnob(0, 100)], [MSG.Value, ampKnob(1, 120)]]);
+  settle(); n.onMessage(MSG.StateResponse, state({ cab: 5, dirty: true })); settle(); sent.length = 0;
+  // só o cab e um botão: sem trocar a captura, vai só o botão que difere
+  assert.equal(n.applyScene(on, [], { blocks: [2, 0], amp: { 0: 100, 1: 90 } }), 2);
+  assert.deepEqual(sent.filter(x => x[0] !== MSG.StateRequest), [[MSG.Selector, cabSelect(0)], [MSG.Value, ampKnob(1, 90)]]);
+  // item da Library: só num preset cujo estado o mostrou; lugar que não existe: nada
+  settle(); sent.length = 0;
+  assert.equal(n.canPlace(1, -1), false);
+  assert.equal(n.applyScene(on, [], { blocks: [undefined, -1] }), 0);
+  assert.equal(n.applyScene(on, [], { blocks: [26, 6], amp: { 0: 999, 9: 1 } }), 0);
+  assert.deepEqual(sent, []);
+  stop();
+});
+
+test('Nano: gravar o preset faz da captura, do cab e dos botões de agora os gravados', () => {
+  const { n, state, settle, load, stop } = blocksRig();
+  load();
+  n.selectBlock(1, 5); n.setAmp(1, 90); settle();
+  n.onMessage(MSG.StateResponse, state({ cab: 5, level: 90, dirty: true }));
+  assert.deepEqual(n.state.storedBlocks, [2, 3]);
+  assert.equal(n.savePreset(), '');
+  n.onMessage(MSG.DirtyChanged, new Uint8Array());
+  assert.deepEqual(n.state.storedBlocks, [2, 5]);
+  assert.deepEqual(n.state.storedAmp, [100, 90, 0, 0, 0]);
+  clearTimeout(n.saveTimer); clearTimeout(n.saveRead);
+  stop();
+});

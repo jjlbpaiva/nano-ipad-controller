@@ -46,6 +46,9 @@ function emptyState() {
     // paramsFailed: a Nano não respondeu com os valores.
     amp: null, ampRead: null, ampPending: [false, false, false, false, false],
     params: [null, null, null, null, null], paramsRead: [null, null, null, null, null], storedParams: [null, null, null, null, null],
+    // Como o preset está GRAVADO, para as cenas: os cinco botões da captura e os lugares da captura e do cab
+    // ([captura, cab]: 1-25 / 1-5, 0 = desligado, -1 = item da Library, null = não sei). null = não visto.
+    storedAmp: null, storedBlocks: null,
     paramsPending: [null, null, null, null, null], paramsFailed: [false, false, false, false, false],
     // Tempo da Nano em BPM (0 = ela não informou), se é global ou do preset, e se vem de um clock MIDI externo.
     // tempoPending: mudado daqui (Tap) e ainda não confirmado.
@@ -83,6 +86,8 @@ class NanoBase extends Emitter {
     // manda o aviso 115 (docs/09 do projeto anterior; defeito das cenas visto pelo Jota em 18/12/2026). Por isso:
     this.loadSeen = false;   // a Nano acabou de carregar um preset: o próximo estado é o gravado, com certeza
     this.fxTouched = false;  // algum efeito foi mexido desde a última carga: a marca do estado não ensina mais nada
+    this.anyTouched = false; // qualquer coisa do preset foi mexida desde a última carga (efeito, valor, captura, cab)
+    this.wantAmp = null;     // cena que trocou a captura: os botões que a captura tem de ficar, conferidos no estado relido
     this.ms = { ...VALUE_MS };
     this.watch = new Set();  // posições cujos valores a tela quer (Edição Rápida aberta)
     this.reading = null;     // leitura de valores em curso: { slot, type }. Uma por vez: a resposta não diz de quem é
@@ -149,6 +154,9 @@ class NanoBase extends Emitter {
         clearTimeout(this.replyTimer); this.replyTimer = null;
         this.expectPreset = 0; this.retries = 0;
         this.applyBlocks(s); // só com o preset certo: o item da Library de um preset não vale para outro
+        // Captura, cab e botões como estão gravados: a mesma regra do padrão dos efeitos (abaixo), para o preset inteiro.
+        if (this.loadSeen) this.anyTouched = false;
+        if (this.loadSeen || (!s.dirty && !this.anyTouched)) { st.storedAmp = [...s.amp]; st.storedBlocks = this.blockPlaces(); }
         if (s.fxOn) {
           this.fxStale = false;
           // O padrão do preset: o estado que segue uma carga, ou um estado sem alteração enquanto nenhum efeito
@@ -158,6 +166,12 @@ class NanoBase extends Emitter {
         }
         // Gain e Level: com uma mudança daqui ainda por confirmar, o valor local é o mais novo.
         if (!this.ampTimer) { st.amp = s.amp; st.ampRead ??= [...s.amp]; st.ampPending = [false, false, false, false, false]; }
+        // Cena que trocou a captura: se a Nano ficou com outros valores nos botões (não se sabe se a troca mexe
+        // neles), os da cena vão de novo, uma vez.
+        if (this.wantAmp && !this.blockTimer && !this.ampTimer) {
+          const want = this.wantAmp; this.wantAmp = null;
+          for (const [k, raw] of Object.entries(want)) if (st.amp[k] !== raw) this.setAmp(Number(k), raw);
+        }
         // Tempo: só vale o que a Nano informa; com um Tap daqui ainda por confirmar, o valor local é o mais novo.
         st.tempoGlobal = s.tempoGlobal; st.extClock = s.extClock;
         if (!this.tempoTimer) { if (s.tempo) st.tempo = s.tempo; st.tempoPending = false; }
@@ -218,6 +232,7 @@ class NanoBase extends Emitter {
       }
       case MSG.Value: case MSG.FxValue: case MSG.FxType:
         if (Date.now() - this.lastOwn < this.ms.echo) return; // eco de uma mudança daqui
+        this.anyTouched = true;
         if (type !== MSG.Value) {
           const slot = fieldVarint(p, 3);
           if (slot < 5) {
@@ -233,7 +248,7 @@ class NanoBase extends Emitter {
       case MSG.Bypass: { // ligado ou desligado no pedal: os valores são lidos de novo, um instante depois
         const slot = fieldVarint(p, 3) - 4;
         if (slot >= 0 && slot < 5) { this.forgetValues(slot); this.quiet(this.ms.switchedOn); }
-        this.fxTouched = true;
+        this.fxTouched = this.anyTouched = true;
         this.request();
         return;
       }
@@ -251,6 +266,7 @@ class NanoBase extends Emitter {
       }
       case MSG.Selector:
         if (Date.now() - this.lastOwn < this.ms.echo) return; // eco de uma troca daqui (a referência faz o mesmo)
+        this.anyTouched = true;
         this.request(); // captura ou cab mudou no pedal ou em outro app: relê
         return;
       default: return; // 4, 63, 170, 199... vistos na Nano, sem significado conhecido: ignorar
@@ -276,7 +292,7 @@ class NanoBase extends Emitter {
   toggleFx(slot) {
     const st = this.state;
     if (!this.ready || !st.fxOn || !st.fxType?.[slot]) return false;
-    st.fxOn[slot] = !st.fxOn[slot]; this.fxTouched = true;
+    st.fxOn[slot] = !st.fxOn[slot]; this.fxTouched = this.anyTouched = true;
     if (st.fxOn[slot]) { this.forgetValues(slot); this.quiet(this.ms.switchedOn); }
     this.send(MSG.Bypass, fxBypass(slot, st.fxOn[slot]));
     this.request();
@@ -292,7 +308,7 @@ class NanoBase extends Emitter {
     for (let slot = 0; slot < st.fxOn.length; slot++) {
       const on = !!target[slot];
       if (!st.fxType?.[slot] || st.fxOn[slot] === on) continue;
-      st.fxOn[slot] = on; this.fxTouched = true;
+      st.fxOn[slot] = on; this.fxTouched = this.anyTouched = true;
       if (on) { this.forgetValues(slot); this.quiet(this.ms.switchedOn); }
       this.send(MSG.Bypass, fxBypass(slot, on));
       n++;
@@ -329,10 +345,21 @@ class NanoBase extends Emitter {
   // 1) nos efeitos que vão ser desligados, o valor gravado (base) volta antes de desligar, e assim um efeito
   //    desligado fica sempre como no preset; 2) liga/desliga; 3) os valores dos efeitos que ficam ligados.
   // Só manda o que difere do que a Nano tem, até onde se sabe. Devolve quantas mensagens saíram.
-  applyScene(on, list = []) {
+  // `extra` (pedido do Jota, 18/12/2026): { blocks: [captura, cab], amp: { botão: 0-255 } }, o lugar em que a
+  // captura e o cab têm de ficar (como em blockPlaces; undefined = não mexer) e os botões da captura. Vão antes
+  // dos efeitos: primeiro a captura e o cab, depois os botões, que são da captura.
+  applyScene(on, list = [], extra = {}) {
     const st = this.state;
     if (!this.ready || !st.fxOn || this.fxStale) return 0;
-    let n = 0;
+    let n = 0, capChanged = false;
+    (extra.blocks || []).forEach((place, which) => {
+      if (!Number.isInteger(place)) return;
+      if (place === -1 ? this.blockLibrary(which) : this.selectBlock(which, place)) { n++; if (which === 0) capChanged = true; }
+    });
+    const amp = Object.entries(extra.amp || {}).filter(([k, raw]) => st.amp && Number(k) >= 0 && Number(k) < st.amp.length && Number.isInteger(raw) && raw >= 0 && raw <= 255);
+    // Com a captura trocada, os botões vão todos (não se sabe o que a Nano fez com eles) e são conferidos depois.
+    for (const [k, raw] of amp) if ((capChanged || st.amp[k] !== raw) && this.setAmp(Number(k), raw)) n++;
+    this.wantAmp = capChanged && amp.length ? Object.fromEntries(amp) : null;
     const write = (slot, index, value) => {
       if (value === undefined || !(value >= 0 && value <= 1) || !st.fxOn[slot] || !st.fxType?.[slot] || this.noStore[slot]) return;
       let cur = this.liveValue(slot, index);
@@ -341,7 +368,7 @@ class NanoBase extends Emitter {
       if (st.params[slot] && index < st.params[slot].length) st.params[slot][index] = value;
       this.written[slot].add(index); this.live[slot].set(index, value);
       this.send(MSG.FxValue, fxParam(slot, index, value));
-      this.lastOwn = Date.now(); st.dirty = true; n++;
+      this.lastOwn = Date.now(); st.dirty = true; this.anyTouched = true; n++;
     };
     for (const it of list) if (st.fxOn[it.slot] && !on[it.slot]) write(it.slot, it.index, it.base);
     n += this.setFx(on); // esquece os valores LIDOS do que acabou de ligar; o que foi mandado daqui (live) continua valendo
@@ -368,6 +395,15 @@ class NanoBase extends Emitter {
       else if (b.fromLibrary) { b.lastPlace = -1; b.library = { name: i ? st.cab : st.capture, mic: i ? s.cabMic : '' }; }
     });
   }
+  // Onde a captura e o cab estão agora, até onde se sabe: lugar (captura 1-25, cab 1-5), 0 = desligado, -1 = o
+  // item da Library, null = ligado com algo fora dos lugares que não é o item da Library.
+  blockPlaces() { return this.state.blocks.map(b => (b.outside ? (b.fromLibrary ? -1 : null) : b.slot)); }
+  // Dá para levar o bloco a esse lugar agora? (o item da Library só volta num preset cujo estado o mostrou)
+  canPlace(which, place) {
+    const b = this.state.blocks[which];
+    if (place === -1) return !!b && ((b.outside && b.fromLibrary) || !!b.library);
+    return Number.isInteger(place) && place >= 0 && place <= (which ? CAB_SLOTS : CAPTURE_SLOTS);
+  }
   blocksLost() { // preset carregado (o mesmo de novo também) ou ligação caída: o que se sabia do preset não vale mais
     for (const b of this.state.blocks) { b.lastPlace = 0; b.library = null; }
     clearTimeout(this.blockTimer); this.blockTimer = null;
@@ -382,6 +418,7 @@ class NanoBase extends Emitter {
     if (b.outside) { if (place === 0 && !(b.fromLibrary && b.library)) return false; }
     else if (place === b.slot) return false;
     this.send(MSG.Selector, cab ? cabSelect(place) : captureSelect(place));
+    this.anyTouched = true;
     b.slot = place; b.outside = false;
     if (place && cab) { st.cab = st.cabs[place - 1].name; st.cabMic = st.cabs[place - 1].mic; }
     else if (place) st.capture = st.captures[place - 1];
@@ -395,6 +432,7 @@ class NanoBase extends Emitter {
     const st = this.state, b = st.blocks[which], cab = which === 1;
     if (!b || !this.canEdit || !b.library || b.outside) return false;
     this.send(MSG.Selector, cab ? cabLibrary() : captureLibrary());
+    this.anyTouched = true;
     b.slot = 0; b.outside = true; b.fromLibrary = true;
     if (cab) { st.cab = b.library.name; st.cabMic = b.library.mic; } else st.capture = b.library.name;
     this.blockChanged(); // a marca de alterado fica por conta da Nano: de volta ao gravado, ela a tira
@@ -443,6 +481,7 @@ class NanoBase extends Emitter {
     st.saving = false;
     if (ok) { // o que a Nano tem agora é o gravado: é a nova base dos valores e dos efeitos ligados
       st.ampRead = st.amp ? [...st.amp] : null;
+      st.storedAmp = st.amp ? [...st.amp] : null; st.storedBlocks = this.blockPlaces(); this.anyTouched = false;
       st.paramsRead = st.params.map(v => (v ? [...v] : null));
       if (st.fxOn) { st.baseFx = [...st.fxOn]; this.fxTouched = false; }
       for (let slot = 0; slot < 5; slot++) { // o que foi mexido daqui passa a ser o gravado, onde se sabe o valor
@@ -477,6 +516,7 @@ class NanoBase extends Emitter {
       this.state.storedParams[slot] = null; this.written[slot].clear(); this.live[slot].clear(); this.noStore[slot] = false;
     }
     this.storedKnown = false;
+    this.state.storedAmp = null; this.state.storedBlocks = null; this.wantAmp = null;
     this.cancelRead();
     clearTimeout(this.ampTimer); this.ampTimer = null;
     this.state.ampRead = null; this.state.ampPending = [false, false, false, false, false];
@@ -517,7 +557,7 @@ class NanoBase extends Emitter {
   setAmp(knob, raw) {
     const st = this.state;
     if (!this.canEdit || !st.amp || raw < 0 || raw > 255) return false;
-    st.amp[knob] = raw; st.dirty = true; st.ampPending[knob] = true;
+    st.amp[knob] = raw; st.dirty = true; st.ampPending[knob] = true; this.anyTouched = true;
     this.send(MSG.Value, ampKnob(knob, raw));
     this.lastOwn = Date.now();
     clearTimeout(this.ampTimer);
@@ -529,7 +569,7 @@ class NanoBase extends Emitter {
   setParam(slot, index, n) {
     const st = this.state;
     if (!this.canEdit || !st.fxOn?.[slot] || !st.params[slot] || index >= st.params[slot].length || !(n >= 0 && n <= 1)) return false;
-    st.params[slot][index] = n; st.dirty = true; (st.paramsPending[slot] ??= new Set()).add(index);
+    st.params[slot][index] = n; st.dirty = true; (st.paramsPending[slot] ??= new Set()).add(index); this.anyTouched = true;
     this.written[slot].add(index); this.live[slot].set(index, n);
     this.send(MSG.FxValue, fxParam(slot, index, n));
     this.lastOwn = Date.now();
@@ -555,7 +595,7 @@ class NanoBase extends Emitter {
     if (st.extClock) return 'clock';
     if (!(bpm >= TEMPO_MIN && bpm <= TEMPO_MAX)) return 'range';
     st.tempo = bpm; st.tempoPending = true;
-    if (!st.tempoGlobal) st.dirty = true; // tempo do preset: a Nano marca o preset como alterado
+    if (!st.tempoGlobal) { st.dirty = true; this.anyTouched = true; } // tempo do preset: a Nano marca o preset como alterado
     this.tempoOpen = true;
     this.send(MSG.TempoScreen, tempoScreen({ active: true, global: st.tempoGlobal, tempo: bpm, extClock: false, ...this.metro }));
     this.lastTempo = Date.now();
@@ -588,7 +628,7 @@ class NanoBase extends Emitter {
     const st = this.state;
     if (!this.canEdit || !st.fxType || !SLOT_MODELS[slot]?.includes(type)) return false;
     if (st.fxType[slot] === type) return true;
-    st.fxType[slot] = type; st.dirty = true; this.fxTouched = true;
+    st.fxType[slot] = type; st.dirty = true; this.fxTouched = this.anyTouched = true;
     this.forgetValues(slot); this.cancelRead(); this.modelChanged(slot);
     this.quiet(this.ms.loading);
     this.send(MSG.FxType, fxModelSelect(slot, type));
@@ -646,14 +686,14 @@ export class NanoBle extends NanoBase {
     try { this.device?.gatt?.disconnect(); } catch { /* já caiu */ }
     this.device = null; this.char = null; this.needsTap = false;
     clearTimeout(this.replyTimer);
-    this.valuesLost(); this.tempoLost(); this.loadSeen = this.fxTouched = false;
+    this.valuesLost(); this.tempoLost(); this.loadSeen = this.fxTouched = this.anyTouched = false;
     this.setStatus('disconnected');
   }
   dropped() {
     this.emit('drop');
     this.char = null; this.rx = new Reassembler();
     clearTimeout(this.replyTimer);
-    this.valuesLost(); this.tempoLost(); this.loadSeen = this.fxTouched = false;
+    this.valuesLost(); this.tempoLost(); this.loadSeen = this.fxTouched = this.anyTouched = false;
     if (this.tunerOn) { this.tunerOn = false; this.emit('tuner', null); }
     if (this.wanted) this.loop(this.settleMs); else this.setStatus('disconnected');
   }

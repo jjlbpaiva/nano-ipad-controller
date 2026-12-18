@@ -97,7 +97,8 @@ mudam). Segurar 2× no botão 1 volta a Efeitos (proposta).
   Edição Rápida. Para ver: `?demo=novo` (número de modelo inventado, só na demonstração).
 
 ## Cenas
-Uma cena guarda quais efeitos do preset ficam ligados (só liga/desliga; não guarda valores dos botões do efeito).
+Uma cena guarda quais efeitos do preset ficam ligados, os valores mudados neles, a captura, o Cab/IR e os botões
+da captura (abaixo).
 - Criar: na tela Efeitos, deixe os efeitos como quer e toque em **＋ CENA**. Até 8 por preset. **EDITAR** abre a
   lista: dar nome, regravar com os efeitos de agora, mudar a ordem, apagar.
 - Usar: pisar no preset que já está carregado anda na volta **padrão → cena 1 → … → última cena → padrão**
@@ -111,8 +112,17 @@ Uma cena guarda quais efeitos do preset ficam ligados (só liga/desliga; não gu
   a travou): num efeito que a cena desliga, o valor gravado volta antes de desligar; num que ela liga, o valor vai
   depois de ligar. Voltar ao padrão com tudo no valor exato faz a Nano tirar a marca de editado. Gravar o preset na
   Nano (SALVAR) faz dos valores de agora os gravados. Página aberta com o preset já editado não sabe os valores
-  gravados: a cena guarda o valor assim mesmo e o primeiro PADRÃO recarrega o preset. Fora da cena: Gain e Level da
-  captura, troca de modelo, captura e Cab/IR. **Não testado na Nano de verdade.**
+  gravados: a cena guarda o valor assim mesmo e o primeiro PADRÃO recarrega o preset. Fora da cena: a troca de
+  modelo de um efeito. **Não testado na Nano de verdade.**
+- **Captura, Cab/IR e botões da captura na cena** (pedido do Jota, 18/12/2026): a cena guarda também a captura e o
+  Cab/IR escolhidos (o lugar: captura B1 · 1 a B5 · 5, cab 1 a 5, desligado, ou o item da Library do preset) e os
+  botões da captura (Gain, Level, Bass, Mid, Treble) que estavam diferentes do preset gravado. O gravado fica
+  guardado junto das cenas, para o padrão e as outras cenas devolverem. Ordem ao trocar de posição: captura e cab
+  (seletor 28), depois os botões (mensagem 26), depois os efeitos. Se a cena troca a captura, os botões vão todos
+  e são conferidos no estado relido: se a Nano ficou com outro valor, o da cena vai de novo, uma vez (não se sabe
+  se trocar a captura mexe nos botões). A cena guarda o **lugar**, não o arquivo: se o lugar passar a ter outra
+  captura, a página avisa pelo nome e usa o que estiver lá. O item da Library só é pedido num preset cujo estado o
+  mostrou; se não está mais lá, a página avisa e deixa como está. **Não testado na Nano de verdade.**
 - **Padrão** é o preset como está gravado na Nano. A página aprende quais efeitos ele liga no estado que a Nano
   manda logo depois de carregar o preset (ou ao conectar, com o preset sem alteração) e guarda isso junto das cenas.
   Depois de qualquer liga/desliga, a marca "sem alteração" do estado não ensina mais nada até a próxima carga: a

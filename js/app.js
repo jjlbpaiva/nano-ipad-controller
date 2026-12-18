@@ -5,7 +5,7 @@ import { Chocolate, IOS_SEARCHES } from './chocolate.js';
 import { Footswitches } from './footswitch.js';
 import { FX_MODELS } from './fx-models.js';
 import { SLOT_NAMES, PRESETS, TEMPO_MIN, TEMPO_MAX } from './protocol.js';
-import { Scenes, MAX_SCENES, sameScene, sameFx, countFx, sceneTargets, baseComplete } from './scenes.js';
+import { Scenes, MAX_SCENES, sameScene, sameFx, countFx, sceneTargets, baseComplete, countExtra, extraTargets, extraComplete, sameExtra, extraFits } from './scenes.js';
 import { pedalSvg } from './pedals.js';
 import { quickList, effectItems, optionIndex, optionValue, paramText, paramParts, shownValue, stepped, ampPercent, ampStepped, modelName } from './quick.js';
 import { SLOT_MODELS } from './fx-params.js';
@@ -312,6 +312,9 @@ function scenePosNow() {
   if (scenePreset !== st.preset) { scenePreset = st.preset; scenePos = -1; }
   const base = baseFx(), target = p => (p === 0 ? base : list[p - 1]?.on);
   if (scenePos >= 0 && sameScene(target(scenePos), st.fxOn, st.fxType)) return scenePos;
+  // Entre as que batem nos efeitos, primeiro a que bate também na captura, no cab e nos botões da captura.
+  const bx = baseExtra(), places = nano.blockPlaces(), now = { amp: st.amp, cap: places[0], cab: places[1] };
+  for (let p = 0; p <= list.length; p++) if (sameScene(target(p), st.fxOn, st.fxType) && extraFits(extraTargets(list, bx, p ? list[p - 1] : null), now)) return (scenePos = p);
   if (sameScene(base, st.fxOn, st.fxType)) return (scenePos = 0);
   return (scenePos = list.findIndex(s => sameScene(s.on, st.fxOn, st.fxType)) + 1 || -1);
 }
@@ -332,21 +335,71 @@ function keepBaseValues(base) {
   const st = nanoState(), name = presetName(st.preset);
   for (const [slot, e] of Object.entries(base)) scenes.setBaseValues(st.preset, name, Number(slot), e.t, e.v);
 }
+// Captura, Cab/IR e botões da captura nas cenas (pedido do Jota, 18/12/2026). O gravado: o que a Nano mostrou
+// nesta ligação (estado que segue a carga do preset), senão o que ficou guardado junto das cenas.
+const AMP_NAMES = ['Gain', 'Level', 'Bass', 'Mid', 'Treble'];
+function baseExtra() {
+  if (!hasPreset()) return {};
+  const st = nanoState(), name = presetName(st.preset), live = {};
+  if (st.storedAmp) live.amp = Object.fromEntries(st.storedAmp.map((raw, k) => [k, raw]));
+  if (Number.isInteger(st.storedBlocks?.[0])) live.cap = st.storedBlocks[0];
+  if (Number.isInteger(st.storedBlocks?.[1])) live.cab = st.storedBlocks[1];
+  if (Object.keys(live).length) scenes.setBaseExtra(st.preset, name, live);
+  const kept = scenes.baseExtra(st.preset, name);
+  return { ...kept, ...live, amp: { ...kept.amp, ...live.amp } };
+}
+function placeName(which, place) {
+  const st = nanoState();
+  if (place === -1) return st.blocks[which].library?.name || (st.blocks[which].fromLibrary ? (which ? st.cab : st.capture) : '');
+  return place > 0 ? (which ? st.cabs[place - 1]?.name : st.captures[place - 1]) || '' : '';
+}
+const placeTag = (which, place) => (place === -1 ? 'Library' : place === 0 ? (which ? 'desligado' : 'desligada') : which ? `lugar ${place}` : `B${Math.floor((place - 1) / 5) + 1} · ${(place - 1) % 5 + 1}`);
+// O que a cena de agora guardaria: os botões, a captura e o cab que estão diferentes do preset gravado (tudo o
+// que se sabe, se o gravado não é conhecido).
+function sceneExtraNow() {
+  const st = nanoState(), base = baseExtra(), places = nano.blockPlaces(), x = { amp: {} };
+  (st.amp || []).forEach((raw, k) => { if (base.amp[k] !== raw) x.amp[k] = raw; });
+  ['cap', 'cab'].forEach((key, which) => {
+    const place = places[which];
+    if (!Number.isInteger(place) || base[key] === place) return;
+    x[key] = place; x[key + 'n'] = placeName(which, place);
+  });
+  return x;
+}
+// " com 2 valores de efeito, Gain e captura": o que a cena guarda além do liga/desliga.
+function sceneWith(count, extra) {
+  const c = countExtra(extra), parts = [];
+  if (count) parts.push(`${count} valor${count > 1 ? 'es' : ''} de efeito`);
+  parts.push(...c.knobs.map(k => AMP_NAMES[k]));
+  if (c.cap) parts.push('captura');
+  if (c.cab) parts.push('Cab/IR');
+  return parts.length ? ' com ' + (parts.length > 1 ? parts.slice(0, -1).join(', ') + ' e ' : '') + parts[parts.length - 1] : '';
+}
 // Vai para o padrão do preset (0) ou para uma cena (1..N).
 function goScene(pos) {
   if (!nanoReady()) return toast('Nano não conectada');
   const list = sceneList(), st = nanoState();
   if (!st.fxOn || nano.fxStale) return;
-  const values = scenes.baseValues(st.preset, presetName(st.preset));
+  const values = scenes.baseValues(st.preset, presetName(st.preset)), bx = baseExtra();
+  // A captura e o cab vão primeiro, depois os botões da captura, depois os efeitos (applyScene em nano.js).
+  const extra = scene => {
+    const t = extraTargets(list, bx, scene);
+    ['cap', 'cab'].forEach((key, which) => {
+      if (t[key] === -1 && !nano.canPlace(which, -1)) { delete t[key]; toast(`${which ? 'O Cab/IR' : 'A captura'} da Library não está mais neste preset: ${which ? 'o cab' : 'a captura'} ficou como estava`, 5000); }
+      const was = scene?.[key + 'n'], is = t[key] > 0 && scene?.[key] === t[key] ? placeName(which, t[key]) : '';
+      if (was && is && was !== is) toast(`Atenção: ${which ? 'o cab do' : 'a captura do lugar'} ${placeTag(which, t[key])} agora é "${is}" (a cena foi gravada com "${was}")`, 6000);
+    });
+    return { blocks: [t.cap, t.cab], amp: t.amp };
+  };
   if (pos === 0) {
     const base = baseFx();
-    // Só com mensagens se a página sabe o padrão inteiro: os efeitos ligados e o valor gravado do que as cenas mexem.
-    if (base && baseComplete(list, values, st.fxType)) { scenePos = 0; nano.applyScene(base, sceneTargets(list, values, null, st.fxType)); }
+    // Só com mensagens se a página sabe o padrão inteiro: os efeitos ligados e o gravado de tudo o que as cenas mexem.
+    if (base && baseComplete(list, values, st.fxType) && extraComplete(list, bx)) { scenePos = 0; nano.applyScene(base, sceneTargets(list, values, null, st.fxType), extra(null)); }
     else { // senão o padrão é o que a Nano tem gravado: recarrega o preset
       scenePos = -1; nano.reloadPreset();
       toast('Preset recarregado: voltou ao que está gravado na Nano');
     }
-  } else if (list[pos - 1]) { scenePos = pos; nano.applyScene(list[pos - 1].on, sceneTargets(list, values, list[pos - 1].fx, st.fxType)); }
+  } else if (list[pos - 1]) { scenePos = pos; nano.applyScene(list[pos - 1].on, sceneTargets(list, values, list[pos - 1].fx, st.fxType), extra(list[pos - 1])); }
   else return;
   scenePreset = st.preset;
   render();
@@ -362,16 +415,16 @@ function stepScene(dir) {
 function saveScene() {
   if (!nanoReady() || !hasPreset() || !nanoState().fxOn || nano.fxStale) return toast('Nano não conectada');
   const st = nanoState(), list = sceneList(), name = presetName(st.preset), base = baseFx();
-  const now = sceneValuesNow(), count = countFx(now.fx);
-  if (sameScene(base, st.fxOn, st.fxType) && !count) return toast('Os efeitos estão como no padrão do preset. Ligue ou desligue algum, ou mude um valor, e grave a cena');
-  const same = list.findIndex(s => sameScene(s.on, st.fxOn, st.fxType) && sameFx(s.fx, now.fx, st.fxType));
-  if (same >= 0) return toast(`Os efeitos já estão como na ${list[same].name}`);
-  const i = scenes.add(st.preset, name, st.fxOn, '', now.fx);
+  const now = sceneValuesNow(), count = countFx(now.fx), bx = baseExtra(), extra = sceneExtraNow();
+  if (sameScene(base, st.fxOn, st.fxType) && !count && !countExtra(extra).any) return toast('O preset está como no padrão dele. Ligue ou desligue um efeito, mude um valor, a captura ou o cab, e grave a cena');
+  const same = list.findIndex(s => sameScene(s.on, st.fxOn, st.fxType) && sameFx(s.fx, now.fx, st.fxType) && sameExtra(s, extra, bx));
+  if (same >= 0) return toast(`O preset já está como na ${list[same].name}`);
+  const i = scenes.add(st.preset, name, st.fxOn, '', now.fx, extra);
   if (i < 0) return toast(`Este preset já tem ${MAX_SCENES} cenas`);
   if (base) scenes.setBase(st.preset, name, base);
-  keepBaseValues(now.base);
+  keepBaseValues(now.base); baseExtra(); // o gravado fica guardado junto das cenas
   scenePreset = st.preset; scenePos = i + 1;
-  toast(`${sceneList()[i].name} gravada em P${String(st.preset).padStart(2, '0')}${count ? ` com ${count} valor${count > 1 ? 'es' : ''} de efeito` : ''}`);
+  toast(`${sceneList()[i].name} gravada em P${String(st.preset).padStart(2, '0')}${sceneWith(count, extra)}`);
   render();
 }
 function toggleFx(slot) {
@@ -534,6 +587,7 @@ function saveResult(ok) {
       const v = st.storedParams[it.slot]?.[it.index];
       if (v !== undefined) scenes.setBaseValues(n, name, it.slot, st.fxType[it.slot], { [it.index]: v });
     }
+    baseExtra(); // idem a captura, o cab e os botões da captura
   }
   toast(ok ? `P${String(n).padStart(2, '0')} ${presetName(n) || ''} salvo na Nano` : 'A Nano não confirmou a gravação. Confira o preset nela', ok ? 2600 : 7000);
 }
@@ -1346,6 +1400,13 @@ async function checkVersion() {
 function hideSettings() { $('settings').hidden = true; }
 
 // ---------- editor de cenas ----------
+// Na lista de cenas: os botões, a captura e o cab que a cena guarda.
+function extraTags(sc) {
+  const c = countExtra(sc);
+  return [...c.knobs.map(k => `${AMP_NAMES[k]} ${ampPercent(sc.amp[k])}%`),
+    ...['cap', 'cab'].map((key, which) => (c[key] ? `${which ? 'Cab' : 'Captura'} ${placeTag(which, sc[key])}${sc[key + 'n'] ? ' · ' + sc[key + 'n'] : ''}` : ''))]
+    .filter(Boolean).map(t => `<i class="on">${esc(t)}</i>`).join('');
+}
 function openScenes() { $('sceneSheet').hidden = false; $('sceneSheet').dataset.html = ''; renderSceneSheet(); }
 function renderSceneSheet() {
   const sheet = $('sceneSheet');
@@ -1356,7 +1417,7 @@ function renderSceneSheet() {
   $('sceneNew').disabled = !has || list.length >= MAX_SCENES;
   const tags = on => SLOT_NAMES.map((n, k) => `<i class="${on[k] ? 'on' : ''}${st?.fxType && !st.fxType[k] ? ' none' : ''}">${st?.fxType?.[k] ? esc(modelName(st.fxType[k])) : n}</i>`).join('');
   const html = !has ? '<p class="hint">Conecte a Nano (ou abra a demonstração) para ver as cenas do preset.</p>'
-    : (list.length ? list.map((sc, i) => `<div class="srow${i + 1 === cur ? ' on' : ''}" data-i="${i}"><span class="n">${i + 1}</span><input value="${esc(sc.name)}" maxlength="24" aria-label="Nome da cena" enterkeyhint="done"><span class="tags">${tags(sc.on)}${countFx(sc.fx, st.fxType) ? `<i class="on">＋ ${countFx(sc.fx, st.fxType)} valor${countFx(sc.fx, st.fxType) > 1 ? 'es' : ''}</i>` : ''}</span>`
+    : (list.length ? list.map((sc, i) => `<div class="srow${i + 1 === cur ? ' on' : ''}" data-i="${i}"><span class="n">${i + 1}</span><input value="${esc(sc.name)}" maxlength="24" aria-label="Nome da cena" enterkeyhint="done"><span class="tags">${tags(sc.on)}${countFx(sc.fx, st.fxType) ? `<i class="on">＋ ${countFx(sc.fx, st.fxType)} valor${countFx(sc.fx, st.fxType) > 1 ? 'es' : ''}</i>` : ''}${extraTags(sc)}</span>`
       + `<span class="sbtns"><button class="btn" data-act="apply">Usar</button><button class="btn" data-act="update">Regravar</button>${i ? '<button class="btn ghost" data-act="up">↑</button>' : ''}<button class="btn ghost" data-act="del">Apagar</button></span></div>`).join('')
       : '<p class="hint">Este preset ainda não tem cenas.</p>')
     + `<div class="srow now${cur === 0 ? ' on' : ''}" data-i="-1"><span class="n">0</span><span class="nowl">Padrão do preset</span><span class="tags">${base ? tags(base) : 'o que está gravado na Nano'}</span><span class="sbtns"><button class="btn" data-act="base">Usar</button></span></div>`
@@ -1373,7 +1434,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 26; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 27; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;
@@ -1474,9 +1535,9 @@ $('sceneList').addEventListener('click', e => {
   else if (act === 'base') goScene(0);
   else if (act === 'update') {
     if (!st.fxOn || nano.fxStale) return;
-    const now = sceneValuesNow(), count = countFx(now.fx);
-    scenes.update(st.preset, name, i, st.fxOn, now.fx); keepBaseValues(now.base); scenePos = i + 1;
-    toast(`${sceneList()[i].name} regravada com os efeitos de agora${count ? ` e ${count} valor${count > 1 ? 'es' : ''}` : ''}`);
+    const now = sceneValuesNow(), count = countFx(now.fx), extra = sceneExtraNow();
+    scenes.update(st.preset, name, i, st.fxOn, now.fx, extra); keepBaseValues(now.base); baseExtra(); scenePos = i + 1;
+    toast(`${sceneList()[i].name} regravada como o preset está agora${sceneWith(count, extra)}`);
   } else if (act === 'up') { scenes.move(st.preset, name, i, -1); scenePos = -1; }
   else if (act === 'del') {
     if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Apagar mesmo?'; return; } // dois toques
