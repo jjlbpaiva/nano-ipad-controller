@@ -54,3 +54,24 @@ ${face}
 <circle class="led" cx="60" cy="${cat === 'wah' ? 136 : 62}" r="4.2"/>
 </svg>`;
 }
+
+// Ícones da cadeia de sinal (tela de Presets): um desenho simples por categoria, feito aqui, em traço. Não são
+// ícones de nenhum produto. Captura = nós ligados em "N"; cab = alto-falante (os mesmos da linha de captura e cab).
+const ICONS = {
+  drive: '<path d="M2 12h3l2.5-6h3.5l2 12h3.5L19 12h3"/>',
+  comp: '<path d="M4 6l5 6-5 6M20 6l-5 6 5 6"/><path d="M12 5v14"/>',
+  mod: '<path d="M2 12C5 2 9 2 12 12s7 10 10 0"/>',
+  delay: '<path d="M4.5 5v14M10 7.5v9M15 9.5v5M19.5 11v2"/>',
+  reverb: '<path d="M6 20a13 13 0 0 1 0-16M11.5 17.5a8.5 8.5 0 0 1 0-11M16.5 15a4.5 4.5 0 0 1 0-6"/><circle cx="20" cy="12" r="1.3" fill="currentColor"/>',
+  eq: '<path d="M6 4v16M12 4v16M18 4v16"/><circle cx="6" cy="15" r="2.3" fill="currentColor"/><circle cx="12" cy="8" r="2.3" fill="currentColor"/><circle cx="18" cy="13" r="2.3" fill="currentColor"/>',
+  gate: '<path d="M2 19h5V8h5v11h5v-6h5"/>',
+  wah: '<path d="M3 18.5h18L5.5 7z"/><path d="M3 18.5v-3"/>',
+  filter: '<path d="M2 9h8c5 0 5 10 12 10"/>',
+  pitch: '<path d="M7 20V5M3.5 8.5 7 5l3.5 3.5M17 4v15M13.5 15.5 17 19l3.5-3.5"/>',
+  util: '<circle cx="12" cy="12" r="8"/><path d="M12 4v8"/>',
+  none: '<circle cx="12" cy="12" r="7.5" stroke-dasharray="3 4"/>', // modelo que esta versão não conhece
+};
+export const catIcon = cat => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[cat] || ICONS.none}</svg>`;
+export const blockIcon = which => (which
+  ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3.6"/><circle cx="12" cy="12" r="5.6"/><circle cx="12" cy="12" r="1.900" fill="currentColor"/></svg>'
+  : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 17.5v-11l13 11v-11"/><circle cx="5.5" cy="6" r="2.2" fill="currentColor"/><circle cx="5.5" cy="18" r="2.2" fill="currentColor"/><circle cx="18.5" cy="6" r="2.2" fill="currentColor"/><circle cx="18.5" cy="18" r="2.2" fill="currentColor"/></svg>');

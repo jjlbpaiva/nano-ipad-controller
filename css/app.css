@@ -129,7 +129,7 @@ button:focus-visible { outline: none; }
 .mode-fxedit .qbars { display: grid; }
 .mode-blocks .blocks { display: grid; }
 .mode-blocks .blist, .mode-list #plist, .mode-fxpick #mlist, .mode-fxedit .fxhead, .mode-fxpick .fxhead { display: block; }
-#app:not(.mode-presets) .fxrow, .mode-list .hero, .mode-fxedit .hero, .mode-fxpick .hero { display: none; }
+#app:not(.mode-presets) .sig, .mode-presets .chain, .mode-list .hero, .mode-fxedit .hero, .mode-fxpick .hero { display: none; }
 
 /* Edição Rápida: barras em pé, com o valor no meio. Uma cor por grupo (pedido do Jota): captura, overdrive,
    modulação, delay, reverb. --qn = quantas barras há: com muitas, letras menores. */
@@ -254,18 +254,32 @@ button:focus-visible { outline: none; }
 .pedal.empty .model { color: var(--none); }
 .pedal:active .art, .pedal.down .art { transform: scale(.97); }
 
-.fxrow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; padding: 2.2vh 0 2.6vh; }
-.fx { text-align: center; padding: 0 6px; min-width: 0; }
-.fx .slot { font-size: 14px; letter-spacing: .24em; color: var(--faint); }
-.fx .model { font-size: clamp(18px, 2.6vh, 28px); font-weight: 600; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 2px 0 8px; transition: color .15s; }
-.fx .bar { height: 4px; border-radius: 2px; background: var(--line); transition: background .15s, box-shadow .15s; }
-.fx.on .model { color: var(--amber); }
-.fx.on .bar { background: var(--amber); box-shadow: 0 0 14px rgb(var(--acc) / .55); }
-.fx.empty .model { color: var(--none); }
-.fx.mapped .slot { color: var(--dim); }
-.fx.mapped .slot::before { content: attr(data-fs); display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 8px; border-radius: 6px; background: rgb(var(--acc) / .15); color: var(--amber); letter-spacing: 0; font-weight: 600; }
-
-/* ---------- footswitches ---------- */
+/* Cadeia de sinal na tela de Presets: blocos na ordem do som, ligados por um cabo. Aceso = ligado; apagado = o som
+   passa direto; tracejado = posição vazia. --c é a cor do grupo (as mesmas da Edição Rápida). */
+.sig { position: relative; display: grid; grid-template-columns: 22px 1fr 1fr 1.3fr 1.3fr 1fr 1fr 1fr 22px; gap: 4px; align-items: start; padding: 1.2vh 0 2vh; --tile: clamp(44px, 7.6vh, 64px); --lab: 20px; --cable: rgb(var(--ink) / .16); }
+.sig::before { content: ""; position: absolute; left: 6px; right: 10px; top: calc(1.2vh + var(--lab) + var(--tile) / 2 - 2px); height: 4px; border-radius: 2px; background: var(--cable); }
+.sgj { position: relative; justify-self: center; width: 16px; height: 16px; margin-top: calc(var(--lab) + var(--tile) / 2 - 8px); border-radius: 50%; border: 4px solid var(--dim); background: var(--bg); }
+.sgj.out { width: 0; height: 0; margin-top: calc(var(--lab) + var(--tile) / 2 - 9px); border: 0; border-left: 14px solid var(--dim); border-top: 9px solid transparent; border-bottom: 9px solid transparent; border-radius: 0; background: none; }
+.sg { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 0 2px; --c: var(--amber); --cg: rgb(var(--acc) / .45); }
+.sg.c-drive { --c: #ff6b8b; --cg: rgba(255,107,139,.45); }
+.sg.c-mod { --c: #a4d94a; --cg: rgba(164,217,74,.4); }
+.sg.c-delay { --c: #45b9ff; --cg: rgba(69,185,255,.45); }
+.sg.c-reverb { --c: #b091ff; --cg: rgba(176,145,255,.45); }
+.sg.c-comp { --c: #3fd0c0; --cg: rgba(63,208,192,.4); }
+.sg.c-eq, .sg.c-util, .sg.c-gate, .sg.c-none { --c: #a9b7c6; --cg: rgba(169,183,198,.35); }
+.sg.c-filter { --c: #e3c04a; --cg: rgba(227,192,74,.4); }
+.sg.c-wah { --c: #e08a4a; --cg: rgba(224,138,74,.4); }
+.sg.c-pitch { --c: #f08fd0; --cg: rgba(240,143,208,.4); }
+.sgk { height: var(--lab); font-size: 13px; letter-spacing: .22em; color: var(--faint); white-space: nowrap; }
+.sgt { width: var(--tile); height: var(--tile); display: grid; place-items: center; border-radius: 28%; background: var(--card); border: 2px solid rgb(var(--ink) / .16); color: var(--faint); transition: background .15s, border-color .15s, box-shadow .15s, color .15s, transform .08s; }
+.sg.blk .sgt { width: calc(var(--tile) * 1.5); border-radius: calc(var(--tile) * .28); }
+.sgt svg { width: calc(var(--tile) * .58); height: calc(var(--tile) * .58); fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sgn { max-width: 100%; margin-top: 7px; font-size: clamp(16px, 2.5vh, 26px); font-weight: 600; line-height: 1.1; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color .15s; }
+.sg.on .sgt { background: var(--c); border-color: var(--c); color: #141414; box-shadow: 0 0 22px var(--cg); }
+.sg.on .sgn { color: var(--text); }
+.sg.empty .sgt { background: var(--bg); border-style: dashed; border-color: rgb(var(--ink) / .2); }
+.sg.empty .sgn { color: var(--none); }
+.sg.down .sgt { transform: scale(.92); }
 .switches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; height: 30vh; min-height: 170px; padding-bottom: 16px; }
 .sw {
   position: relative; display: flex; flex-direction: column; justify-content: space-between; text-align: left;
@@ -424,7 +438,9 @@ button:focus-visible { outline: none; }
 /* iPad em pé: funciona, mas o palco é deitado */
 @media (orientation: portrait) {
   .pname { font-size: 11vh; }
-  .fxrow { grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .sig { grid-template-columns: 12px 1fr 1fr 1.2fr 1.2fr 1fr 1fr 1fr 12px; gap: 2px; --tile: 40px; }
+  .sgk { font-size: 10px; letter-spacing: .1em; }
+  .sgn { font-size: 14px; }
   .switches { grid-template-columns: repeat(2, 1fr); height: 34vh; }
   .pedals { gap: 8px; }
   .grid, .mappick { grid-template-columns: 1fr; }

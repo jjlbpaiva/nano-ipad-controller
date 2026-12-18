@@ -35,8 +35,25 @@ Pedido do Jota (18/12/2026): além dos botões do pé, dá para mexer direto na 
   escolhida confirma. Rolar não manda nada para a Nano.
 - **Pedais** da tela Efeitos: tocar liga ou desliga (vale ao tirar o dedo); **segurar o dedo abre o editor** do
   efeito (proposta, igual ao botão do pé).
+- **Cadeia de sinal** da tela de Presets: tocar num bloco liga ou desliga; segurar o dedo abre a edição dele
+  (abaixo).
 - No arrasto a página manda no máximo uma mensagem a cada 80 ms (o pé segurado manda a cada 120 ms). Conferido só
   na demonstração, com toque simulado; falta o iPad e a Nano de verdade.
+
+## Cadeia de sinal (tela de Presets)
+Pedido do Jota (18/12/2026): em vez da fileira de nomes, o caminho do som desenhado, da entrada à saída:
+**PRE 1 → PRE 2 → captura → Cab/IR → POST 1 → POST 2 → POST 3**. A ordem vem dos nomes das posições na Nano (PRE
+antes da captura, POST depois do cab); a página não lê a ordem da Nano.
+- Bloco aceso = ligado; apagado = o som passa direto por ele; tracejado = posição vazia. As cores são as dos grupos
+  da Edição Rápida (overdrive rosa, modulação verde, delay azul, reverb lilás, captura e cab na cor do visual).
+  Cada visual desenha a sua (`css/themes.css`, "CADEIA DE SINAL").
+- Os ícones são desenhos próprios por categoria (`js/pedals.js`), não ícones de produto.
+- **No dedo** (pedido do Jota): tocar num bloco liga ou desliga; **segurar** abre a edição: o editor do efeito, ou a
+  escolha de captura e Cab/IR já na lista daquele bloco.
+- Captura e Cab/IR: tocar desliga (seletor 28 com lugar 0, como na tela de escolha) e tocar de novo volta ao lugar
+  que a página viu ligado neste preset (ou ao item da Library). Se ela não viu (o preset já veio desligado), abre a
+  escolha. O que está "fora dos lugares" e não é da Library não é desligado pelo toque: a página não saberia religar.
+- Conferido só na demonstração, com toque simulado.
 
 ## Os 4 botões
 Cada botão tem três jeitos de pisar: **pisar** (curto), **segurar** e **segurar 2×** (o dobro do tempo de segurar).

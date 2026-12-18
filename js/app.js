@@ -6,7 +6,7 @@ import { Footswitches } from './footswitch.js';
 import { FX_MODELS } from './fx-models.js';
 import { SLOT_NAMES, PRESETS, TEMPO_MIN, TEMPO_MAX } from './protocol.js';
 import { Scenes, MAX_SCENES, sameScene, sameFx, countFx, sceneTargets, baseComplete, countExtra, extraTargets, extraComplete, sameExtra, extraFits } from './scenes.js';
-import { pedalSvg } from './pedals.js';
+import { pedalSvg, catIcon, blockIcon } from './pedals.js';
 import { quickList, effectItems, optionIndex, optionValue, paramText, paramParts, shownValue, stepped, dragged, ampPercent, ampStepped, ampDragged, modelName } from './quick.js';
 import { SLOT_MODELS } from './fx-params.js';
 import { fxInfo, CAT_NAMES } from './fx-info.js';
@@ -512,10 +512,10 @@ function blockRows(which) {
   for (const r of rows) r.current = r.kind === 'place' ? !b.outside && b.slot === r.place : r.kind === 'off' ? !b.outside && b.slot === 0 : b.outside;
   return rows;
 }
-function openBlocks() {
-  if (!nanoReady() || !hasPreset()) return toast('Nano não conectada');
-  if (!nanoState().blocksLoaded) return toast('A Nano ainda não mandou as listas de captura e de cab');
-  blockSide = 0;
+function openBlocks(side = 0) { // devolve false se não abriu
+  if (!nanoReady() || !hasPreset()) { toast('Nano não conectada'); return false; }
+  if (!nanoState().blocksLoaded) { toast('A Nano ainda não mandou as listas de captura e de cab'); return false; }
+  blockSide = side === 1 ? 1 : 0;
   for (const which of [0, 1]) blockSel[which] = blockRows(which).find(r => r.current)?.key || 'place:1';
   setMode('blocks');
 }
@@ -1101,7 +1101,7 @@ function render() {
   const showWelcome = (!nano || status === 'disconnected') && mode !== 'show'; // as cifras aparecem mesmo sem a Nano
   $('welcome').hidden = !showWelcome;
   $('hero').style.visibility = showWelcome ? 'hidden' : '';
-  for (const id of ['fxrow', 'pedals', 'qbars', 'plist', 'mlist', 'fxhead', 'tapbox', 'blocks']) $(id).style.visibility = showWelcome ? 'hidden' : '';
+  for (const id of ['sig', 'pedals', 'qbars', 'plist', 'mlist', 'fxhead', 'tapbox', 'blocks']) $(id).style.visibility = showWelcome ? 'hidden' : '';
 
   // preset
   const has = !!(st && st.preset > 0 && st.namesLoaded);
@@ -1127,19 +1127,7 @@ function render() {
   $('cab').textContent = has ? blockLabel(st, 1) : '—';
   renderScenes(has);
 
-  // efeitos
-  const row = $('fxrow');
-  if (!row.children.length) row.innerHTML = SLOT_NAMES.map(n => `<div class="fx"><div class="slot">${n}</div><div class="model"></div><div class="bar"></div></div>`).join('');
-  [...row.children].forEach((el, i) => {
-    const type = st?.fxType?.[i] || 0;
-    el.querySelector('.model').textContent = has && st.fxType ? (type ? modelName(type) : 'vazio') : '—';
-    el.classList.toggle('on', !!(has && type && st.fxOn?.[i]));
-    el.classList.toggle('empty', !!(has && st.fxType && !type));
-    const fsIdx = stompSlots().indexOf(i);
-    el.classList.toggle('mapped', mode === 'stomp' && fsIdx >= 0);
-    el.querySelector('.slot').dataset.fs = fsIdx >= 0 ? `${fsIdx + 1}` : '';
-  });
-
+  renderSig(has);
   renderPedals(has);
   renderEdit(has);
   renderList(has);
@@ -1229,27 +1217,11 @@ function renderPedals(has) {
     const pedal = i => `<button class="pedal" data-slot="${i}"><div class="slot"><b></b>${SLOT_NAMES[i]}</div><div class="art"></div><div class="model"></div></button>`;
     box.innerHTML = `<div class="pcol pre">${pedal(0)}${pedal(1)}</div>` + [2, 3, 4].map(i => `<div class="pcol">${pedal(i)}</div>`).join('');
     // No dedo, como o botão do pé: tocar liga ou desliga (vale ao tirar o dedo) e segurar abre o editor do efeito.
-    // Por eventos de ponteiro, como os quatro botões: não depende do "click" do navegador, que no iPad pode não vir.
-    let touch = null;
-    const drop = () => { if (touch) { clearTimeout(touch.timer); touch.el.classList.remove('down'); touch = null; } };
-    box.addEventListener('pointerdown', e => {
-      const el = e.target.closest('.pedal');
-      if (!el) return;
-      e.preventDefault(); drop();
-      box.setPointerCapture?.(e.pointerId);
-      const slot = Number(el.dataset.slot);
-      el.classList.add('down');
-      touch = { id: e.pointerId, el, slot, timer: setTimeout(() => { drop(); if (mode === 'stomp') { openFxEdit(slot); render(); } }, prefs.holdMs) };
+    fingerPress(box, '.pedal', {
+      ok: () => mode === 'stomp',
+      tap: el => { if (el.classList.contains('back')) swapPre(); else toggleFx(Number(el.dataset.slot)); },
+      hold: el => { openFxEdit(Number(el.dataset.slot)); render(); },
     });
-    const up = e => {
-      if (!touch || e.pointerId !== touch.id) return;
-      const { el, slot } = touch;
-      drop();
-      if (e.type !== 'pointerup' || mode !== 'stomp') return;
-      if (el.classList.contains('back')) swapPre(); else toggleFx(slot);
-    };
-    box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
-    box.addEventListener('contextmenu', e => e.preventDefault());
   }
   box.querySelectorAll('.pedal').forEach(el => {
     const i = Number(el.dataset.slot);
@@ -1268,6 +1240,84 @@ function renderPedals(has) {
 // primeiro é o preset como gravado (P), depois as cenas 1, 2, 3… O aceso é onde o preset está agora; nenhum aceso
 // = preset que não é o carregado, ou mexido de um jeito que não bate com nenhuma cena.
 const sceneSquares = (count, cur) => '<span class="scs">' + Array.from({ length: count + 1 }, (_, k) => `<i class="${k ? '' : 'base'}${k === cur ? ' on' : ''}">${k || 'P'}</i>`).join('') + '</span>';
+
+// Toque e segurar com o dedo num elemento da tela (pedal, bloco da cadeia de sinal), como num botão do pé: o toque
+// vale ao tirar o dedo; ficando o tempo de "segurar", vale o segurar e o toque não acontece. Por eventos de
+// ponteiro, como os quatro botões: não depende do "click" do navegador, que no iPad pode não vir.
+function fingerPress(box, selector, { ok, tap, hold }) {
+  let touch = null;
+  const drop = () => { if (touch) { clearTimeout(touch.timer); touch.el.classList.remove('down'); touch = null; } };
+  box.addEventListener('pointerdown', e => {
+    const el = e.target.closest(selector);
+    if (!el || !ok()) return;
+    e.preventDefault(); drop();
+    box.setPointerCapture?.(e.pointerId);
+    el.classList.add('down');
+    touch = { id: e.pointerId, el, timer: setTimeout(() => { drop(); if (ok()) hold(el); }, prefs.holdMs) };
+  });
+  const up = e => {
+    if (!touch || e.pointerId !== touch.id) return;
+    const { el } = touch;
+    drop();
+    if (e.type === 'pointerup' && ok()) tap(el);
+  };
+  box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
+  box.addEventListener('contextmenu', e => e.preventDefault());
+}
+
+// Cadeia de sinal na tela de Presets (pedido do Jota, 18/12/2026): o caminho do som desenhado, da guitarra à saída:
+// PRE 1, PRE 2, captura, Cab/IR, POST 1, POST 2, POST 3 (os PRE vêm antes da captura e os POST depois do cab, como
+// os nomes das posições dizem). Bloco aceso = ligado; apagado = o som passa direto por ele; tracejado = posição vazia.
+// No dedo (pedido dele): tocar liga ou desliga o bloco; segurar abre a edição (o editor do efeito, ou a escolha de
+// captura e Cab/IR). As cores são as dos grupos da Edição Rápida.
+const SIG_ORDER = [['fx', 0], ['fx', 1], ['blk', 0], ['blk', 1], ['fx', 2], ['fx', 3], ['fx', 4]];
+function toggleBlock(which) {
+  if (!nanoReady()) return toast('Nano não conectada');
+  const st = nanoState(), b = st.blocks?.[which], name = BLOCK_NAMES[which];
+  if (!b || !st.blocksLoaded) return toast('A Nano ainda não mandou as listas de captura e de cab');
+  if (b.outside || b.slot) { // em uso: desliga, se der para religar depois
+    if (b.outside && !(b.fromLibrary && b.library)) return toast(`${name}: não sei de onde veio, então não saberia religar. Segure o dedo para escolher outro`, 5000);
+    if (!nano.selectBlock(which, 0)) toast('Não deu para desligar agora. Espere a Nano sincronizar');
+    return;
+  }
+  // Desligado: volta ao que estava ligado neste preset; se a página não viu, abre a escolha.
+  const back = b.lastPlace;
+  if (back === -1 ? nano.blockLibrary(which) : back > 0 && nano.selectBlock(which, back)) return;
+  if (openBlocks(which) !== false) toast(`Escolha ${which ? 'o Cab/IR' : 'a captura'} para ligar`);
+}
+function renderSig(has) {
+  const st = nanoState(), box = $('sig');
+  if (!box.children.length) {
+    box.innerHTML = '<i class="sgj in"></i>' + SIG_ORDER.map(([kind, k]) => kind === 'fx'
+      ? `<button class="sg" data-slot="${k}"><span class="sgk">${SLOT_NAMES[k]}</span><span class="sgt"></span><span class="sgn"></span></button>`
+      : `<button class="sg blk" data-block="${k}"><span class="sgk">${BLOCK_NAMES[k]}</span><span class="sgt">${blockIcon(k)}</span><span class="sgn"></span></button>`).join('') + '<i class="sgj out"></i>';
+    fingerPress(box, '.sg', {
+      ok: () => mode === 'presets',
+      tap: el => (el.dataset.block !== undefined ? toggleBlock(Number(el.dataset.block)) : toggleFx(Number(el.dataset.slot))),
+      hold: el => { if (el.dataset.block !== undefined) openBlocks(Number(el.dataset.block)); else openFxEdit(Number(el.dataset.slot)); render(); },
+    });
+  }
+  box.querySelectorAll('.sg').forEach(el => {
+    let on, empty = false, cat, text;
+    if (el.dataset.block !== undefined) {
+      const which = Number(el.dataset.block), b = st?.blocks?.[which], name = has ? (which ? st.cab : st.capture) : '';
+      const off = !!b && !b.outside && b.slot === 0;
+      on = has && !!name && !off; cat = 'amp';
+      text = !has ? '—' : name || (off ? 'OFF' : '—');
+    } else {
+      const slot = Number(el.dataset.slot), known = has && !!st.fxType, type = known ? st.fxType[slot] || 0 : 0;
+      cat = type ? FX_MODELS[type]?.[1] || 'none' : 'none';
+      on = !!(type && st.fxOn?.[slot]); empty = known && !type;
+      text = known ? (type ? modelName(type) : 'vazio') : '—';
+      const icon = type ? cat : '';
+      if (el.dataset.icon !== icon) { el.dataset.icon = icon; el.querySelector('.sgt').innerHTML = icon ? catIcon(icon) : ''; }
+    }
+    const cls = `sg${el.dataset.block !== undefined ? ' blk' : ''} c-${cat}${on ? ' on' : ''}${empty ? ' empty' : ''}${el.classList.contains('down') ? ' down' : ''}`;
+    if (el.className !== cls) el.className = cls;
+    const n = el.querySelector('.sgn');
+    if (n.textContent !== text) n.textContent = text;
+  });
+}
 
 function renderSwitches(has) {
   const st = nanoState();
@@ -1475,7 +1525,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 31; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 32; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;

@@ -67,14 +67,6 @@
 [data-theme=rack] .shscenes .scene.on { box-shadow: 0 0 14px rgb(255 90 54 / .5); }
 [data-theme=rack] .shscenes .scene.on small { color: #ffd9cc; }
 /* efeitos do preset: uma luz por efeito, com a etiqueta gravada no painel */
-[data-theme=rack] .fxrow { padding: 1.6vh 4px 1.8vh; }
-[data-theme=rack] .fx { display: grid; grid-template: "led slot" auto "led model" auto / auto minmax(0, 1fr); column-gap: 12px; text-align: left; align-items: center; }
-[data-theme=rack] .fx .slot { grid-area: slot; }
-[data-theme=rack] .fx .model { grid-area: model; margin: 0; color: var(--faint); text-shadow: 0 -1px 0 #000; }
-[data-theme=rack] .fx .bar { grid-area: led; width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #5a2a22, #2a0f0b 60%); box-shadow: 0 0 0 3px #0c0d0e, 0 1px 0 3px rgb(255 255 255 / .1); }
-[data-theme=rack] .fx.on .model { color: var(--text); }
-[data-theme=rack] .fx.on .bar { background: radial-gradient(circle at 35% 30%, #ffd9cc, #ff4a2a 50%, #a51b08); box-shadow: 0 0 0 3px #0c0d0e, 0 0 16px 3px rgb(255 74 42 / .75); }
-[data-theme=rack] .fx.empty .bar { opacity: .4; }
 /* botões: visor em cima, botão cromado embaixo; ligado = visor invertido e anel aceso */
 [data-theme=rack] .switches { gap: 12px; }
 [data-theme=rack] .sw { display: grid; grid-template: "lcd lcd" minmax(0, 1fr) "head btn" 76px / minmax(0, 1fr) auto; gap: 8px 10px; padding: 10px 12px 10px; border-radius: 8px;
@@ -204,15 +196,6 @@
 [data-theme=papel] .scene.on small { color: #cfc8b6; }
 [data-theme=papel] .scene.tool { border: 2px dashed var(--faint); color: var(--dim); }
 /* efeitos do preset: uma tabela; o desligado vai riscado */
-[data-theme=papel] .fxrow { gap: 0; padding: 1.3vh 0 2vh; border-top: 4px solid var(--text); }
-[data-theme=papel] .fx { text-align: left; padding: 0 14px; border-left: 1.5px solid var(--line); }
-[data-theme=papel] .fx:first-child { border-left: 0; padding-left: 0; }
-[data-theme=papel] .fx .slot { color: var(--dim); }
-[data-theme=papel] .fx .model { color: var(--faint); text-decoration: line-through; text-decoration-thickness: 2px; }
-[data-theme=papel] .fx.on .model { color: var(--text); text-decoration: none; }
-[data-theme=papel] .fx.empty .model { text-decoration: none; }
-[data-theme=papel] .fx .bar { height: 3px; border-radius: 0; }
-[data-theme=papel] .fx.on .bar { height: 7px; margin-top: -4px; background: var(--amber); box-shadow: none; }
 /* botões: cartões com contorno e sombra dura; ligado = cartão preto */
 [data-theme=papel] .switches { gap: 18px; padding: 0 8px 22px 0; }
 [data-theme=papel] .sw { border-radius: 0; background: var(--card); border: 3px solid var(--text); box-shadow: 7px 7px 0 var(--text); padding: 12px 16px 0; }
@@ -333,9 +316,6 @@
 [data-theme=neon] .scene { border-radius: 4px; transform: skewX(-12deg); border-color: #4b2a9a; background: rgb(14 5 38 / .7); }
 [data-theme=neon] .scene.on { background: rgb(255 59 212 / .2); color: #fff; box-shadow: 0 0 16px rgb(255 59 212 / .9), inset 0 0 12px rgb(255 59 212 / .5); text-shadow: 0 0 8px #ff3bd4; }
 [data-theme=neon] .scene.on small { color: #ffb8f0; }
-[data-theme=neon] .fx .bar { height: 3px; background: #2c1a5c; }
-[data-theme=neon] .fx.on .model { color: #eaffff; text-shadow: 0 0 10px #22e6ff, 0 0 22px #22e6ff; }
-[data-theme=neon] .fx.on .bar { background: #c9fbff; box-shadow: 0 0 6px #22e6ff, 0 0 16px #22e6ff, 0 0 30px #22e6ff; }
 /* botões inclinados com contorno de néon; ligado = aceso */
 [data-theme=neon] .switches { gap: 24px; padding: 0 16px 18px; }
 [data-theme=neon] .sw { transform: skewX(-9deg); border-radius: 7px; padding: 16px 22px 0; background: linear-gradient(180deg, rgb(26 12 62 / .92), rgb(14 5 38 / .92)); border: 2px solid #4b2a9a; box-shadow: 0 0 14px rgb(110 60 255 / .3), inset 0 0 18px rgb(110 60 255 / .12); }
@@ -447,15 +427,6 @@
 [data-theme=terminal] .scene.on small { color: #0a3a16; }
 [data-theme=terminal] .scene.tool { font-size: clamp(18px, 2.6vh, 26px); letter-spacing: .06em; }
 /* efeitos do preset: caixas de marcar */
-[data-theme=terminal] .fxrow { gap: 0 18px; padding: 1.2vh 0 1.6vh; border-top: 2px dashed var(--faint); }
-[data-theme=terminal] .fx { text-align: left; padding: 0; }
-[data-theme=terminal] .fx .slot { font-size: 19px; letter-spacing: .08em; color: var(--faint); }
-[data-theme=terminal] .fx .model { margin: 0; font-weight: 400; font-size: clamp(22px, 3.3vh, 34px); color: var(--faint); }
-[data-theme=terminal] .fx .model::before { content: "[ ]\00a0"; }
-[data-theme=terminal] .fx.on .model { color: var(--amber); }
-[data-theme=terminal] .fx.on .model::before { content: "[X]\00a0"; }
-[data-theme=terminal] .fx.empty .model::before { content: "[-]\00a0"; }
-[data-theme=terminal] .fx .bar { display: none; }
 /* botões: caixas; ligado = vídeo invertido */
 [data-theme=terminal] .switches { gap: 12px; }
 [data-theme=terminal] .sw { border-radius: 0; padding: 10px 14px 0; background: #020804; border: 2px solid var(--dim); }
@@ -600,12 +571,6 @@
 [data-theme=blocos] .scene.on small { color: #cfe0ff; }
 [data-theme=blocos] .scene.tool { background: none; box-shadow: inset 0 0 0 2px var(--faint); font-family: var(--font); font-weight: 600; }
 /* efeitos do preset: blocos; ligado = bloco amarelo */
-[data-theme=blocos] .fxrow { gap: 6px; padding: 6px 0 12px; border-top: 6px solid var(--cream); }
-[data-theme=blocos] .fx { text-align: left; padding: 6px 12px 8px; background: var(--card); }
-[data-theme=blocos] .fx .model { margin: 0; font-family: var(--display); font-weight: 400; text-transform: uppercase; letter-spacing: .02em; }
-[data-theme=blocos] .fx .bar { display: none; }
-[data-theme=blocos] .fx.on { background: var(--yellow); }
-[data-theme=blocos] .fx.on .model, [data-theme=blocos] .fx.on .slot { color: #101010; }
 /* botões: cada um tem a sua cor; desligado = bloco escuro com a faixa da cor, ligado = bloco inteiro na cor */
 [data-theme=blocos] .switches { gap: 6px; padding-bottom: 12px; }
 [data-theme=blocos] .sw { --k: var(--red); --kt: #101010; border-radius: 0; border: 0; padding: 14px 16px 0; background: var(--card); }
@@ -688,6 +653,83 @@
 [data-theme=blocos] .tuner.in .tnote { text-shadow: none; }
 [data-theme=blocos] .tuner.in .tneedle { box-shadow: none; }
 [data-theme=blocos] .tneedle, [data-theme=blocos] .tcenter { border-radius: 0; }
+
+/* ======================================================================
+   CADEIA DE SINAL na tela de Presets (.sig): em cada visual, o "ligado" dele
+   ====================================================================== */
+/* Rack: teclas de aparelho; a acesa tem luz por trás, a apagada é metal escuro */
+[data-theme=rack] .sig { --cable: #0c0d0e; padding: 1vh 4px 1.6vh; }
+[data-theme=rack] .sig::before { height: 6px; box-shadow: 0 1px 0 rgb(255 255 255 / .09); }
+[data-theme=rack] .sgt { border-radius: 9px; border: 2px solid #0c0d0e; background: linear-gradient(180deg, #45484d, #25272a); box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), 0 3px 5px rgb(0 0 0 / .5); color: #7d8187; }
+[data-theme=rack] .sg.blk .sgt { border-radius: 9px; }
+[data-theme=rack] .sg.on .sgt { background: radial-gradient(circle at 50% 30%, #fff, var(--c) 55%); border-color: #0c0d0e; color: #101112; box-shadow: inset 0 1px 0 rgb(255 255 255 / .5), 0 0 18px var(--cg), 0 3px 5px rgb(0 0 0 / .5); }
+[data-theme=rack] .sg.blk { --c: #ff5a36; --cg: rgb(255 90 54 / .6); }
+[data-theme=rack] .sg.empty .sgt { background: #1a1b1d; border-style: solid; box-shadow: inset 0 2px 5px #000; }
+[data-theme=rack] .sgn { text-shadow: 0 -1px 0 #000; }
+[data-theme=rack] .sgj.in { border-color: #8d9197; background: #0c0d0e; }
+[data-theme=rack] .sgj.out { border-left-color: #8d9197; }
+/* Papel: esquema de manual; bloco ligado cheio de tinta, desligado só contorno e nome riscado */
+[data-theme=papel] .sig { --cable: var(--text); border-top: 4px solid var(--text); padding-top: 1.3vh; }
+[data-theme=papel] .sig::before { height: 2px; top: calc(1.3vh + var(--lab) + var(--tile) / 2 - 1px); }
+[data-theme=papel] .sg.c-drive { --c: #d42a55; } [data-theme=papel] .sg.c-mod { --c: #4c8a00; } [data-theme=papel] .sg.c-delay { --c: #0a6fc2; }
+[data-theme=papel] .sg.c-reverb { --c: #6a3fd4; } [data-theme=papel] .sg.c-comp { --c: #008f80; } [data-theme=papel] .sg.c-filter { --c: #a07c00; }
+[data-theme=papel] .sg.c-wah { --c: #b3541a; } [data-theme=papel] .sg.c-pitch { --c: #c0379a; }
+[data-theme=papel] :is(.sg.c-eq, .sg.c-util, .sg.c-gate, .sg.c-none) { --c: #4a5560; }
+[data-theme=papel] .sgk { color: var(--dim); }
+[data-theme=papel] .sgt, [data-theme=papel] .sg.blk .sgt { border-radius: 0; border: 2px solid var(--text); background: var(--bg); color: var(--faint); }
+[data-theme=papel] .sg.on .sgt { background: var(--c); border-color: var(--text); color: #fff; box-shadow: 4px 4px 0 var(--text); }
+[data-theme=papel] .sg.empty .sgt { border: 2px dashed var(--faint); }
+[data-theme=papel] .sgn { color: var(--faint); text-decoration: line-through; text-decoration-thickness: 2px; }
+[data-theme=papel] .sg.on .sgn { color: var(--text); text-decoration: none; }
+[data-theme=papel] .sg.empty .sgn { text-decoration: none; }
+[data-theme=papel] .sgj.in { border-color: var(--text); background: var(--bg); }
+[data-theme=papel] .sgj.out { border-left-color: var(--text); background: none; }
+/* Neon: tubos; o bloco ligado é só contorno e ícone acesos, com brilho */
+[data-theme=neon] .sig { --cable: #3a2a7a; }
+[data-theme=neon] .sig::before { height: 2px; top: calc(1.2vh + var(--lab) + var(--tile) / 2 - 1px); box-shadow: 0 0 8px #6a4ad0; }
+[data-theme=neon] .sgt, [data-theme=neon] .sg.blk .sgt { border-radius: 8px; transform: skewX(-10deg); background: #0e0526; border-color: #4b2a9a; color: #5d4aa8; }
+[data-theme=neon] .sgt svg { transform: skewX(10deg); }
+[data-theme=neon] .sg.blk { --c: #ff3bd4; --cg: rgb(255 59 212 / .7); }
+[data-theme=neon] .sg.on .sgt { background: #14062e; border-color: var(--c); color: var(--c); box-shadow: 0 0 10px var(--c), 0 0 26px var(--cg), inset 0 0 14px var(--cg); }
+[data-theme=neon] .sg.on .sgt svg { filter: drop-shadow(0 0 4px var(--c)); }
+[data-theme=neon] .sg.on .sgn { color: #fff; text-shadow: 0 0 10px var(--c); }
+[data-theme=neon] .sg.down .sgt { transform: skewX(-10deg) scale(.92); }
+[data-theme=neon] .sgj.in { border-color: #22e6ff; background: #0e0526; box-shadow: 0 0 8px #22e6ff; }
+[data-theme=neon] .sgj.out { border-left-color: #22e6ff; background: none; box-shadow: none; filter: drop-shadow(0 0 5px #22e6ff); }
+/* Terminal: tudo no fósforo verde; ligado em vídeo invertido, desligado só a moldura */
+[data-theme=terminal] .sig { --cable: var(--faint); border-top: 2px dashed var(--faint); padding-top: 1vh; }
+[data-theme=terminal] .sig::before { height: 0; background: none; border-top: 2px dashed var(--dim); top: calc(1vh + var(--lab) + var(--tile) / 2 - 1px); }
+[data-theme=terminal] .sg { --c: var(--text); --cg: rgb(77 255 122 / .5); }
+[data-theme=terminal] .sgk { font-size: 17px; letter-spacing: .06em; }
+[data-theme=terminal] .sgt, [data-theme=terminal] .sg.blk .sgt { border-radius: 0; background: #020804; border: 2px solid var(--faint); color: var(--faint); }
+[data-theme=terminal] .sg.on .sgt { background: var(--text); border-color: var(--text); color: #020804; box-shadow: 0 0 16px rgb(77 255 122 / .5); }
+[data-theme=terminal] .sg.empty .sgt { border-style: dashed; }
+[data-theme=terminal] .sgn { font-weight: 400; font-size: clamp(20px, 3vh, 30px); text-transform: uppercase; }
+[data-theme=terminal] .sg.on .sgn { color: var(--text); }
+[data-theme=terminal] .sgj.in { border-color: var(--text); background: #020804; border-radius: 0; }
+[data-theme=terminal] .sgj.out { border-left-color: var(--text); background: none; }
+/* Blocos: cor chapada, sem brilho, cantos retos */
+[data-theme=blocos] .sig { --cable: var(--cream); border-top: 6px solid var(--cream); padding-top: 10px; }
+[data-theme=blocos] .sig::before { height: 6px; top: calc(10px + var(--lab) + var(--tile) / 2 - 3px); border-radius: 0; }
+[data-theme=blocos] .sg.c-drive { --c: #e8402a; } [data-theme=blocos] .sg.c-mod { --c: #35b86b; } [data-theme=blocos] .sg.c-delay { --c: #3d7dff; } [data-theme=blocos] .sg.c-reverb { --c: #f2ead8; }
+[data-theme=blocos] .sg.blk { --c: var(--yellow); }
+[data-theme=blocos] .sgt, [data-theme=blocos] .sg.blk .sgt { border-radius: 0; border: 0; background: #2a2a2a; color: #6a6a6a; }
+[data-theme=blocos] .sg.on .sgt { background: var(--c); color: #101010; box-shadow: none; }
+[data-theme=blocos] .sg.empty .sgt { background: #101010; box-shadow: inset 0 0 0 3px #2a2a2a; }
+[data-theme=blocos] .sgn { font-family: var(--display); font-weight: 400; text-transform: uppercase; letter-spacing: .02em; }
+[data-theme=blocos] .sg.on .sgn { color: var(--cream); }
+[data-theme=blocos] .sgj.in { border-color: var(--cream); background: #101010; border-radius: 0; }
+[data-theme=blocos] .sgj.out { border-left-color: var(--cream); background: none; }
+/* Mínimo: sem cor; ligado = branco cheio, desligado = um fio de contorno */
+[data-theme=minimo] .sig { --cable: #2e2e2e; padding: 1.2vh 0 2vh; }
+[data-theme=minimo] .sig::before { height: 1px; top: calc(1.2vh + var(--lab) + var(--tile) / 2); }
+[data-theme=minimo] .sg { --c: #fff; --cg: transparent; }
+[data-theme=minimo] .sgt { background: #000; border: 1px solid #3a3a3a; color: #5a5a5a; }
+[data-theme=minimo] .sg.on .sgt { background: #fff; border-color: #fff; color: #000; box-shadow: none; }
+[data-theme=minimo] .sgn { font-weight: 500; }
+[data-theme=minimo] .sg.on .sgn { color: #fff; }
+[data-theme=minimo] .sgj.in { border: 1px solid #6a6a6a; background: #000; width: 10px; height: 10px; margin-top: calc(var(--lab) + var(--tile) / 2 - 5px); }
+[data-theme=minimo] .sgj.out { border: 0; border-left: 9px solid #6a6a6a; border-top: 6px solid transparent; border-bottom: 6px solid transparent; width: 0; height: 0; margin-top: calc(var(--lab) + var(--tile) / 2 - 6px); background: none; }
 
 /* ======================================================================
    QUADRADINHOS DAS CENAS no botão do preset (pedido do Jota, 18/12/2026):
@@ -844,10 +886,6 @@
 [data-theme=minimo] .scene.on { background: none; border-bottom-color: #fff; color: #fff; box-shadow: none; }
 [data-theme=minimo] .scene.on small { color: var(--dim); }
 [data-theme=minimo] .scene.tool { border: 0; border-bottom: 2px solid transparent; }
-[data-theme=minimo] .fxrow { padding: 1.4vh 0 2.2vh; }
-[data-theme=minimo] .fx .model { margin: 2px 0 0; font-weight: 500; }
-[data-theme=minimo] .fx .bar { display: none; }
-[data-theme=minimo] .fx.mapped .slot::before { width: auto; margin-right: 6px; background: none; color: var(--dim); }
 /* botões: só o texto, separados por um fio; ligado = branco com um traço embaixo */
 [data-theme=minimo] .switches { gap: 0; }
 [data-theme=minimo] .sw { padding: 14px 16px 0; border-radius: 0; border: 0; border-top: 1px solid var(--line); background: none; }
