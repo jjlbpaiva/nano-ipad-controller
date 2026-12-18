@@ -1174,7 +1174,7 @@ function renderScenes(has) {
 // 3 e 4 mexem nela. No editor, as duas primeiras são o próprio efeito (trocar) e o liga/desliga.
 function renderEdit(has) {
   const box = $('qbars'), full = mode === 'fxedit';
-  if (!barDrag?.from) $('qfocus').hidden = true;
+  if (!barDrag?.show) $('qfocus').hidden = true;
   if ((mode !== 'edit' && !full) || !nano) { if (mode !== 'fxpick') nano?.watchParams([]); return; }
   const st = nanoState(), list = has ? editItems() : [], cur = editCurrent(list);
   nano.watchParams([...new Set(list.filter(x => (x.kind === 'fx' || x.kind === 'opt') && !x.off).map(x => x.slot))]);
@@ -1196,7 +1196,7 @@ function renderEdit(has) {
     const el = box.children[k], v = it.off ? null : editValue(it);
     el.classList.toggle('sel', it.id === cur?.id);
     el.classList.toggle('off', !!it.off);
-    el.classList.toggle('pending', !!v?.pending && !(barDrag?.from && barDrag.it.id === it.id)); // no arrasto o número fica aceso
+    el.classList.toggle('pending', !!v?.pending && !(barDrag?.show && barDrag.it.id === it.id)); // com o dedo na barra o número fica aceso
     el.classList.toggle('blank', !v);
     if (it.kind === 'model') { el.classList.toggle('dim', !st.fxOn?.[it.slot]); return; }
     el.classList.toggle('text', it.kind === 'opt' || it.kind === 'power');
@@ -1206,8 +1206,9 @@ function renderEdit(has) {
     el.querySelector('.qval b').textContent = it.off ? 'OFF' : v ? v.parts[0] + (pct ? '%' : '') : st.paramsFailed[it.slot] ? 'ERRO' : '…';
     el.querySelector('.qval small').textContent = v && !pct ? v.parts[1] : '';
   });
-  // A barra que o dedo está arrastando, grande no meio da tela, com o resto desfocado (pedido do Jota, 18/12/2026).
-  const live = barDrag?.from && list.find(x => x.id === barDrag.it.id && !x.off), focus = $('qfocus');
+  // A barra em que o dedo está, grande no meio da tela, com o resto desfocado (pedido do Jota, 18/12/2026):
+  // enquanto o dedo não sai da tela; tirou o dedo, volta ao que era.
+  const live = barDrag?.show && list.find(x => x.id === barDrag.it.id && !x.off), focus = $('qfocus');
   if (live) {
     const el = focus.firstElementChild, v = editValue(live), pct = v?.parts[1] === '%';
     el.className = `qbar sel c-${live.cat} k-${live.kind}${live.kind === 'opt' || live.kind === 'power' ? ' text' : ''}`;
@@ -1474,7 +1475,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 30; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 31; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;
@@ -1515,6 +1516,7 @@ showWire();
 // ---------- toque na tela ----------
 // Pedido do Jota (18/12/2026): mexer nos valores e rolar as listas com o dedo, além dos botões do pé.
 const DRAG_PX = 8;        // até aqui o dedo só tocou; passando disto, é arrasto
+const FOCUS_MS = 130;     // dedo parado numa barra por este tempo: ela abre grande no meio da tela
 const DRAG_SEND_MS = 80;  // no arrasto, no máximo uma mensagem a cada tanto (o pé segurado manda a cada 120 ms)
 
 // Barras (Edição Rápida e editor de efeito): tocar escolhe a barra; arrastar para cima ou para baixo muda o valor.
@@ -1558,6 +1560,14 @@ function barApply(d) { // d.dy = quanto o dedo subiu desde o começo do arrasto.
   nano.setParam(it.slot, it.index, n);
   return true;
 }
+// Abre a barra grande; daí em diante o curso do dedo é a altura dela (ajuste mais fino).
+function barShow(d) {
+  if (d.show) return;
+  clearTimeout(d.showTimer);
+  d.show = true;
+  render();
+  d.h = Math.max(d.h, $('qfocus').querySelector('.qtrack').clientHeight);
+}
 function barPump() {
   const d = barDrag;
   if (!d || d.timer) return;
@@ -1570,7 +1580,7 @@ function barEnd(e) {
   const d = barDrag;
   if (!d || (e && e.pointerId !== d.id)) return;
   barDrag = null;
-  clearTimeout(d.timer);
+  clearTimeout(d.timer); clearTimeout(d.showTimer);
   qbox.classList.remove('dragging');
   $('qfocus').hidden = true;
   if (d.from) barApply(d); // o último ponto do dedo
@@ -1584,7 +1594,9 @@ qbox.addEventListener('pointerdown', e => {
   e.preventDefault();
   if (it.off) return toast(`${it.group} está desligado. Ligue na tela Efeitos para mexer nele`);
   editChoose(it);
-  barDrag = { id: e.pointerId, it, mode, y: e.clientY, h: Math.max(60, el.querySelector('.qtrack').clientHeight), from: null, dy: 0, sent: 0, timer: null };
+  const d = barDrag = { id: e.pointerId, it, mode, y: e.clientY, h: Math.max(60, el.querySelector('.qtrack').clientHeight), from: null, dy: 0, sent: 0, timer: null, show: false, showTimer: null };
+  // Dedo parado na barra: ela abre grande no meio da tela. Um toque rápido (só escolher) não chega a abrir.
+  if (it.kind !== 'model') d.showTimer = setTimeout(() => { if (barDrag === d) barShow(d); }, FOCUS_MS);
   qbox.setPointerCapture?.(e.pointerId);
   render();
 });
@@ -1596,8 +1608,7 @@ qbox.addEventListener('pointermove', e => {
     if (!nanoReady() || !(d.from = barStart(d.it))) return;
     d.y = e.clientY; // o valor parte daqui, sem pulo
     qbox.classList.add('dragging');
-    render(); // abre a barra grande no meio da tela: o curso do dedo passa a ser a altura dela (ajuste mais fino)
-    d.h = Math.max(d.h, $('qfocus').querySelector('.qtrack').clientHeight);
+    barShow(d);
   }
   d.dy = d.y - e.clientY;
   barPump();

@@ -26,9 +26,10 @@ Pedido do Jota (18/12/2026): além dos botões do pé, dá para mexer direto na 
   valor**. O valor anda com o dedo a partir de onde estava (a altura da barra = o curso inteiro; Gain e Level de um
   em um ponto). Um toque sozinho nunca muda valor (proposta: um esbarrão no palco não vira um salto de volume).
   Lista de opções: uma opção a cada pedaço da barra. "Ligado": para cima liga, para baixo desliga.
-  Durante o arrasto a barra aparece **grande no meio da tela**, com o resto escurecido e desfocado (pedido do Jota,
-  18/12/2026): o curso do dedo passa a ser a altura da barra grande (ajuste mais fino) e o número não fica embaixo
-  do dedo. Soltou, some. Sem suporte a desfoque no navegador, fica só o véu escuro.
+  Enquanto o dedo está na barra (parado ou arrastando) ela aparece **grande no meio da tela**, com o resto
+  escurecido e desfocado (pedido do Jota, 18/12/2026): o curso do dedo passa a ser a altura da barra grande (ajuste
+  mais fino) e o número não fica embaixo do dedo. Tirou o dedo, a tela volta ao que era. Um toque rápido (menos de
+  130 ms) só escolhe a barra, sem abrir. Sem suporte a desfoque no navegador, fica só o véu escuro.
 - **Listas** (presets, efeitos, captura e Cab/IR): arrastar rola, uma linha a cada altura de linha; soltar com o dedo
   em movimento deixa a lista correr mais um pouco, e tocar nela a faz parar. Tocar numa linha escolhe; tocar na
   escolhida confirma. Rolar não manda nada para a Nano.
