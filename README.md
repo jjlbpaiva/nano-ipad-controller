@@ -341,6 +341,27 @@ Pedido do Jota (18/12/2026). Segurar 2× no botão 3, na Home, abre a tela: o BP
   de referência. A conferir: se o tempo muda, se o delay com Sync acompanha, o que a Nano faz com a tela de tempo
   aberta, e o metrônomo.
 
+## Afinador e tela de tempo abertos no pedal
+Pedido do Jota (18/12/2026): quando a Nano entra no afinador ou no Tap / Tempo pelos botões dela, a página vai junto.
+- **Afinador**: a Nano avisa com a mesma TunerMode (127) que a página usa para abrir (campo 4 = ligado; campo 7 =
+  mudo). A página abre a tela do afinador sem mandar nada e passa a mostrar as leituras (128); quando a Nano avisa
+  que fechou, a tela fecha. Pisar qualquer botão do Chocolate fecha o afinador nos dois, como sempre. Origem:
+  `main/main.c` do DrD85, commit `7e19f2a` (`case NANO_MSG_TUNER_MODE`, "tuner switched on the Nano itself"); no
+  projeto anterior, abrir o afinador por MIDI fez a Nano do Jota mandar um aviso por Bluetooth em ~0,05 s
+  (16/12/2026; o tipo do aviso não ficou anotado).
+- **Tap / Tempo**: a Nano avisa com a TempoScreenMessage (145) com a tela ativa (campo 3). A página vai para o Tap,
+  de qualquer tela, e mostra o tempo que ela for informando; quando ela avisa que fechou, a página **volta para a
+  tela em que estava** (proposta). Origem: `metro_from_nano` do mesmo arquivo ("the Nano shows its tempo screen:
+  nothing to send").
+- Com o Tap aberto pela Nano, os botões valem como no Tap daqui. O botão 4 volta para a tela de antes e fecha a tela
+  de tempo da Nano com { 3: false } (proposta: a referência deixa a tela da Nano como está). Os 5 s sem pisadas não
+  fecham a tela que foi aberta no pedal.
+- Um Tap aberto daqui não fecha quando a Nano avisa que a tela dela fechou (é a resposta ao fechar daqui).
+- Um aviso de "afinador ligado" que chega até 0,7 s depois de fechar o afinador daqui é tratado como atraso.
+- **Não testado na Nano de verdade por esta página.** A conferir: se os dois avisos chegam ao entrar pelo pedal, se
+  a nota aparece com o afinador aberto lá (a página não pede as leituras, só as mostra se vierem) e se a Nano sai da
+  tela de tempo quando a página manda fechar.
+
 ## Modo Violeta (repertório com a cifra na tela)
 Pedido do Jota (18/12/2026) para a banda dele, a Violeta Genciana (Los Hermanos): ele tem um preset por música, então
 quer a cifra sempre na tela, um botão para passar para a próxima música (o preset e a cifra trocam juntos), um para

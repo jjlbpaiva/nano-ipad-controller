@@ -107,6 +107,8 @@ class NanoBase extends Emitter {
     // Tap: metrônomo como a Nano o informou por último (ou o padrão do aplicativo), se a tela de tempo dela foi
     // aberta daqui, e as esperas.
     this.metro = { ...METRO_DEFAULT }; this.tempoOpen = false; this.lastTempo = 0;
+    this.tempoNano = false;  // a tela de tempo foi aberta no próprio pedal (aviso 145 dela)
+    this.lastTunerOff = 0;
     this.tempoTimer = null; this.tempoIdle = null;
     this.blockTimer = null; this.modelTimer = null; this.saveTimer = null; this.saveRead = null;
     this.blocksPreset = 0;   // de qual preset é o que se sabe da captura e do cab (lugar visto, item da Library)
@@ -204,9 +206,16 @@ class NanoBase extends Emitter {
         if (st.saving && !st.dirty) this.saveDone(true); // a confirmação da gravação (vista na Nano do Jota, 16/12/2026)
         this.emit('change');
         return;
-      case MSG.TunerMode: // afinador fechado no pedal
-        if (fieldVarint(p, 4) === 0 && this.tunerOn) { this.tunerOn = false; this.emit('tuner', null); }
+      case MSG.TunerMode: { // afinador aberto ou fechado no próprio pedal (referência: "tuner switched on the Nano itself")
+        const on = fieldVarint(p, 4) !== 0;
+        if (on === this.tunerOn) return;
+        if (on && Date.now() - this.lastTunerOff < this.ms.echo) return; // aviso atrasado de um afinador que acabou de ser fechado daqui
+        this.tunerOn = on;
+        // Aberto lá: nada vai para a Nano (como a referência); a tela daqui abre e as leituras (128) passam a valer.
+        if (on) { st.tunerMuted = fieldVarint(p, 7) !== 0; this.emit('tunerOpen'); }
+        else this.emit('tuner', null);
         return;
+      }
       case MSG.TunerMetering:
         if (this.tunerOn) this.emit('tuner', parseTuner(p));
         return;
@@ -256,11 +265,21 @@ class NanoBase extends Emitter {
       case MSG.TempoScreen: { // a tela de tempo da Nano abriu ou fechou, ou o tempo mudou por lá
         const t = parseTempo(p);
         if (t.hasVolume) this.metro = { muted: t.muted, volumeDb: t.volumeDb, timeSig: t.timeSig, noteLen: t.noteLen, sound: t.sound };
-        if (t.hasScreen && !t.active && this.tempoOpen) { this.tempoOpen = false; clearTimeout(this.tempoIdle); }
+        if (t.hasScreen && !t.active) {
+          if (this.tempoOpen) { this.tempoOpen = false; clearTimeout(this.tempoIdle); }
+          if (this.tempoNano) { this.tempoNano = false; this.emit('tempoScreen', false); } // a tela que ela abriu fechou
+        }
         if (Date.now() - this.lastTempo < this.ms.echo) return; // eco de um Tap daqui
         if (t.hasScreen && t.active) { // estado inteiro: tempo, global e clock valem
           if (t.tempo >= 20 && t.tempo <= 400) st.tempo = t.tempo;
           st.tempoGlobal = t.global; st.extClock = t.extClock;
+          // A tela de tempo aberta no próprio pedal (referência, metro_from_nano: "the Nano shows its tempo screen:
+          // nothing to send"). Se foi aberta daqui (tempoOpen), é só a resposta dela.
+          if (!this.tempoOpen && !this.tempoNano) {
+            this.tempoNano = true;
+            clearTimeout(this.tempoIdle); this.tempoIdle = null;
+            this.emit('tempoScreen', true);
+          }
           this.emit('change');
         }
         return;
@@ -632,15 +651,17 @@ class NanoBase extends Emitter {
     clearTimeout(this.tempoTimer);
     this.tempoTimer = setTimeout(() => { this.tempoTimer = null; if (this.ready) this.request(); }, this.ms.confirm);
     clearTimeout(this.tempoIdle);
-    this.tempoIdle = setTimeout(() => this.closeTempo(), TEMPO_MS.idle);
+    // 5 s sem pisadas fecham a tela de tempo aberta daqui; a que foi aberta no pedal só fecha lá ou ao sair do Tap.
+    this.tempoIdle = this.tempoNano ? null : setTimeout(() => this.closeTempo(), TEMPO_MS.idle);
     this.emit('change');
     return '';
   }
-  // Fecha a tela de tempo da Nano, se foi aberta daqui (sair do Tap, ou 5 s sem pisadas).
+  // Fecha a tela de tempo da Nano (sair do Tap, ou 5 s sem pisadas na que foi aberta daqui). A que foi aberta no
+  // pedal fecha junto ao sair do Tap, com a mesma mensagem (proposta: a referência deixa a tela da Nano como está).
   closeTempo() {
     clearTimeout(this.tempoIdle); this.tempoIdle = null;
-    if (!this.tempoOpen) return;
-    this.tempoOpen = false;
+    if (!this.tempoOpen && !this.tempoNano) return;
+    this.tempoOpen = this.tempoNano = false;
     if (!this.ready) return;
     this.send(MSG.TempoScreen, tempoScreen({ active: false }));
     if (!this.tempoTimer) this.tempoTimer = setTimeout(() => { this.tempoTimer = null; if (this.ready) this.request(); }, TEMPO_MS.closed);
@@ -648,6 +669,7 @@ class NanoBase extends Emitter {
   tempoLost() { // a ligação caiu
     clearTimeout(this.tempoTimer); clearTimeout(this.tempoIdle); this.tempoTimer = this.tempoIdle = null;
     this.tempoOpen = false; this.state.tempoPending = false;
+    if (this.tempoNano) { this.tempoNano = false; this.emit('tempoScreen', false); }
   }
 
   // Troca o efeito (modelo) de uma posição. Só modelos que a posição aceita (tabela da referência). Mostra na hora
@@ -674,6 +696,7 @@ class NanoBase extends Emitter {
   tuner(on) {
     if (!this.ready) return false;
     this.tunerOn = on;
+    if (!on) this.lastTunerOff = Date.now();
     this.send(MSG.TunerMode, tunerMode(on, this.state.tunerHz, this.state.tunerMuted));
     if (!on) this.emit('tuner', null);
     return true;

@@ -60,6 +60,7 @@ let topKey = '';                    // barra de cima: o conteúdo da última vez
 let barDrag = null;                 // dedo numa barra da Edição ou do editor (ver "toque na tela")
 let pickSel = 0;                    // escolha do modelo: índice na lista de modelos que a posição aceita
 const tapper = new TapTempo();
+let tapBack = null; // a tela em que a página estava quando a Nano abriu a tela de tempo dela (só enquanto o Tap veio de lá)
 // Edição Rápida: a última barra escolhida com o pé ou o dedo (grupo, nome e posição). Fica guardada (pedido do
 // Jota): ao voltar à tela, ou em outro preset que tenha o mesmo controle, é ela que vem escolhida.
 let editLast = null;
@@ -99,7 +100,9 @@ function attachNano(n) {
   nano.on('step', name => { diag('etapa ' + name); render(); });
   nano.on('note', m => diag('nano ' + m));
   nano.on('fail', (step, e) => { const m = `${step}: ${explain(e)}`; diag('falha ' + m); toast('Nano, falha em ' + m, 6000); });
-  nano.on('tuner', r => (r ? tunerReading(r) : closeTuner(false)));
+  nano.on('tuner', r => { if (r) tunerReading(r); else if (!$('tuner').hidden) { closeTuner(false); render(); } });
+  nano.on('tunerOpen', () => { showTuner(); render(); });       // afinador aberto no próprio pedal
+  nano.on('tempoScreen', nanoTempoScreen);                      // tela de tempo aberta ou fechada no próprio pedal
   nano.on('saved', saveResult);
   render();
 }
@@ -221,7 +224,7 @@ function actionsFor(i) {
   }
   if (mode === 'tap') { // mapa do Jota: 1 = −1 BPM, 2 = +1 BPM (segurar repete), 3 = tap, 4 = sai
     if (i < 2) return { press: () => tapNudge(i ? +1 : -1), repeat: true };
-    return { press: i === 2 ? tapBeat : () => setMode('presets') };
+    return { press: i === 2 ? tapBeat : () => setMode(tapBack || 'presets') }; // Tap aberto pela Nano: volta para onde estava
   }
   if (mode === 'fxpick') { // como a lista de presets: 1 sobe, 2 desce, 3 cancela, 4 confirma
     if (i < 2) return { press: () => pickMove(i ? +1 : -1), repeat: true };
@@ -592,7 +595,8 @@ function browse(dir) {
 }
 function stopBrowse() { clearTimeout(browseTimer); browseBank = null; render(); }
 function setMode(m) {
-  if (mode === 'tap' && m !== 'tap') nano?.closeTempo(); // a tela de tempo da Nano, se foi aberta daqui, fecha junto
+  tapBack = null;
+  if (mode === 'tap' && m !== 'tap') nano?.closeTempo(); // a tela de tempo da Nano fecha junto
   if (m === 'tap') tapper.reset();
   if (m === 'show' && mode !== 'show') showEnter();
   // Recarregar a página no meio do show volta para o modo Violeta.
@@ -790,6 +794,14 @@ function tapNudge(dir) {
   tapper.reset();
   const why = nano.setTempo(Math.max(TEMPO_MIN, Math.min(TEMPO_MAX, Math.round(now) + dir)));
   if (why) toast(TAP_WHY[why], 5000);
+  render();
+}
+// A Nano abriu ou fechou a tela de tempo dela, no pedal (pedido do Jota, 18/12/2026): a página vai para o Tap e,
+// quando ela fecha, volta para a tela em que estava. Um Tap aberto daqui não fecha por causa dela.
+function nanoTempoScreen(on) {
+  if (on && mode !== 'tap') { const back = mode; setMode('tap'); tapBack = back; }
+  else if (!on && mode === 'tap' && tapBack) setMode(tapBack);
+  else return;
   render();
 }
 function renderTap(has) {
@@ -1286,7 +1298,13 @@ function showWire() {
 function openTuner() {
   if (!nanoReady()) return toast('Nano não conectada');
   nano.tuner(true);
-  $('tuner').hidden = false;
+  showTuner();
+}
+// A tela do afinador, sem mandar nada: também abre quando a Nano avisa que entrou no afinador pelo pedal (pedido
+// do Jota, 18/12/2026). Sair daqui (qualquer botão) fecha o afinador dela, como sempre.
+function showTuner() {
+  if (!$('tuner').hidden) return;
+  $('tuner').hidden = false; $('tuner').classList.remove('in');
   $('tnote').textContent = '—'; $('tcents').textContent = 'toque uma corda';
   $('tneedle').style.left = '50%';
 }
@@ -1602,7 +1620,7 @@ function renderSwitches(has) {
       active = (i === 2 && cur > 0) || (i === 1 && showAuto.running);
       blank = (i === 2 && !count) || (i === 3 && !songs[at + 1]);
     } else if (mode === 'tap') {
-      label = ['− 1', '+ 1', 'TAP', 'SAIR'][i]; sub = ['BPM', 'BPM', 'PISE NO TEMPO', 'HOME'][i];
+      label = ['− 1', '+ 1', 'TAP', 'SAIR'][i]; sub = ['BPM', 'BPM', 'PISE NO TEMPO', tapBack && tapBack !== 'presets' ? 'VOLTAR' : 'HOME'][i];
     } else if (mode === 'edit' || mode === 'fxedit') {
       const list = has ? editItems().filter(x => !x.off) : [], cur = has ? editCurrent() : null;
       const at = list.findIndex(x => x.id === cur?.id), near = d => list[(at + d + list.length) % list.length];
@@ -1815,7 +1833,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 41; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 42; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;

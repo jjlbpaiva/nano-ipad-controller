@@ -86,3 +86,74 @@ test('Nano: tempo global não marca o preset; o metrônomo que a Nano informou v
   assert.equal(n.state.dirty, false);
   stop();
 });
+
+// ---- a Nano abre o afinador e a tela de tempo pelo próprio pedal (pedido do Jota, 18/12/2026) ----
+test('Nano: tela de tempo aberta no pedal avisa a página, e fechada lá avisa de novo; nada vai para a Nano', () => {
+  const { n, sent, stop } = rig();
+  const seen = []; n.on('tempoScreen', on => seen.push(on));
+  const hers = { active: true, global: false, tempo: 104, extClock: false, ...METRO_DEFAULT };
+  n.onMessage(MSG.TempoScreen, Uint8Array.from(tempoScreen(hers)));
+  assert.deepEqual(seen, [true]);
+  assert.equal(n.state.tempo, 104);
+  n.onMessage(MSG.TempoScreen, Uint8Array.from(tempoScreen({ ...hers, tempo: 98 }))); // tap no pedal: só o tempo muda
+  assert.deepEqual(seen, [true], 'não avisa duas vezes');
+  assert.equal(n.state.tempo, 98);
+  n.onMessage(MSG.TempoScreen, Uint8Array.from(tempoScreen({ active: false })));
+  assert.deepEqual(seen, [true, false]);
+  n.closeTempo();
+  assert.equal(sent.length, 0, 'ela abriu e fechou sozinha: daqui não sai nada');
+  stop();
+});
+
+test('Nano: sair do Tap fecha a tela de tempo que o pedal abriu; a que foi aberta daqui não vira "aberta no pedal"', async () => {
+  const { n, sent, stop } = rig();
+  const seen = []; n.on('tempoScreen', on => seen.push(on));
+  const hers = { active: true, global: false, tempo: 104, extClock: false, ...METRO_DEFAULT };
+  n.onMessage(MSG.TempoScreen, Uint8Array.from(tempoScreen(hers)));
+  assert.equal(n.setTempo(110), '');
+  assert.equal(n.tempoIdle, null, 'aberta no pedal: não fecha sozinha depois de 5 s sem pisadas');
+  sent.length = 0;
+  n.closeTempo();
+  assert.deepEqual(sent[0], [MSG.TempoScreen, [0x18, 0x00]]);
+  n.onMessage(MSG.TempoScreen, Uint8Array.from([0x18, 0x00])); // a resposta dela ao fechar
+  assert.deepEqual(seen, [true], 'fechada daqui: a página já saiu do Tap, não há o que avisar');
+  // Tap aberto daqui: o aviso dela com a tela ativa é só a resposta, e o fechar dela não tira a página do Tap
+  await wait(15);
+  assert.equal(n.setTempo(120), '');
+  await wait(15);
+  n.onMessage(MSG.TempoScreen, Uint8Array.from(tempoScreen({ ...hers, tempo: 120 })));
+  n.onMessage(MSG.TempoScreen, Uint8Array.from([0x18, 0x00]));
+  assert.deepEqual(seen, [true]);
+  // a ligação cai com a tela dela aberta: a página volta
+  n.onMessage(MSG.TempoScreen, Uint8Array.from(tempoScreen(hers)));
+  n.tempoLost();
+  assert.deepEqual(seen, [true, true, false]);
+  stop();
+});
+
+test('Nano: afinador aberto no pedal abre a tela (sem mandar nada) e as leituras passam; fechado lá, fecha', async () => {
+  const { n, sent, stop } = rig();
+  const seen = []; n.on('tunerOpen', () => seen.push('abre')); n.on('tuner', r => seen.push(r ? r.note : 'fecha'));
+  const reading = Uint8Array.from([0x22, 1, 0x45, 0x2d, 0, 0, 0, 0, 0x38, 1]);
+  n.onMessage(MSG.TunerMetering, reading);
+  assert.deepEqual(seen, [], 'afinador fechado: leitura ignorada');
+  n.onMessage(MSG.TunerMode, Uint8Array.from([0x20, 1, 0x38, 1])); // ligado, com mudo
+  n.onMessage(MSG.TunerMode, Uint8Array.from([0x20, 1, 0x38, 1])); // repetido: nada
+  assert.deepEqual(seen, ['abre']);
+  assert.equal(n.state.tunerMuted, true);
+  n.onMessage(MSG.TunerMetering, reading);
+  assert.deepEqual(seen, ['abre', 'E']);
+  assert.equal(sent.length, 0);
+  n.onMessage(MSG.TunerMode, Uint8Array.from([0x20, 0]));
+  assert.deepEqual(seen, ['abre', 'E', 'fecha']);
+  // fechado daqui: um aviso de "ligado" que chega logo em seguida é atraso, não abre de novo
+  n.onMessage(MSG.TunerMode, Uint8Array.from([0x20, 1]));
+  n.tuner(false);
+  assert.deepEqual(sent[0], [MSG.TunerMode, [0x20, 0]]);
+  n.onMessage(MSG.TunerMode, Uint8Array.from([0x20, 1]));
+  assert.equal(n.tunerOn, false);
+  await wait(15);
+  n.onMessage(MSG.TunerMode, Uint8Array.from([0x20, 1]));
+  assert.equal(n.tunerOn, true, 'passado o tempo do eco, vale');
+  stop();
+});
