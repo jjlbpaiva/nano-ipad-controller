@@ -107,8 +107,8 @@ Uma cena guarda quais efeitos do preset ficam ligados (só liga/desliga; não gu
   manda logo depois de carregar o preset (ou ao conectar, com o preset sem alteração) e guarda isso junto das cenas.
   Depois de qualquer liga/desliga, a marca "sem alteração" do estado não ensina mais nada até a próxima carga: a
   Nano responde o estado pedido logo depois da mudança ainda sem a marca de alterado, e só depois manda o aviso
-  (115). Até a versão 21 a página confiava nessa marca, tomava a cena recém-aplicada como padrão e, daí em diante,
-  trocava de cena na tela sem mandar nada à Nano (defeito visto pelo Jota em 18/12/2026, corrigido na 22; os
+  (115). Até a versão 22 a página confiava nessa marca, tomava a cena recém-aplicada como padrão e, daí em diante,
+  trocava de cena na tela sem mandar nada à Nano (defeito visto pelo Jota em 18/12/2026, corrigido na 23; os
   padrões guardados até então são esquecidos uma vez). Voltar ao padrão manda só os liga/desliga que faltam, sem
   recarregar o preset. Se a página não sabe o padrão (abriu com o preset já mexido), voltar ao padrão recarrega o
   preset na Nano.

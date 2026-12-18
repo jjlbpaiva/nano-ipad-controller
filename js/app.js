@@ -58,7 +58,7 @@ try { editLast = JSON.parse(localStorage.getItem('editLast') || 'null'); } catch
 let browseBank = null, browseTimer = null;
 let lastPreset = 0;
 const scenes = new Scenes(localStorage);
-// Até a versão 21 o padrão de um preset podia ser aprendido errado (ver loadSeen em js/nano.js) e ficava guardado
+// Até a versão 22 o padrão de um preset podia ser aprendido errado (ver loadSeen em js/nano.js) e ficava guardado
 // junto das cenas. Uma vez só, os guardados são esquecidos: a página aprende de novo na próxima carga do preset.
 if (localStorage.getItem('scenesBase') !== '22') { scenes.dropBases(); localStorage.setItem('scenesBase', '22'); }
 // Posição escolhida por último neste preset: 0 = padrão do preset, 1..N = cenas, -1 = nenhuma. Vale enquanto os
@@ -1323,7 +1323,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 22; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 23; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;
