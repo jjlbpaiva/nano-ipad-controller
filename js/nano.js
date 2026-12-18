@@ -135,6 +135,9 @@ class NanoBase extends Emitter {
 
   onMessage(type, p) {
     const st = this.state;
+    // Com a tela de tempo aberta no pedal, o "Relatório da conexão" dos Ajustes guarda o que mais ela manda (para saber o que vem
+    // quando ela sai da tela, se um dia não vier a 145).
+    if (this.tempoNano && type !== MSG.TempoScreen && type !== MSG.StateResponse) this.emit('note', `com o tempo aberto: tipo ${type}, ${p.length} bytes`);
     switch (type) {
       case MSG.StateResponse: {
         const s = parseState(p);
@@ -265,9 +268,18 @@ class NanoBase extends Emitter {
       case MSG.TempoScreen: { // a tela de tempo da Nano abriu ou fechou, ou o tempo mudou por lá
         const t = parseTempo(p);
         if (t.hasVolume) this.metro = { muted: t.muted, volumeDb: t.volumeDb, timeSig: t.timeSig, noteLen: t.noteLen, sound: t.sound };
-        if (t.hasScreen && !t.active) {
-          if (this.tempoOpen) { this.tempoOpen = false; clearTimeout(this.tempoIdle); }
-          if (this.tempoNano) { this.tempoNano = false; this.emit('tempoScreen', false); } // a tela que ela abriu fechou
+        const hex = [...p.slice(0, 40)].map(x => x.toString(16).padStart(2, '0')).join(' ');
+        if (!t.active || (!this.tempoOpen && !this.tempoNano)) this.emit('note', `tempo (145): ${hex || 'vazia'}`); // fica no "Relatório da conexão" dos Ajustes
+        if (t.hasScreen && !t.active && this.tempoOpen) { this.tempoOpen = false; clearTimeout(this.tempoIdle); }
+        // A tela que ela abriu no pedal fechou. A Nano do Jota não mandou { 3: false } ao sair (18/12/2026: a página
+        // ficou no Tap): como no estado (o mudo do afinador, "omitted by the Nano when off" na referência), campo
+        // falso não é escrito. Por isso, com a tela aberta por ela, uma 145 sem o campo 3 também vale como fechada.
+        if (!t.active && this.tempoNano) {
+          this.tempoNano = false;
+          if (t.tempo >= 20 && t.tempo <= 400) st.tempo = t.tempo;
+          this.emit('tempoScreen', false);
+          if (!this.tempoTimer) this.tempoTimer = setTimeout(() => { this.tempoTimer = null; if (this.ready) this.request(); }, TEMPO_MS.closed);
+          this.emit('change');
         }
         if (Date.now() - this.lastTempo < this.ms.echo) return; // eco de um Tap daqui
         if (t.hasScreen && t.active) { // estado inteiro: tempo, global e clock valem

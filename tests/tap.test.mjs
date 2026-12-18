@@ -101,7 +101,28 @@ test('Nano: tela de tempo aberta no pedal avisa a página, e fechada lá avisa d
   n.onMessage(MSG.TempoScreen, Uint8Array.from(tempoScreen({ active: false })));
   assert.deepEqual(seen, [true, false]);
   n.closeTempo();
-  assert.equal(sent.length, 0, 'ela abriu e fechou sozinha: daqui não sai nada');
+  assert.equal(sent.filter(m => m[0] === MSG.TempoScreen).length, 0, 'ela abriu e fechou sozinha: daqui não vai mensagem de tempo');
+  stop();
+});
+
+test('Nano: ao sair da tela de tempo no pedal ela não escreve o campo 3 (falso): a 145 sem ele também fecha', () => {
+  const { n, stop } = rig();
+  const seen = []; n.on('tempoScreen', on => seen.push(on));
+  const b = new Uint8Array(4); new DataView(b.buffer).setFloat32(0, 96, true);
+  n.onMessage(MSG.TempoScreen, Uint8Array.from([0x2d, ...b])); // sem a tela aberta por ela: não é abrir nem fechar
+  assert.deepEqual(seen, []);
+  n.onMessage(MSG.TempoScreen, Uint8Array.from(tempoScreen({ active: true, global: false, tempo: 104, extClock: false, ...METRO_DEFAULT })));
+  n.onMessage(MSG.TempoScreen, Uint8Array.from([0x2d, ...b])); // só o tempo, sem o campo 3
+  assert.deepEqual(seen, [true, false]);
+  assert.equal(n.state.tempo, 96);
+  n.onMessage(MSG.TempoScreen, Uint8Array.from(tempoScreen({ active: true, global: false, tempo: 104, extClock: false, ...METRO_DEFAULT })));
+  n.onMessage(MSG.TempoScreen, new Uint8Array(0)); // vazia
+  assert.deepEqual(seen, [true, false, true, false]);
+  // Tap aberto daqui: a mesma mensagem não fecha nada na página
+  assert.equal(n.setTempo(110), '');
+  n.onMessage(MSG.TempoScreen, new Uint8Array(0));
+  assert.deepEqual(seen, [true, false, true, false]);
+  assert.equal(n.tempoOpen, true);
   stop();
 });
 

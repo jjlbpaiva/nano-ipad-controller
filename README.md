@@ -356,11 +356,17 @@ Pedido do Jota (18/12/2026): quando a Nano entra no afinador ou no Tap / Tempo p
 - Com o Tap aberto pela Nano, os botões valem como no Tap daqui. O botão 4 volta para a tela de antes e fecha a tela
   de tempo da Nano com { 3: false } (proposta: a referência deixa a tela da Nano como está). Os 5 s sem pisadas não
   fecham a tela que foi aberta no pedal.
+- **Saída pelo pedal** (visto pelo Jota na Nano dele, 18/12/2026, versão 42: a página abriu o Tap junto, mas ficou
+  nele quando a Nano saiu). A página esperava a 145 com o campo 3 = falso; a Nano não escreve campo falso (como o mudo
+  do afinador no estado, "omitted by the Nano when off" na referência). Desde a 43, com a tela aberta por ela, uma 145
+  **sem o campo 3** também vale como fechada. Não se sabe ainda o que ela manda de fato nessa hora: toda 145 sem a
+  tela ativa, e qualquer outro aviso que chegue com a tela de tempo dela aberta, fica anotado em *Ajustes > Relatório
+  da conexão*, em bytes.
 - Um Tap aberto daqui não fecha quando a Nano avisa que a tela dela fechou (é a resposta ao fechar daqui).
 - Um aviso de "afinador ligado" que chega até 0,7 s depois de fechar o afinador daqui é tratado como atraso.
-- **Não testado na Nano de verdade por esta página.** A conferir: se os dois avisos chegam ao entrar pelo pedal, se
-  a nota aparece com o afinador aberto lá (a página não pede as leituras, só as mostra se vierem) e se a Nano sai da
-  tela de tempo quando a página manda fechar.
+- Na Nano do Jota (18/12/2026): o afinador aberto e fechado no pedal "funcionou certinho", e o Tap aberto no pedal
+  apareceu na página. A conferir: a saída do Tap pelo pedal (acima) e se a Nano sai da tela de tempo quando a página
+  manda fechar.
 
 ## Modo Violeta (repertório com a cifra na tela)
 Pedido do Jota (18/12/2026) para a banda dele, a Violeta Genciana (Los Hermanos): ele tem um preset por música, então
