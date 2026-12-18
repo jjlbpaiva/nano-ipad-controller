@@ -33,7 +33,7 @@ localStorage.removeItem('fsMap'); localStorage.removeItem('fsMap2'); localStorag
 // Visuais (pedido do Jota, 18/12/2026): a mesma página com outra cara, escolhida nos Ajustes. Só o CSS muda
 // (css/themes.css, pelo atributo data-theme do <html>); botões, telas e funções são os mesmos. [id, nome, cor de fundo]
 const THEMES = [['ambar', 'Âmbar', '#0b0b0c'], ['rack', 'Rack', '#26282c'], ['papel', 'Papel', '#f1ecdf'], ['neon', 'Neon', '#0c0420'],
-  ['terminal', 'Terminal', '#020804'], ['blocos', 'Blocos', '#101010'], ['minimo', 'Mínimo', '#000000'], ['fluxo', 'Fluxo', '#0a0d12'], ['grade', 'Grade', '#0c0c0e']];
+  ['terminal', 'Terminal', '#020804'], ['blocos', 'Blocos', '#101010'], ['minimo', 'Mínimo', '#000000'], ['fluxo', 'Fluxo', '#0a0d12'], ['grade', 'Grade', '#0c0c0e'], ['compacto', 'Compacto', '#19191b']];
 const prefs = {
   theme: THEMES.some(t => t[0] === localStorage.getItem('theme')) ? localStorage.getItem('theme') : 'ambar',
   holdMs: Number(localStorage.getItem('holdMs')) || 600,
@@ -1574,7 +1574,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 36; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 37; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;

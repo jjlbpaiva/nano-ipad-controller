@@ -347,7 +347,7 @@ O repositório é público e as letras não são nossas, então as cifras só en
 
 ## Visuais
 
-Nos Ajustes, o cartão **Visual** troca a cara da página inteira. A escolha fica guardada no aparelho. São nove, em duas linhas no cartão:
+Nos Ajustes, o cartão **Visual** troca a cara da página inteira. A escolha fica guardada no aparelho. São dez, em duas linhas no cartão:
 
 | Visual | Como é |
 |---|---|
@@ -360,6 +360,7 @@ Nos Ajustes, o cartão **Visual** troca a cara da página inteira. A escolha fic
 | **Mínimo** | O mais enxuto possível: preto e branco, sem caixas, sem brilho. Ligado é branco, o resto é cinza; as barras viram um fio em pé. Cor só onde ela é a informação (semáforo das ligações, afinador afinado, cordas da tablatura). |
 | **Fluxo** | Pedido do Jota (18/12/2026): "um estilo baseado na Helix Stadium". Feito no espírito das pedaleiras de tela grande de hoje, com nome e desenho próprios (o repositório é público): tela escura de aparelho, a cadeia de sinal como centro da tela numa prancha pontilhada, com um pulso de luz correndo pelo cabo, blocos coloridos por tipo de efeito e um anel de luz em cada botão. Na tela Efeitos o anel e a borda do botão tomam a cor do tipo de efeito. Não copia a tela, a marca nem os ícones de nenhum produto. |
 | **Grade** | Pedido do Jota (18/12/2026): "um novo estilo visual baseado na quad cortex, no sistema da quad cortex". Feito no espírito, com nome e desenho próprios (o repositório é público): grafite fosco e branco, tudo em células de canto arredondado sobre uma grade, blocos de cor chapada com o ícone em branco, e cada botão do pé com um anel de luz na volta toda e o número num botão de girar. Na tela Efeitos o anel toma a cor do tipo de efeito. Não copia a tela, a marca nem os ícones de nenhum produto. |
+| **Compacto** | Pedido do Jota (18/12/2026): "um estilo visual baseado na Boss". Feito no espírito dos pedais compactos de esmalte colorido, com nome e desenho próprios (o repositório é público): cada botão do pé é um pedal visto de cima, com o painel preto de letras prateadas, a luz vermelha que acende quando está ligado e o corpo pintado de uma cor (laranja, azul, amarelo e verde; na tela Efeitos, a cor do tipo de efeito). Ligado = esmalte aceso com letra preta; desligado = esmalte escuro. Letra inclinada e rótulos em caixinhas de contorno. Não copia a marca, o logotipo nem o desenho de nenhum pedal. |
 
 Regras que valem para todos:
 

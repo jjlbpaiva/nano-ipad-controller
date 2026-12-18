@@ -25,6 +25,7 @@
   background: linear-gradient(var(--n), var(--n)) 50% 34% / 50% 10% no-repeat, linear-gradient(90deg, var(--k1) 0 22%, transparent 22% 26%, var(--k2) 26% 48%, transparent 48% 52%, var(--k3) 52% 74%, transparent 74% 78%, var(--k4) 78% 100%) 50% 84% / 86% 4% no-repeat, var(--b); }
 .theme.t-fluxo i { --b: radial-gradient(#243040 1px, transparent 1.6px) 0 0 / 7px 7px, #0a0d12; --n: #f2f6fa; --k1: #2fe3c6; --k2: #ff6b8b; --k3: #45b9ff; --k4: #b091ff; --r: 6px; }
 .theme.t-grade i { --b: linear-gradient(#232327 1px, transparent 1px) 0 0 / 9px 9px, linear-gradient(90deg, #232327 1px, transparent 1px) 0 0 / 9px 9px, #0c0c0e; --n: #fafafa; --k1: #fafafa; --k2: #34343a; --k3: #34343a; --k4: #34343a; --r: 5px; }
+.theme.t-compacto i { --b: linear-gradient(#0d0d0f, #0d0d0f) 0 0 / 100% 22% no-repeat, #232326; --n: #f1efe9; --k1: #ff7a1a; --k2: #3aa0ff; --k3: #ffd21f; --k4: #4cd47a; --r: 4px; }
 .theme.t-blocos i { --b: #101010; --n: #f2ead8; --nx: 14%; --k1: #e8402a; --k2: #f5c518; --k3: #3d7dff; --k4: #f2ead8; --r: 0; }
 
 /* =====================================================================================================
@@ -1192,3 +1193,94 @@
 [data-theme=grade] .mode-show .sw .num { width: 24px; height: 24px; font-size: 12px; }
 [data-theme=grade] .mode-show .sw .label { font-size: clamp(18px, 3vh, 26px); }
 [data-theme=grade] .mode-show .sw .line { height: 4px; margin-top: 6px; }
+
+/* =====================================================================================================
+   COMPACTO (pedido do Jota, 18/12/2026: "um estilo visual baseado na Boss"). Feito no espírito dos pedais
+   compactos de esmalte colorido: cada botão do pé é um pedal visto de cima, com o painel preto de letras
+   prateadas em cima, a luz vermelha que acende quando está ligado e o corpo pintado de uma cor (uma por
+   botão; na tela Efeitos, a cor do tipo de efeito). Letra inclinada, rótulos em caixinhas de contorno.
+   Nome, desenho e cores são daqui: não copia a marca, o logotipo nem o desenho de nenhum pedal.
+   ===================================================================================================== */
+[data-theme=compacto] {
+  --bg: #19191b; --bg2: #202023; --line: #34343a; --text: #f1efe9; --dim: #a9a7a0; --faint: #66655f;
+  --amber: #ff7a1a; --amber-soft: #ffb27a; --amber-deep: #2b1606; --acc: 255 122 26; --ink: 240 236 225; --hi: #fff; --on-acc: #140a02;
+  --card: #232326; --card2: #1c1c1f; --down: #2e2e33; --arm: #101012; --stage2: #ffd21f; --stage2t: #ffe26a; --none: #45444a;
+  --display: "Barlow Condensed", system-ui, sans-serif; --tuner-bg: #101012; --led: #ff3b2f;
+}
+[data-theme=compacto] #app { background: repeating-linear-gradient(135deg, rgb(255 255 255 / .018) 0 2px, transparent 2px 6px), #19191b; }
+[data-theme=compacto] .top { margin: 0 -18px; padding: 0 18px; background: #0d0d0f; border-bottom: 2px solid #8d8b85; }
+[data-theme=compacto] .brand { font-style: italic; letter-spacing: .14em; color: var(--text); }
+[data-theme=compacto] .modeTag { gap: 6px; padding: 0; border: 0; background: none; font-style: italic; }
+[data-theme=compacto] .modeTag span { padding: 3px 12px; border-radius: 5px; border: 1.5px solid #55544f; color: var(--dim); }
+[data-theme=compacto] :is(.mode-presets .m-presets, .mode-stomp .m-stomp, .mode-edit .m-edit, .mode-show .m-show) { background: var(--text); border-color: var(--text); color: #0d0d0f; }
+[data-theme=compacto] :is(.mode-list .m-presets, .mode-tap .m-presets, .mode-blocks .m-presets, .mode-fxedit .m-stomp, .mode-fxpick .m-stomp) { background: none; border-color: var(--text); color: var(--text); }
+[data-theme=compacto] .pnum { padding: 1px 10px; border-radius: 5px; border: 2px solid var(--text); color: var(--text); font-style: italic; }
+[data-theme=compacto] .pname { font-style: italic; font-weight: 600; letter-spacing: -.005em; text-shadow: 0 3px 0 rgb(0 0 0 / .55); padding: 0 .12em; }
+[data-theme=compacto] .pill.edited { border-radius: 5px; font-style: italic; }
+[data-theme=compacto] .scene { border-radius: 6px; border: 2px solid #55544f; font-style: italic; }
+[data-theme=compacto] .scene.on { background: var(--text); border-color: var(--text); color: #0d0d0f; box-shadow: none; }
+[data-theme=compacto] .scene.on small { color: rgb(13 13 15 / .55); }
+/* cadeia de sinal: pedaizinhos vistos de cima, ligados por um cabo preto; o ligado ganha a cor e a luz vermelha */
+[data-theme=compacto] .sig { --cable: #050506; --tile: clamp(46px, 8vh, 68px); }
+[data-theme=compacto] .sig::before { height: 6px; box-shadow: inset 0 1px 0 rgb(255 255 255 / .16); }
+[data-theme=compacto] .sgk { font-style: italic; color: var(--dim); }
+[data-theme=compacto] .sgt { position: relative; border-radius: 12%; border: 2px solid #0d0d0f; background: linear-gradient(#0d0d0f 0 24%, transparent 24%), linear-gradient(180deg, #3a3a40, #2a2a2f); color: #77767c; box-shadow: 0 3px 0 rgb(0 0 0 / .5); align-items: end; padding-bottom: 8%; }
+[data-theme=compacto] .sg.blk .sgt { border-radius: calc(var(--tile) * .12); }
+[data-theme=compacto] .sgt::after { content: ""; position: absolute; left: 50%; top: 7%; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: #4a1512; }
+[data-theme=compacto] .sg.on .sgt { background: linear-gradient(#0d0d0f 0 24%, transparent 24%), linear-gradient(180deg, rgb(255 255 255 / .22), transparent 40%, rgb(0 0 0 / .18)), var(--c); color: #101012; box-shadow: 0 3px 0 rgb(0 0 0 / .5), 0 8px 20px -8px var(--cg); }
+[data-theme=compacto] .sg.on .sgt::after { background: var(--led); box-shadow: 0 0 8px var(--led); }
+[data-theme=compacto] .sg.empty .sgt { background: none; border: 2px dashed #45444a; box-shadow: none; }
+[data-theme=compacto] .sg.empty .sgt::after { content: none; }
+[data-theme=compacto] .sgt svg { width: calc(var(--tile) * .5); height: calc(var(--tile) * .5); }
+[data-theme=compacto] .sgn { font-style: italic; padding: 0 .18em; }
+[data-theme=compacto] .sgj.in { border-color: #8d8b85; background: #0d0d0f; }
+[data-theme=compacto] .sgj.out { border-left-color: #8d8b85; }
+/* botões: um pedal por botão. --k = a cor do esmalte (por botão; na tela Efeitos, a do tipo de efeito) */
+[data-theme=compacto] .sw:where(:nth-child(1)) { --k: #ff7a1a; --kg: rgb(255 122 26 / .5); }
+[data-theme=compacto] .sw:where(:nth-child(2)) { --k: #3aa0ff; --kg: rgb(58 160 255 / .5); }
+[data-theme=compacto] .sw:where(:nth-child(3)) { --k: #ffd21f; --kg: rgb(255 210 31 / .45); }
+[data-theme=compacto] .sw:where(:nth-child(4)) { --k: #4cd47a; --kg: rgb(76 212 122 / .45); }
+[data-theme=compacto] .sw { border-radius: 12px; border: 2px solid #0d0d0f; padding: 0 16px; color: var(--text);
+  background: linear-gradient(rgb(22 22 25 / .84), rgb(22 22 25 / .84)), var(--k); box-shadow: 0 5px 0 #0a0a0b, inset 0 1px 0 rgb(255 255 255 / .12); }
+[data-theme=compacto] .sw .head { position: relative; margin: 0 -16px; padding: 9px 14px 8px; align-items: center; background: #0d0d0f; border-bottom: 1px solid rgb(255 255 255 / .16); min-height: 46px; }
+[data-theme=compacto] .sw .head::after { content: ""; position: absolute; left: 58px; top: 50%; width: 13px; height: 13px; margin: -6.5px 0 0; border-radius: 50%; background: #4a1512; box-shadow: inset 0 0 0 2px #1d0806; }
+[data-theme=compacto] .sw .num { display: grid; place-items: center; min-width: 30px; height: 28px; padding: 0 6px; border-radius: 5px; border: 1.5px solid #8d8b85; font-size: 19px; font-style: italic; color: var(--text); letter-spacing: 0; }
+[data-theme=compacto] .sw .hold { font-style: italic; color: var(--text); }
+[data-theme=compacto] .sw .hold small { color: #8d8b85; }
+[data-theme=compacto] .sw .label { font-style: italic; font-weight: 600; padding-right: .1em; }
+[data-theme=compacto] .sw .sub { color: var(--dim); }
+[data-theme=compacto] .sw .line { height: 12px; margin: 10px -16px 0; background: repeating-linear-gradient(90deg, #0d0d0f 0 5px, #1f1f22 5px 8px); }
+[data-theme=compacto] .sw.active { border-color: #0d0d0f; background: linear-gradient(180deg, rgb(255 255 255 / .22), transparent 34%, rgb(0 0 0 / .16)), var(--k); box-shadow: 0 5px 0 #0a0a0b, 0 14px 34px -12px var(--kg), inset 0 1px 0 rgb(255 255 255 / .4); }
+[data-theme=compacto] .sw.active .head::after { background: var(--led); box-shadow: 0 0 12px var(--led), 0 0 3px #fff inset; }
+[data-theme=compacto] .sw.active .label { color: #101012; }
+[data-theme=compacto] .sw.active .sub { color: rgb(16 16 18 / .85); }
+[data-theme=compacto] .sw.active .line { background: repeating-linear-gradient(90deg, #0d0d0f 0 5px, #1f1f22 5px 8px); box-shadow: none; }
+[data-theme=compacto] .sw.off .label { color: var(--dim); }
+[data-theme=compacto] .sw.down { transform: translateY(4px); box-shadow: 0 1px 0 #0a0a0b; background: linear-gradient(rgb(22 22 25 / .7), rgb(22 22 25 / .7)), var(--k); border-color: #0d0d0f; }
+[data-theme=compacto] .sw.active.down { background: linear-gradient(rgb(0 0 0 / .14), rgb(0 0 0 / .14)), var(--k); }
+[data-theme=compacto] .sw.armed { border-color: var(--hi); }
+[data-theme=compacto] .sw.fired::after { border-radius: 10px; }
+[data-theme=compacto] .sw .arm b { font-style: italic; }
+[data-theme=compacto] .scs i { border-radius: 5px; border: 1.5px solid #77767c; font-style: italic; }
+[data-theme=compacto] .scs i.on { background: var(--text); border-color: var(--text); color: #0d0d0f; }
+[data-theme=compacto] .sw.active .scs i { border-color: rgb(16 16 18 / .6); color: rgb(16 16 18 / .75); background: none; }
+[data-theme=compacto] .sw.active .scs i.on { background: #101012; border-color: #101012; color: #fff; }
+/* barras: visor preto de contorno prateado, cheio da cor do grupo */
+[data-theme=compacto] .qtrack { border: 2px solid #55544f; border-radius: 7px; background: #0d0d0f; }
+[data-theme=compacto] .qfill { opacity: .5; }
+[data-theme=compacto] .qbar.sel .qtrack { border-color: var(--text); box-shadow: 0 0 0 2px #0d0d0f, 0 0 22px var(--cg); }
+[data-theme=compacto] .qbar.sel .qfill { opacity: 1; background: linear-gradient(180deg, rgb(255 255 255 / .25), transparent 30%), var(--c); }
+[data-theme=compacto] .qval b, [data-theme=compacto] .qname, [data-theme=compacto] .qgroup { font-style: italic; }
+[data-theme=compacto] .fxhead h2, [data-theme=compacto] .tbpm { font-style: italic; text-shadow: 0 3px 0 rgb(0 0 0 / .55); }
+/* listas: a linha escolhida vai numa caixinha de contorno, como rótulo de painel */
+[data-theme=compacto] .prow { border-radius: 7px; }
+[data-theme=compacto] .prow.sel { font-style: italic; color: var(--text); background: #0d0d0f; box-shadow: inset 0 0 0 2px var(--text); }
+[data-theme=compacto] .prow.sel .pn { color: var(--amber); }
+[data-theme=compacto] .mlist .prow.sel { color: var(--text); background: #0d0d0f; box-shadow: inset 0 0 0 2px var(--c); }
+[data-theme=compacto] .qfocus { --veil: rgb(13 13 15 / .72); }
+/* modo Violeta: botões baixos, sem o painel de cima */
+[data-theme=compacto] .mode-show .sw { padding: 0 14px; border-radius: 10px; box-shadow: 0 3px 0 #0a0a0b; }
+[data-theme=compacto] .mode-show .sw .head { position: absolute; margin: 0; padding: 0; background: none; border: 0; min-height: 0; }
+[data-theme=compacto] .mode-show .sw .head::after { left: 32px; top: 3px; width: 9px; height: 9px; margin: 0; }
+[data-theme=compacto] .mode-show .sw .num { min-width: 22px; height: 20px; font-size: 14px; border-width: 1px; }
+[data-theme=compacto] .mode-show .sw .line { height: 6px; margin: 6px -14px 0; }
