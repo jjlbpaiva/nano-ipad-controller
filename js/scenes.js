@@ -53,6 +53,13 @@ export class Scenes {
     this.save();
     return true;
   }
+  // Esquece todos os padrões guardados (as cenas ficam). Devolve quantos eram.
+  dropBases() {
+    let n = 0;
+    for (const e of Object.values(this.all)) if (e && e.base) { delete e.base; n++; }
+    if (n) this.save();
+    return n;
+  }
   freeName(list) {
     for (let n = list.length + 1; ; n++) if (!list.some(s => s.name === `Cena ${n}`)) return `Cena ${n}`;
   }

@@ -102,10 +102,15 @@ Uma cena guarda quais efeitos do preset ficam ligados (só liga/desliga; não gu
 - Usar: pisar no preset que já está carregado anda na volta **padrão → cena 1 → … → última cena → padrão**
   (decisão do Jota, 17/12/2026). Com uma cena só, a pisada alterna entre o padrão e ela. Tocar em PADRÃO ou numa
   cena na tela vai direto; "próxima cena" e "cena anterior" também podem ir no segurar/2× de um botão.
-- **Padrão** é o preset como está gravado na Nano. A página aprende quais efeitos ele liga quando vê o preset sem
-  alteração (ao carregar) e guarda isso junto das cenas. Voltar ao padrão manda só os liga/desliga que faltam, sem
-  recarregar o preset. Se a página nunca viu o preset sem alteração (abriu com ele já mexido), voltar ao padrão
-  recarrega o preset na Nano.
+- **Padrão** é o preset como está gravado na Nano. A página aprende quais efeitos ele liga no estado que a Nano
+  manda logo depois de carregar o preset (ou ao conectar, com o preset sem alteração) e guarda isso junto das cenas.
+  Depois de qualquer liga/desliga, a marca "sem alteração" do estado não ensina mais nada até a próxima carga: a
+  Nano responde o estado pedido logo depois da mudança ainda sem a marca de alterado, e só depois manda o aviso
+  (115). Até a versão 21 a página confiava nessa marca, tomava a cena recém-aplicada como padrão e, daí em diante,
+  trocava de cena na tela sem mandar nada à Nano (defeito visto pelo Jota em 18/12/2026, corrigido na 22; os
+  padrões guardados até então são esquecidos uma vez). Voltar ao padrão manda só os liga/desliga que faltam, sem
+  recarregar o preset. Se a página não sabe o padrão (abriu com o preset já mexido), voltar ao padrão recarrega o
+  preset na Nano.
 - A posição acesa na tela é sempre a que a Nano está tocando: se os efeitos não batem com o padrão nem com nenhuma
   cena (efeito mexido à mão), nenhuma fica acesa e a próxima pisada vai para a cena 1.
 - As cenas ficam guardadas **neste navegador** (localStorage), não na Nano: a Nano não tem cenas. Outro navegador,

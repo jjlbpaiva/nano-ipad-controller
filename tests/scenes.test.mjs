@@ -110,3 +110,80 @@ test('Nano: trocar de cena manda só o que muda, só em posições com efeito, e
   assert.equal(n.setFx([true, true, true, true, true]), 0);
   assert.equal(sent.length, 0);
 });
+
+// Defeito visto pelo Jota na Nano (18/12/2026): as cenas trocavam na tela e nada chegava ao pedal. A Nano responde
+// o estado pedido logo depois de um liga/desliga ainda com "sem alteração" (o aviso 115 vem depois; docs/09 do
+// projeto anterior), e a página tomava esse estado, já mexido, como o padrão do preset.
+test('Nano: estado lido logo depois de mexer num efeito vem "sem alteração" e não vira o padrão do preset', () => {
+  const n = new NanoDemo(), sent = [];
+  n.send = (type, payload) => sent.push([type, [...payload]]);
+  n.status = 'synced'; n.state.namesLoaded = true;
+  const state = (on, dirty) => Uint8Array.from([0x68, 2, ...(dirty ? [0xc8, 2, 1] : []), 0xfa, 1, 5, on ? 0 : 1, 1, 1, 1, 1, 0x80, 3, 27]);
+  const base = [true, false, false, false, false], scene = [false, false, false, false, false];
+  n.onMessage(MSG.StateResponse, state(true, false));
+  assert.deepEqual(n.state.baseFx, base, 'ao conectar, sem alteração: é o padrão');
+  // cena: desliga o efeito; a Nano confirma o efeito desligado, ainda sem a marca de alterado
+  assert.equal(n.setFx(scene), 1);
+  n.onMessage(MSG.StateResponse, state(false, false));
+  assert.deepEqual(n.state.baseFx, base, 'o padrão continua o do preset gravado');
+  n.onMessage(MSG.DirtyChanged, Uint8Array.from([0x18, 1]));
+  assert.ok(n.state.dirty);
+  // de volta ao padrão: tem de sair o comando
+  sent.length = 0;
+  assert.equal(n.setFx(n.state.baseFx), 1);
+  assert.deepEqual(sent[0], [MSG.Bypass, fxBypass(0, true)]);
+  n.onMessage(MSG.StateResponse, state(true, true)); // a marca também demora a sair
+  n.onMessage(MSG.DirtyChanged, new Uint8Array());
+  assert.ok(!n.state.dirty);
+  // e de novo para a cena
+  sent.length = 0;
+  assert.equal(n.setFx(scene), 1);
+  assert.deepEqual(sent[0], [MSG.Bypass, fxBypass(0, false)]);
+  n.onMessage(MSG.StateResponse, state(false, false));
+  assert.deepEqual(n.state.baseFx, base);
+  // efeito mexido no próprio pedal: a mesma coisa
+  n.onMessage(MSG.Bypass, Uint8Array.from(fxBypass(0, true)));
+  n.onMessage(MSG.Bypass, Uint8Array.from(fxBypass(0, false)));
+  n.onMessage(MSG.StateResponse, state(false, false));
+  assert.deepEqual(n.state.baseFx, base);
+  clearTimeout(n.replyTimer);
+});
+
+test('Nano: preset carregado de novo é o padrão, diga o que disser a marca de alterado; gravar também', () => {
+  const n = new NanoDemo(), sent = [];
+  n.send = (type, payload) => sent.push([type, [...payload]]);
+  n.status = 'synced'; n.state.namesLoaded = true;
+  const state = (on, dirty) => Uint8Array.from([0x68, 2, ...(dirty ? [0xc8, 2, 1] : []), 0xfa, 1, 5, on ? 0 : 1, 1, 1, 1, 1, 0x80, 3, 27]);
+  n.onMessage(MSG.StateResponse, state(false, true)); // a página abriu com o preset já alterado
+  assert.equal(n.state.baseFx, null, 'alterado: não se sabe o padrão');
+  assert.ok(n.reloadPreset());
+  n.onMessage(MSG.StateResponse, state(false, true)); // resposta de um pedido anterior, que chega antes do aceite
+  assert.equal(n.state.baseFx, null, 'antes de a Nano aceitar a carga, nada se aprende');
+  n.onMessage(MSG.SetPresetSlotsResponse, Uint8Array.from([0x20, 1]));
+  n.onMessage(MSG.StateResponse, state(true, true));
+  assert.deepEqual(n.state.baseFx, [true, false, false, false, false], 'depois da carga: é o que está gravado');
+  // mexido e gravado: o gravado passa a ser o padrão
+  n.toggleFx(0);
+  n.onMessage(MSG.StateResponse, state(false, false));
+  assert.deepEqual(n.state.baseFx, [true, false, false, false, false]);
+  n.onMessage(MSG.DirtyChanged, Uint8Array.from([0x18, 1]));
+  clearTimeout(n.replyTimer); n.replyTimer = null; n.status = 'synced';
+  assert.equal(n.savePreset(), '');
+  n.onMessage(MSG.DirtyChanged, new Uint8Array());
+  assert.deepEqual(n.state.baseFx, [false, false, false, false, false]);
+  // preset trocado no pedal: o estado seguinte é o padrão do novo
+  n.onMessage(MSG.SetPresetSlots, Uint8Array.from([0x20, 2]));
+  n.onMessage(MSG.StateResponse, state(true, false));
+  assert.deepEqual(n.state.baseFx, [true, false, false, false, false]);
+  clearTimeout(n.replyTimer); clearTimeout(n.saveTimer); clearTimeout(n.saveRead);
+});
+
+test('cenas: os padrões guardados podem ser esquecidos de uma vez (os aprendidos errado antes da correção)', () => {
+  const st = store(), s = new Scenes(st);
+  s.add(3, 'Clean', [1, 1, 1, 0, 0]); s.setBase(3, 'Clean', [1, 1, 1, 0, 0]);
+  s.add(9, 'Lead', [0, 1, 0, 0, 0]);
+  assert.equal(s.dropBases(), 1);
+  assert.equal(new Scenes(st).base(3, 'Clean'), null);
+  assert.equal(new Scenes(st).list(3, 'Clean').length, 1, 'as cenas ficam');
+  assert.equal(s.dropBases(), 0);
+});
