@@ -45,7 +45,7 @@ function emptyState() {
     // não confirmado pela Nano (ampPending por botão; paramsPending[posição]: conjunto de índices, ou null).
     // paramsFailed: a Nano não respondeu com os valores.
     amp: null, ampRead: null, ampPending: [false, false, false, false, false],
-    params: [null, null, null, null, null], paramsRead: [null, null, null, null, null],
+    params: [null, null, null, null, null], paramsRead: [null, null, null, null, null], storedParams: [null, null, null, null, null],
     paramsPending: [null, null, null, null, null], paramsFailed: [false, false, false, false, false],
     // Tempo da Nano em BPM (0 = ela não informou), se é global ou do preset, e se vem de um clock MIDI externo.
     // tempoPending: mudado daqui (Tap) e ainda não confirmado.
@@ -90,6 +90,14 @@ class NanoBase extends Emitter {
     this.quietUntil = 0; this.lastOwn = 0;
     this.ampTimer = null; this.paramTimer = [null, null, null, null, null];
     this.oddCount = [-1, -1, -1, -1, -1];
+    // Cenas com valores. state.storedParams[posição][índice] = o valor como está GRAVADO no preset, onde se sabe:
+    // um valor lido conta como gravado só se o preset foi visto como gravado nesta ligação (storedKnown) e esse
+    // valor não foi mexido daqui desde a carga (written). live = o último valor mandado daqui, por posição, para
+    // quando a tela não leu os valores do efeito. Tudo zera a cada carga de preset.
+    this.storedKnown = false;
+    this.written = [0, 1, 2, 3, 4].map(() => new Set());
+    this.live = [0, 1, 2, 3, 4].map(() => new Map());
+    this.noStore = [false, false, false, false, false]; // modelo trocado: o que se lê não é mais o do preset gravado
     // Tap: metrônomo como a Nano o informou por último (ou o padrão do aplicativo), se a tela de tempo dela foi
     // aberta daqui, e as esperas.
     this.metro = { ...METRO_DEFAULT }; this.tempoOpen = false; this.lastTempo = 0;
@@ -145,8 +153,8 @@ class NanoBase extends Emitter {
           this.fxStale = false;
           // O padrão do preset: o estado que segue uma carga, ou um estado sem alteração enquanto nenhum efeito
           // foi mexido (ao conectar, por exemplo). Nunca o estado que segue um liga/desliga.
-          if (this.loadSeen) { st.baseFx = [...s.fxOn]; this.loadSeen = false; this.fxTouched = false; }
-          else if (!s.dirty && !this.fxTouched) st.baseFx = [...s.fxOn];
+          if (this.loadSeen) { st.baseFx = [...s.fxOn]; this.loadSeen = false; this.fxTouched = false; this.storedKnown = true; }
+          else if (!s.dirty && !this.fxTouched) { st.baseFx = [...s.fxOn]; if (!this.anyWritten()) this.storedKnown = true; }
         }
         // Gain e Level: com uma mudança daqui ainda por confirmar, o valor local é o mais novo.
         if (!this.ampTimer) { st.amp = s.amp; st.ampRead ??= [...s.amp]; st.ampPending = [false, false, false, false, false]; }
@@ -197,6 +205,10 @@ class NanoBase extends Emitter {
           if (values.length !== FX_PARAMS[r.type]?.length && this.oddCount[slot] !== values.length) this.oddCount[slot] = values.length;
           else if (!this.paramTimer[slot]) { // com mudança daqui por confirmar, o valor local é o mais novo
             st.params[slot] = values; st.paramsRead[slot] ??= [...values];
+            if (this.storedKnown && !this.noStore[slot]) { // o que não foi mexido daqui desde a carga é o gravado
+              const stored = st.storedParams[slot] ??= [];
+              values.forEach((v, i) => { if (!this.written[slot].has(i) && stored[i] === undefined) stored[i] = v; });
+            }
             st.paramsPending[slot] = null; this.oddCount[slot] = -1;
             this.emit('change');
           }
@@ -206,7 +218,15 @@ class NanoBase extends Emitter {
       }
       case MSG.Value: case MSG.FxValue: case MSG.FxType:
         if (Date.now() - this.lastOwn < this.ms.echo) return; // eco de uma mudança daqui
-        if (type !== MSG.Value) { const slot = fieldVarint(p, 3); if (slot < 5) this.forgetValues(slot); }
+        if (type !== MSG.Value) {
+          const slot = fieldVarint(p, 3);
+          if (slot < 5) {
+            this.forgetValues(slot);
+            // mexido no pedal ou por outro app: o valor de agora não se sabe; modelo trocado: nada do gravado vale
+            if (type === MSG.FxType) this.modelChanged(slot);
+            else { const i = fieldVarint(p, 4); this.written[slot].add(i); this.live[slot].delete(i); }
+          }
+        }
         if (type === MSG.FxType) this.fxTouched = true;
         this.request(); // mudou no pedal ou em outro app: relê
         return;
@@ -278,6 +298,55 @@ class NanoBase extends Emitter {
       n++;
     }
     if (n) { this.request(); this.emit('change'); }
+    return n;
+  }
+
+  anyWritten() { return this.written.some(w => w.size > 0) || this.noStore.some(Boolean); }
+  modelChanged(slot) { this.state.storedParams[slot] = null; this.written[slot].clear(); this.live[slot].clear(); this.noStore[slot] = true; }
+  // O valor de agora de um parâmetro, até onde se sabe: o lido, ou o último mandado daqui.
+  liveValue(slot, index) { return this.state.params[slot]?.[index] ?? this.live[slot].get(index); }
+  // Para gravar uma cena: os valores dos efeitos LIGADOS que estão diferentes do preset gravado (ou cujo valor
+  // gravado não se sabe), por posição: { posição: { t: modelo, v: { índice: valor }, b: { índice: gravado } } }.
+  // Só entram valores mexidos por esta página desde a carga do preset: o resto está como gravado.
+  sceneCapture() {
+    const st = this.state, out = {};
+    if (!st.fxOn || !st.fxType || this.fxStale) return out;
+    for (let slot = 0; slot < 5; slot++) {
+      if (!st.fxOn[slot] || !st.fxType[slot] || this.noStore[slot]) continue;
+      const e = { t: st.fxType[slot], v: {}, b: {} };
+      for (const i of this.written[slot]) {
+        const v = this.liveValue(slot, i), stored = this.storedKnown ? st.storedParams[slot]?.[i] : undefined;
+        if (v === undefined) continue;
+        if (stored !== undefined) { e.b[i] = stored; if (Math.abs(v - stored) < 1e-6) continue; }
+        e.v[i] = v;
+      }
+      if (Object.keys(e.v).length || Object.keys(e.b).length) out[slot] = e;
+    }
+    return out;
+  }
+  // Cena com valores: liga/desliga como em `on` e deixa os valores de `list` ([{ slot, index, value, base }]).
+  // Nunca escreve em efeito desligado (não testado na Nano; ler de efeito desligado a travou). Por isso a ordem:
+  // 1) nos efeitos que vão ser desligados, o valor gravado (base) volta antes de desligar, e assim um efeito
+  //    desligado fica sempre como no preset; 2) liga/desliga; 3) os valores dos efeitos que ficam ligados.
+  // Só manda o que difere do que a Nano tem, até onde se sabe. Devolve quantas mensagens saíram.
+  applyScene(on, list = []) {
+    const st = this.state;
+    if (!this.ready || !st.fxOn || this.fxStale) return 0;
+    let n = 0;
+    const write = (slot, index, value) => {
+      if (value === undefined || !(value >= 0 && value <= 1) || !st.fxOn[slot] || !st.fxType?.[slot] || this.noStore[slot]) return;
+      let cur = this.liveValue(slot, index);
+      if (cur === undefined && this.storedKnown && !this.written[slot].has(index)) cur = st.storedParams[slot]?.[index];
+      if (cur !== undefined && Math.abs(cur - value) < 1e-6) return;
+      if (st.params[slot] && index < st.params[slot].length) st.params[slot][index] = value;
+      this.written[slot].add(index); this.live[slot].set(index, value);
+      this.send(MSG.FxValue, fxParam(slot, index, value));
+      this.lastOwn = Date.now(); st.dirty = true; n++;
+    };
+    for (const it of list) if (st.fxOn[it.slot] && !on[it.slot]) write(it.slot, it.index, it.base);
+    n += this.setFx(on); // esquece os valores LIDOS do que acabou de ligar; o que foi mandado daqui (live) continua valendo
+    for (const it of list) if (on[it.slot]) write(it.slot, it.index, it.value);
+    if (n) { if (!this.replyTimer) this.request(); this.emit('change'); }
     return n;
   }
 
@@ -376,6 +445,14 @@ class NanoBase extends Emitter {
       st.ampRead = st.amp ? [...st.amp] : null;
       st.paramsRead = st.params.map(v => (v ? [...v] : null));
       if (st.fxOn) { st.baseFx = [...st.fxOn]; this.fxTouched = false; }
+      for (let slot = 0; slot < 5; slot++) { // o que foi mexido daqui passa a ser o gravado, onde se sabe o valor
+        for (const i of this.written[slot]) {
+          const v = st.params[slot]?.[i] ?? this.live[slot].get(i);
+          if (v !== undefined) (st.storedParams[slot] ??= [])[i] = v; else if (st.storedParams[slot]) delete st.storedParams[slot][i];
+        }
+        this.written[slot].clear(); this.live[slot].clear(); this.noStore[slot] = false;
+      }
+      this.storedKnown = true;
     }
     this.emit('saved', ok);
     this.emit('change');
@@ -395,7 +472,11 @@ class NanoBase extends Emitter {
   cancelRead() { clearTimeout(this.readTimer); clearTimeout(this.pumpTimer); this.reading = null; this.readTries = 0; }
   // Tudo que foi lido deixa de valer (ligação caiu).
   valuesLost() {
-    for (let slot = 0; slot < 5; slot++) this.forgetValues(slot);
+    for (let slot = 0; slot < 5; slot++) {
+      this.forgetValues(slot);
+      this.state.storedParams[slot] = null; this.written[slot].clear(); this.live[slot].clear(); this.noStore[slot] = false;
+    }
+    this.storedKnown = false;
     this.cancelRead();
     clearTimeout(this.ampTimer); this.ampTimer = null;
     this.state.ampRead = null; this.state.ampPending = [false, false, false, false, false];
@@ -449,6 +530,7 @@ class NanoBase extends Emitter {
     const st = this.state;
     if (!this.canEdit || !st.fxOn?.[slot] || !st.params[slot] || index >= st.params[slot].length || !(n >= 0 && n <= 1)) return false;
     st.params[slot][index] = n; st.dirty = true; (st.paramsPending[slot] ??= new Set()).add(index);
+    this.written[slot].add(index); this.live[slot].set(index, n);
     this.send(MSG.FxValue, fxParam(slot, index, n));
     this.lastOwn = Date.now();
     clearTimeout(this.paramTimer[slot]);
@@ -507,7 +589,7 @@ class NanoBase extends Emitter {
     if (!this.canEdit || !st.fxType || !SLOT_MODELS[slot]?.includes(type)) return false;
     if (st.fxType[slot] === type) return true;
     st.fxType[slot] = type; st.dirty = true; this.fxTouched = true;
-    this.forgetValues(slot); this.cancelRead();
+    this.forgetValues(slot); this.cancelRead(); this.modelChanged(slot);
     this.quiet(this.ms.loading);
     this.send(MSG.FxType, fxModelSelect(slot, type));
     this.lastOwn = Date.now();

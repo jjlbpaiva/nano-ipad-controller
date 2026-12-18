@@ -187,3 +187,154 @@ test('cenas: os padrões guardados podem ser esquecidos de uma vez (os aprendido
   assert.equal(new Scenes(st).list(3, 'Clean').length, 1, 'as cenas ficam');
   assert.equal(s.dropBases(), 0);
 });
+
+// ---------- cenas com valores de efeito (pedido do Jota, 18/12/2026) ----------
+import { sameFx, countFx, sceneTargets, baseComplete } from '../js/scenes.js';
+import { fxParam, fxParamsRequest } from '../js/protocol.js';
+import { FX_PARAMS } from '../js/fx-params.js';
+
+test('cenas: guardam os valores mexidos, por modelo, e o valor gravado de cada um', () => {
+  const st = store(), s = new Scenes(st);
+  const fx = { 3: { t: 6004, v: { 0: 0.6, 2: 0.25 } }, 4: { t: 8003, v: {} }, 9: { t: 1, v: { 0: 0.5 } }, 1: { t: 5, v: { 0: 7, x: 0.1 } } };
+  assert.equal(s.add(2, 'Crunch', [1, 0, 0, 1, 0], '', fx), 0);
+  assert.deepEqual(s.list(2, 'Crunch')[0].fx, { 3: { t: 6004, v: { 0: 0.6, 2: 0.25 } } }, 'só o que é válido fica');
+  assert.equal(s.add(2, 'Crunch', [1, 1, 0, 1, 0]), 1);
+  assert.equal(s.list(2, 'Crunch')[1].fx, undefined);
+  assert.ok(s.setBaseValues(2, 'Crunch', 3, 6004, { 0: 0.4 }));
+  assert.ok(!s.setBaseValues(2, 'Crunch', 3, 6004, { 0: 0.4 }), 'igual: não regrava');
+  assert.ok(!s.setBaseValues(2, 'Outro', 3, 6004, { 0: 0.4 }));
+  const again = new Scenes(st);
+  assert.deepEqual(again.baseValues(2, 'Crunch'), { 3: { t: 6004, v: { 0: 0.4 } } });
+  assert.deepEqual(again.baseValues(2, 'Outro'), {});
+  assert.ok(again.setBaseValues(2, 'Crunch', 3, 7022, { 1: 0.9 }), 'outro modelo na posição');
+  assert.deepEqual(again.baseValues(2, 'Crunch'), { 3: { t: 7022, v: { 1: 0.9 } } }, 'os valores do modelo antigo saem');
+  assert.ok(again.update(2, 'Crunch', 0, [1, 0, 0, 1, 0], null));
+  assert.equal(again.list(2, 'Crunch')[0].fx, undefined, 'regravada sem valores');
+  assert.equal(countFx(fx), 5); assert.equal(countFx(fx, [0, 5, 0, 6004, 0]), 4); assert.equal(countFx(null), 0);
+});
+
+test('cenas: o que mandar para cada posição da volta, com valores', () => {
+  const types = [27, 0, 0, 6004, 8003];
+  const list = [
+    { on: [1, 0, 0, 1, 0], fx: { 3: { t: 6004, v: { 0: 0.6 } } } },
+    { on: [1, 0, 0, 1, 1], fx: { 3: { t: 6004, v: { 2: 0.25 } }, 4: { t: 8003, v: { 1: 0.8 } }, 0: { t: 99, v: { 0: 0.1 } } } },
+  ];
+  const base = { 3: { t: 6004, v: { 0: 0.4, 2: 0.5 } }, 4: { t: 8003, v: { 1: 0.3 } } };
+  assert.deepEqual(sceneTargets(list, base, list[0].fx, types), [
+    { slot: 3, index: 0, value: 0.6, base: 0.4 }, { slot: 3, index: 2, value: 0.5, base: 0.5 }, { slot: 4, index: 1, value: 0.3, base: 0.3 }]);
+  assert.deepEqual(sceneTargets(list, base, null, types).map(x => x.value), [0.4, 0.5, 0.3], 'padrão: tudo volta ao gravado');
+  assert.deepEqual(sceneTargets(list, base, list[1].fx, types).map(x => x.value), [0.4, 0.25, 0.8], 'valor de outro modelo fica de fora');
+  assert.ok(baseComplete(list, base, types));
+  assert.ok(!baseComplete(list, { 3: { t: 6004, v: { 0: 0.4 } } }, types), 'falta o gravado de um valor: o padrão pede recarga');
+  assert.deepEqual(sceneTargets(list, { 3: { t: 6004, v: { 0: 0.4 } } }, null, types), [{ slot: 3, index: 0, value: 0.4, base: 0.4 }]);
+  assert.ok(sameFx(list[0].fx, { 3: { t: 6004, v: { 0: 0.6000001 } } }, types));
+  assert.ok(!sameFx(list[0].fx, null, types)); assert.ok(sameFx(null, undefined, types));
+  assert.ok(sameFx({ 0: { t: 99, v: { 0: 0.1 } } }, null, types), 'valores de um modelo que o preset não tem mais não contam');
+});
+
+function valuesRig() {
+  const n = new NanoDemo(), sent = [];
+  n.send = (type, payload) => sent.push([type, [...payload]]);
+  Object.assign(n.ms, { loading: 0, switchedOn: 0, reply: 40, confirm: 20, echo: 10 });
+  n.status = 'synced'; n.state.namesLoaded = true;
+  const TAPE = 6004, count = FX_PARAMS[TAPE].length;
+  // estado: preset 3, posições 1 e 4 com efeito (27 e Tape Delay); a 4 ligada ou não
+  const state = (on0, on3, dirty) => Uint8Array.from([0x68, 2, ...(dirty ? [0xc8, 2, 1] : []), 0xfa, 1, 5, on0 ? 0 : 1, 1, 1, on3 ? 0 : 1, 1, 0x80, 3, 27, 0x98, 3, 0xf4, 0x2e]);
+  const values = (over = {}) => { const b = new Uint8Array(count * 4); for (let i = 0; i < count; i++) new DataView(b.buffer).setFloat32(4 * i, over[i] ?? (i + 1) / 20, true); return Uint8Array.from([0x08, 6, 0x22, b.length, ...b]); };
+  const f32 = x => new Float32Array([x])[0];
+  const stop = () => { n.valuesLost(); clearTimeout(n.replyTimer); };
+  return { n, sent, state, values, f32, stop, TAPE };
+}
+
+test('Nano: valor lido sem ter sido mexido é o gravado; a cena captura só o que mudou, só de efeito ligado', () => {
+  const { n, sent, state, values, f32, stop, TAPE } = valuesRig();
+  n.onMessage(MSG.StateResponse, state(true, true, false));
+  assert.deepEqual(n.state.fxType, [27, 0, 0, TAPE, 0]);
+  assert.ok(n.storedKnown);
+  assert.deepEqual(n.sceneCapture(), {}, 'nada mexido: nada a guardar');
+  n.watchParams([3]);
+  assert.deepEqual(sent.at(-1), [MSG.FxParamsRequest, fxParamsRequest(3)]);
+  n.onMessage(MSG.FxParamsResponse, values());
+  assert.equal(n.state.storedParams[3][0], f32(0.05));
+  assert.ok(n.setParam(3, 0, 0.6)); assert.ok(n.setParam(3, 2, 0.25)); assert.ok(n.setParam(3, 2, f32(0.15)), 'de volta ao gravado');
+  assert.deepEqual(n.sceneCapture(), { 3: { t: TAPE, v: { 0: 0.6 }, b: { 0: f32(0.05), 2: f32(0.15) } } });
+  // relido depois de mexido: o gravado do índice 0 continua o de antes
+  n.forgetValues(3); n.watchParams([]); n.watchParams([3]);
+  n.onMessage(MSG.FxParamsResponse, values({ 0: 0.6 }));
+  assert.equal(n.state.storedParams[3][0], f32(0.05));
+  // efeito desligado: os valores dele não entram na cena
+  n.toggleFx(3);
+  assert.deepEqual(n.sceneCapture(), {});
+  stop();
+});
+
+test('Nano: página aberta com o preset já editado não sabe o gravado; depois de recarregar, sabe', () => {
+  const { n, state, values, f32, stop, TAPE } = valuesRig();
+  n.onMessage(MSG.StateResponse, state(true, true, true));
+  assert.ok(!n.storedKnown);
+  n.watchParams([3]);
+  n.onMessage(MSG.FxParamsResponse, values({ 0: 0.9 }));
+  assert.equal(n.state.storedParams[3], null, 'pode ser um valor já mexido: não vale como gravado');
+  n.setParam(3, 0, 0.7);
+  assert.deepEqual(n.sceneCapture(), { 3: { t: TAPE, v: { 0: 0.7 }, b: {} } }, 'guarda o valor, sem o gravado');
+  n.reloadPreset();
+  n.onMessage(MSG.SetPresetSlotsResponse, Uint8Array.from([0x20, 1]));
+  n.onMessage(MSG.StateResponse, state(true, true, false));
+  assert.ok(n.storedKnown);
+  assert.deepEqual(n.sceneCapture(), {});
+  n.status = 'synced'; n.quietUntil = 0; n.watchParams([]); n.watchParams([3]);
+  n.onMessage(MSG.FxParamsResponse, values());
+  assert.equal(n.state.storedParams[3][0], f32(0.05));
+  stop();
+});
+
+test('Nano: aplicar cena com valores: só o que difere, nunca em efeito desligado, e o gravado volta antes de desligar', () => {
+  const { n, sent, state, stop } = valuesRig();
+  n.onMessage(MSG.StateResponse, state(true, false, false)); // Tape Delay desligado no preset gravado
+  const base = [true, false, false, false, false], scene = [true, false, false, true, false];
+  const list = [{ slot: 3, index: 0, value: 0.6, base: 0.05 }, { slot: 3, index: 2, value: 0.15, base: 0.15 }];
+  const types = () => sent.map(x => x[0]);
+  sent.length = 0;
+  // padrão → cena: liga o delay e só depois manda o valor (os dois, porque a página nunca leu os valores dele)
+  assert.equal(n.applyScene(scene, list), 3);
+  assert.deepEqual(sent, [[MSG.Bypass, fxBypass(3, true)], [MSG.StateRequest, sent[1][1]], [MSG.FxValue, fxParam(3, 0, 0.6)], [MSG.FxValue, fxParam(3, 2, 0.15)]]);
+  assert.ok(n.state.dirty);
+  n.onMessage(MSG.StateResponse, state(true, true, false));
+  // a mesma cena de novo: nada
+  sent.length = 0;
+  assert.equal(n.applyScene(scene, list), 0);
+  assert.deepEqual(sent, []);
+  // cena → padrão: primeiro o valor gravado volta, depois o delay desliga
+  const back = [{ slot: 3, index: 0, value: 0.05, base: 0.05 }, { slot: 3, index: 2, value: 0.15, base: 0.15 }];
+  assert.equal(n.applyScene(base, back), 2);
+  assert.deepEqual(types(), [MSG.FxValue, MSG.Bypass, MSG.StateRequest]);
+  assert.deepEqual(sent[0], [MSG.FxValue, fxParam(3, 0, 0.05)]);
+  n.onMessage(MSG.StateResponse, state(true, false, true));
+  // padrão de novo, com o delay desligado: nenhum valor é mandado
+  sent.length = 0;
+  assert.equal(n.applyScene(base, back), 0);
+  // de volta à cena: liga e manda só o que difere do que a Nano tem (o índice 2 já está no valor certo)
+  assert.equal(n.applyScene(scene, list), 2);
+  assert.deepEqual(types(), [MSG.Bypass, MSG.StateRequest, MSG.FxValue]);
+  assert.deepEqual(sent[2], [MSG.FxValue, fxParam(3, 0, 0.6)]);
+  // a cena capturada agora traz o valor aplicado, mesmo sem a tela ter lido os valores do efeito
+  n.onMessage(MSG.StateResponse, state(true, true, false));
+  assert.deepEqual(n.sceneCapture()[3], { t: 6004, v: { 0: 0.6, 2: 0.15 }, b: {} }, 'sem o gravado: a página compara com o que tem guardado');
+  stop();
+});
+
+test('Nano: gravar o preset faz dos valores de agora os gravados', () => {
+  const { n, state, values, f32, stop } = valuesRig();
+  n.onMessage(MSG.StateResponse, state(true, true, false));
+  n.watchParams([3]); n.onMessage(MSG.FxParamsResponse, values());
+  n.setParam(3, 0, 0.6);
+  n.onMessage(MSG.DirtyChanged, Uint8Array.from([0x18, 1]));
+  clearTimeout(n.paramTimer[3]); n.paramTimer[3] = null; n.state.paramsPending[3] = null;
+  assert.equal(n.savePreset(), '');
+  n.onMessage(MSG.DirtyChanged, new Uint8Array());
+  assert.equal(n.state.storedParams[3][0], 0.6);
+  assert.deepEqual(n.sceneCapture(), {});
+  assert.equal(n.state.storedParams[3][1], f32(0.1));
+  clearTimeout(n.saveTimer); clearTimeout(n.saveRead);
+  stop();
+});

@@ -103,6 +103,16 @@ Uma cena guarda quais efeitos do preset ficam ligados (só liga/desliga; não gu
 - Usar: pisar no preset que já está carregado anda na volta **padrão → cena 1 → … → última cena → padrão**
   (decisão do Jota, 17/12/2026). Com uma cena só, a pisada alterna entre o padrão e ela. Tocar em PADRÃO ou numa
   cena na tela vai direto; "próxima cena" e "cena anterior" também podem ir no segurar/2× de um botão.
+- **Valores na cena** (pedido do Jota, 18/12/2026): além do liga/desliga, a cena guarda os valores dos efeitos
+  **ligados** que estavam diferentes do preset gravado na hora de gravar a cena (mudados pela Edição Rápida ou pelo
+  editor de efeito; o que não foi mexido fica como no preset). Junto fica o valor gravado de cada um desses
+  parâmetros, para o padrão e as outras cenas poderem devolvê-lo. Ao trocar de posição a página manda só o que
+  difere do que a Nano tem. Nunca escreve valor em efeito desligado (não foi testado na Nano; ler de efeito desligado
+  a travou): num efeito que a cena desliga, o valor gravado volta antes de desligar; num que ela liga, o valor vai
+  depois de ligar. Voltar ao padrão com tudo no valor exato faz a Nano tirar a marca de editado. Gravar o preset na
+  Nano (SALVAR) faz dos valores de agora os gravados. Página aberta com o preset já editado não sabe os valores
+  gravados: a cena guarda o valor assim mesmo e o primeiro PADRÃO recarrega o preset. Fora da cena: Gain e Level da
+  captura, troca de modelo, captura e Cab/IR. **Não testado na Nano de verdade.**
 - **Padrão** é o preset como está gravado na Nano. A página aprende quais efeitos ele liga no estado que a Nano
   manda logo depois de carregar o preset (ou ao conectar, com o preset sem alteração) e guarda isso junto das cenas.
   Depois de qualquer liga/desliga, a marca "sem alteração" do estado não ensina mais nada até a próxima carga: a
