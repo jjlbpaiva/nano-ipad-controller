@@ -7,7 +7,7 @@ import { FX_MODELS } from './fx-models.js';
 import { SLOT_NAMES, PRESETS, TEMPO_MIN, TEMPO_MAX } from './protocol.js';
 import { Scenes, MAX_SCENES, sameScene, sameFx, countFx, sceneTargets, baseComplete, countExtra, extraTargets, extraComplete, sameExtra, extraFits } from './scenes.js';
 import { pedalSvg, catIcon, blockIcon } from './pedals.js';
-import { quickList, effectItems, optionIndex, optionValue, paramText, paramParts, shownValue, stepped, dragged, ampPercent, ampStepped, ampDragged, modelName } from './quick.js';
+import { quickList, effectItems, optionIndex, optionValue, paramText, paramParts, shownValue, stepped, dragged, ampPercent, ampStepped, ampDragged, modelName, sceneValueList } from './quick.js';
 import { SLOT_MODELS } from './fx-params.js';
 import { fxInfo, CAT_NAMES } from './fx-info.js';
 import { TapTempo } from './tap.js';
@@ -33,7 +33,7 @@ localStorage.removeItem('fsMap'); localStorage.removeItem('fsMap2'); localStorag
 // Visuais (pedido do Jota, 18/12/2026): a mesma página com outra cara, escolhida nos Ajustes. Só o CSS muda
 // (css/themes.css, pelo atributo data-theme do <html>); botões, telas e funções são os mesmos. [id, nome, cor de fundo]
 const THEMES = [['ambar', 'Âmbar', '#0b0b0c'], ['rack', 'Rack', '#26282c'], ['papel', 'Papel', '#f1ecdf'], ['neon', 'Neon', '#0c0420'],
-  ['terminal', 'Terminal', '#020804'], ['blocos', 'Blocos', '#101010'], ['minimo', 'Mínimo', '#000000'], ['fluxo', 'Fluxo', '#0a0d12']];
+  ['terminal', 'Terminal', '#020804'], ['blocos', 'Blocos', '#101010'], ['minimo', 'Mínimo', '#000000'], ['fluxo', 'Fluxo', '#0a0d12'], ['grade', 'Grade', '#0c0c0e']];
 const prefs = {
   theme: THEMES.some(t => t[0] === localStorage.getItem('theme')) ? localStorage.getItem('theme') : 'ambar',
   holdMs: Number(localStorage.getItem('holdMs')) || 600,
@@ -1542,10 +1542,12 @@ function renderSceneSheet() {
   const stored = [placed(st?.storedBlocks?.[0]), placed(st?.storedBlocks?.[1])];
   const names = on => (on ? SLOT_NAMES.map((_, k) => (on[k] && st.fxType?.[k] ? modelName(st.fxType[k]) : '')).filter(Boolean).join(' · ') || 'nenhum efeito ligado' : '');
   const card = (sc, i) => {
-    const n = countFx(sc.fx, st.fxType), blocks = ['cap', 'cab'].map((key, w) => (sc[key] !== undefined ? sc[key] !== 0 : stored[w]));
+    const blocks = ['cap', 'cab'].map((key, w) => (sc[key] !== undefined ? sc[key] !== 0 : stored[w]));
+    // cada efeito com valor guardado, por extenso: "Tape Delay  Mix 40% · Feedback 35%"
+    const vals = sceneValueList(sc.fx, st.fxType).map(v => `<i class="on val c-${v.cat}"><b>${esc(v.model)}</b> ${esc(v.values.join(' · '))}</i>`).join('');
     return `<div class="scard${i + 1 === cur ? ' on' : ''}" data-i="${i}"><div class="sc-h"><span class="sc-n">${i + 1}</span><input value="${esc(sc.name)}" maxlength="24" aria-label="Nome da cena" enterkeyhint="done"></div>`
       + mini(sc.on, blocks) + `<p class="sc-fx">${esc(names(sc.on))}</p>`
-      + `<span class="tags">${n ? `<i class="on">＋ ${n} valor${n > 1 ? 'es' : ''}</i>` : ''}${extraTags(sc)}</span>`
+      + `<span class="tags">${vals}${extraTags(sc)}</span>`
       + `<div class="sc-b"><button class="btn" data-act="update">REGRAVAR COM O DE AGORA</button>`
       + `<div class="sc-row"><button class="btn ghost" data-act="up"${i ? '' : ' disabled'} aria-label="Mais cedo na ordem">◂</button><button class="btn ghost" data-act="down"${i < list.length - 1 ? '' : ' disabled'} aria-label="Mais tarde na ordem">▸</button><button class="btn ghost" data-act="del">APAGAR</button></div>`
       + `${i + 1 === cur ? '<span class="sc-use">EM USO</span>' : '<button class="btn primary" data-act="apply">USAR</button>'}</div></div>`;
@@ -1572,7 +1574,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 35; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 36; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;

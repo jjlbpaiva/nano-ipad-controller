@@ -1,7 +1,7 @@
 // Edição Rápida: quais barras aparecem, o número mostrado, o passo de cada pisada e a leitura dos valores na Nano.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { quickList, shownValue, nanoValue, paramText, stepped, dragged, ampPercent, ampStepped, ampDragged } from '../js/quick.js';
+import { quickList, shownValue, nanoValue, paramText, stepped, dragged, ampPercent, ampStepped, ampDragged, sceneValueList } from '../js/quick.js';
 import { FX_PARAMS } from '../js/fx-params.js';
 import { FX_MODELS } from '../js/fx-models.js';
 import { NanoDemo } from '../js/nano.js';
@@ -188,4 +188,16 @@ test('arrasto com o dedo em Gain e Level: de um em um ponto, com volta exata ao 
   assert.equal(ampDragged(128, 3), 255);
   assert.equal(ampDragged(128, -3), 0);
   assert.equal(ampDragged(200, -0.28, 127), 127, 'na porcentagem do valor lido devolve o valor lido');
+});
+
+test('valores de uma cena por extenso: por efeito, na ordem da Nano, só dos modelos que o preset tem', () => {
+  const mix = FX_PARAMS[TAPE].findIndex(p => p[0] === 'Mix'), fb = FX_PARAMS[TAPE].findIndex(p => p[0] === 'Feedback');
+  const fx = { 3: { t: TAPE, v: { [fb]: nanoValue(FX_PARAMS[TAPE][fb], 35), [mix]: nanoValue(FX_PARAMS[TAPE][mix], 40) } }, 4: { t: HALL, v: { 0: 0.5 } } };
+  const list = sceneValueList(fx, [0, 0, 0, TAPE, AMBIENCE]); // o reverb do preset já é outro modelo: fica de fora
+  assert.equal(list.length, 1);
+  assert.equal(list[0].model, 'Tape Delay');
+  assert.equal(list[0].cat, 'delay');
+  assert.deepEqual([...list[0].values].sort(), ['Feedback 35%', 'Mix 40%']);
+  assert.deepEqual(sceneValueList(null), []);
+  assert.deepEqual(sceneValueList({ 0: { t: 999999, v: { 2: 0.3 } } }).map(v => v.values), [['parâmetro 3']]);
 });

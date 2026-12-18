@@ -83,6 +83,24 @@ export function paramParts(p, n) {
   const unit = p[5], v = shownValue(p, n);
   return [unit === '%' ? String(Math.round(v)) : v.toFixed(p[6] < 0 ? 1 : p[6]), unit || ''];
 }
+// Os valores de efeito que uma cena guarda, por extenso e por efeito (tela das cenas; o Jota perguntou em 18/12/2026
+// como o parâmetro alterado aparecia: era só uma contagem). `fx` = { posição: { t: modelo, v: { índice: valor 0-1 } } }.
+// Só entram os modelos que o preset tem agora (`types`). Devolve [{ slot, cat, model, values: ['Mix 40%', …] }].
+export function sceneValueList(fx, types) {
+  const out = [];
+  for (const [slot, e] of Object.entries(fx || {})) {
+    if (types && types[slot] !== e.t) continue;
+    const params = FX_PARAMS[e.t] || [], order = FX_ORDER[e.t] || params.map((_, i) => i);
+    const keys = Object.keys(e.v).map(Number).sort((a, b) => order.indexOf(a) - order.indexOf(b));
+    const values = keys.map(index => {
+      const p = params[index], n = e.v[index];
+      if (!p) return `parâmetro ${index + 1}`;
+      return `${p[0]} ${isRange(p) ? paramText(p, n) : p[1][optionIndex(p, n)] ?? ''}`.trim();
+    });
+    if (values.length) out.push({ slot: Number(slot), cat: FX_MODELS[e.t]?.[1] || 'none', model: modelName(e.t), values });
+  }
+  return out.sort((a, b) => a.slot - b.slot);
+}
 // Uma pisada: um vigésimo do curso do controle, nos passos do próprio parâmetro e nunca menos que um passo.
 // Não dá a volta: no fim do curso devolve null.
 export function stepped(p, n, dir) {

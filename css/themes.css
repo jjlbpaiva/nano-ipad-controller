@@ -2,12 +2,13 @@
    Cada visual vale quando o <html> tem data-theme="…" (js/app.js, applyTheme). Sem o atributo, vale o Âmbar, que é
    o css/app.css puro. Aqui só muda aparência: nenhum visual esconde botão, função ou aviso.
    Letras (todas SIL Open Font License, arquivos sem alteração em fonts/, licenças em fonts/OFL-*.txt):
-   Doto (Rack), DM Serif Display (Papel), Orbitron (Neon), VT323 (Terminal), Anton (Blocos), Outfit (Fluxo). O Mínimo usa só a
+   Doto (Rack), DM Serif Display (Papel), Orbitron (Neon), VT323 (Terminal), Anton (Blocos), Outfit (Fluxo), Manrope (Grade). O Mínimo usa só a
    Barlow Condensed da página. */
 @font-face { font-family: "Doto"; font-weight: 100 900; src: url(../fonts/Doto-ROND-wght.ttf) format("truetype"); font-display: block; }
 @font-face { font-family: "DM Serif Display"; font-weight: 100 900; src: url(../fonts/DMSerifDisplay-Regular.ttf) format("truetype"); font-display: block; }
 @font-face { font-family: "Orbitron"; font-weight: 400 900; src: url(../fonts/Orbitron-wght.ttf) format("truetype"); font-display: block; }
 @font-face { font-family: "VT323"; font-weight: 100 900; src: url(../fonts/VT323-Regular.ttf) format("truetype"); font-display: block; }
+@font-face { font-family: "Manrope"; font-weight: 200 800; src: url(../fonts/Manrope-wght.ttf) format("truetype"); font-display: block; }
 @font-face { font-family: "Outfit"; font-weight: 100 900; src: url(../fonts/Outfit-wght.ttf) format("truetype"); font-display: block; }
 @font-face { font-family: "Anton"; font-weight: 100 900; src: url(../fonts/Anton-Regular.ttf) format("truetype"); font-display: block; }
 
@@ -23,6 +24,7 @@
 .theme.t-minimo i { --b: #000; --n: #fff; --k1: #fff; --k2: #2a2a2a; --k3: #2a2a2a; --k4: #2a2a2a; --r: 0;
   background: linear-gradient(var(--n), var(--n)) 50% 34% / 50% 10% no-repeat, linear-gradient(90deg, var(--k1) 0 22%, transparent 22% 26%, var(--k2) 26% 48%, transparent 48% 52%, var(--k3) 52% 74%, transparent 74% 78%, var(--k4) 78% 100%) 50% 84% / 86% 4% no-repeat, var(--b); }
 .theme.t-fluxo i { --b: radial-gradient(#243040 1px, transparent 1.6px) 0 0 / 7px 7px, #0a0d12; --n: #f2f6fa; --k1: #2fe3c6; --k2: #ff6b8b; --k3: #45b9ff; --k4: #b091ff; --r: 6px; }
+.theme.t-grade i { --b: linear-gradient(#232327 1px, transparent 1px) 0 0 / 9px 9px, linear-gradient(90deg, #232327 1px, transparent 1px) 0 0 / 9px 9px, #0c0c0e; --n: #fafafa; --k1: #fafafa; --k2: #34343a; --k3: #34343a; --k4: #34343a; --r: 5px; }
 .theme.t-blocos i { --b: #101010; --n: #f2ead8; --nx: 14%; --k1: #e8402a; --k2: #f5c518; --k3: #3d7dff; --k4: #f2ead8; --r: 0; }
 
 /* =====================================================================================================
@@ -1068,15 +1070,15 @@
 [data-theme=fluxo] .sgj.out { border-left-color: var(--amber); filter: drop-shadow(0 0 5px rgb(var(--acc) / .7)); }
 /* botões: painel de vidro escuro com um anel de luz em volta do número; --k = a cor do que o botão liga */
 [data-theme=fluxo] .sw { --k: var(--amber); --kg: rgb(var(--acc) / .55); border-radius: 16px; border: 1px solid var(--line); background: linear-gradient(180deg, #141c26, #0c1118); }
-[data-theme=fluxo] .sw[data-cat=drive] { --k: #ff6b8b; --kg: rgba(255,107,139,.55); }
-[data-theme=fluxo] .sw[data-cat=mod] { --k: #a4d94a; --kg: rgba(164,217,74,.5); }
-[data-theme=fluxo] .sw[data-cat=delay] { --k: #45b9ff; --kg: rgba(69,185,255,.55); }
-[data-theme=fluxo] .sw[data-cat=reverb] { --k: #b091ff; --kg: rgba(176,145,255,.55); }
-[data-theme=fluxo] .sw[data-cat=comp] { --k: #3fd0c0; --kg: rgba(63,208,192,.5); }
-[data-theme=fluxo] .sw:is([data-cat=eq], [data-cat=util], [data-cat=gate], [data-cat=none]) { --k: #a9b7c6; --kg: rgba(169,183,198,.45); }
-[data-theme=fluxo] .sw[data-cat=filter] { --k: #e3c04a; --kg: rgba(227,192,74,.5); }
-[data-theme=fluxo] .sw[data-cat=wah] { --k: #e08a4a; --kg: rgba(224,138,74,.5); }
-[data-theme=fluxo] .sw[data-cat=pitch] { --k: #f08fd0; --kg: rgba(240,143,208,.5); }
+:is([data-theme=fluxo], [data-theme=grade], [data-theme=compacto]) .sw[data-cat=drive] { --k: #ff6b8b; --kg: rgba(255,107,139,.55); }
+:is([data-theme=fluxo], [data-theme=grade], [data-theme=compacto]) .sw[data-cat=mod] { --k: #a4d94a; --kg: rgba(164,217,74,.5); }
+:is([data-theme=fluxo], [data-theme=grade], [data-theme=compacto]) .sw[data-cat=delay] { --k: #45b9ff; --kg: rgba(69,185,255,.55); }
+:is([data-theme=fluxo], [data-theme=grade], [data-theme=compacto]) .sw[data-cat=reverb] { --k: #b091ff; --kg: rgba(176,145,255,.55); }
+:is([data-theme=fluxo], [data-theme=grade], [data-theme=compacto]) .sw[data-cat=comp] { --k: #3fd0c0; --kg: rgba(63,208,192,.5); }
+:is([data-theme=fluxo], [data-theme=grade], [data-theme=compacto]) .sw:is([data-cat=eq], [data-cat=util], [data-cat=gate], [data-cat=none]) { --k: #a9b7c6; --kg: rgba(169,183,198,.45); }
+:is([data-theme=fluxo], [data-theme=grade], [data-theme=compacto]) .sw[data-cat=filter] { --k: #e3c04a; --kg: rgba(227,192,74,.5); }
+:is([data-theme=fluxo], [data-theme=grade], [data-theme=compacto]) .sw[data-cat=wah] { --k: #e08a4a; --kg: rgba(224,138,74,.5); }
+:is([data-theme=fluxo], [data-theme=grade], [data-theme=compacto]) .sw[data-cat=pitch] { --k: #f08fd0; --kg: rgba(240,143,208,.5); }
 [data-theme=fluxo] .sw .head { align-items: flex-start; }
 [data-theme=fluxo] .sw .num { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 4px solid #2a3544; font-size: 16px; letter-spacing: 0; color: var(--dim); transition: border-color .15s, box-shadow .15s; }
 [data-theme=fluxo] .sw .label { font-family: var(--display); font-weight: 500; font-size: clamp(22px, 4.5vh, 46px); letter-spacing: -.005em; line-height: 1.06; }
@@ -1105,3 +1107,88 @@
 [data-theme=fluxo] .mode-show .sw .num { width: 24px; height: 24px; border-width: 3px; font-size: 13px; }
 [data-theme=fluxo] .mode-show .sw .label { font-size: clamp(19px, 3.2vh, 28px); }
 [data-theme=fluxo] .mode-show .sw .line { height: 4px; margin-top: 6px; }
+
+/* =====================================================================================================
+   GRADE (pedido do Jota, 18/12/2026: "um novo estilo visual baseado na quad cortex, no sistema da quad
+   cortex"). Feito no espírito: grafite fosco e branco, tudo em células de canto arredondado sobre uma grade,
+   blocos de cor chapada com o ícone em branco, e cada botão do pé com um anel de luz em volta e um botão de
+   girar no canto. Nome, desenho, ícones e letra são daqui: não copia a tela, a marca nem os ícones de nenhum
+   produto.
+   ===================================================================================================== */
+[data-theme=grade] {
+  --bg: #0c0c0e; --bg2: #131316; --line: #2a2a30; --text: #fafafa; --dim: #a0a0aa; --faint: #606069;
+  --amber: #fafafa; --amber-soft: #c9c9d1; --amber-deep: #1e1e23; --acc: 250 250 250; --ink: 225 225 240; --hi: #fff; --on-acc: #0c0c0e;
+  --card: #17171a; --card2: #131316; --down: #26262c; --arm: #131316; --stage2: #ffb84a; --stage2t: #ffc874; --none: #3a3a42;
+  --display: "Manrope", "Barlow Condensed", system-ui, sans-serif; --name-k: .74; --tuner-bg: #0c0c0e;
+}
+[data-theme=grade] #app { background: #0c0c0e; }
+[data-theme=grade] .top { border-bottom: 1px solid var(--line); }
+[data-theme=grade] .brand { font-family: var(--display); font-weight: 700; letter-spacing: .12em; font-size: 16px; }
+[data-theme=grade] .brand b { color: var(--dim); font-weight: 400; }
+[data-theme=grade] .modeTag { gap: 2px; padding: 3px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); font-family: var(--display); font-size: 13px; font-weight: 700; letter-spacing: .14em; }
+[data-theme=grade] .modeTag span { padding: 7px 14px; border-radius: 9px; }
+[data-theme=grade] :is(.mode-presets .m-presets, .mode-stomp .m-stomp, .mode-edit .m-edit, .mode-show .m-show) { background: #fafafa; color: #0c0c0e; }
+[data-theme=grade] :is(.mode-list .m-presets, .mode-tap .m-presets, .mode-blocks .m-presets, .mode-fxedit .m-stomp, .mode-fxpick .m-stomp) { background: #34343a; color: #fafafa; }
+[data-theme=grade] .pnum { padding: 2px 10px; border-radius: 8px; border: 1.5px solid #4a4a52; color: var(--text); font-family: var(--display); font-weight: 700; letter-spacing: .08em; }
+[data-theme=grade] .pname { font-weight: 700; letter-spacing: -.035em; line-height: 1.04; text-shadow: none; }
+[data-theme=grade] .pill.edited { border-radius: 8px; background: #fafafa; color: #0c0c0e; border-color: #fafafa; }
+[data-theme=grade] .scene { border-radius: 10px; border: 1.5px solid var(--line); background: var(--card); font-family: var(--display); font-weight: 600; }
+[data-theme=grade] .scene.on { background: #fafafa; border-color: #fafafa; box-shadow: none; }
+[data-theme=grade] .scene.on small { color: rgb(12 12 14 / .55); }
+[data-theme=grade] .scene.tool { background: none; }
+/* a cadeia de sinal mora numa grade de células; o bloco ligado é uma célula de cor chapada com o ícone branco */
+[data-theme=grade] .sig { isolation: isolate; margin: 0 0 14px; padding: 1.4vh 10px 1.6vh; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; --tile: clamp(50px, 8.8vh, 74px); --cable: #45454d;
+  background: linear-gradient(#1f1f24 1.5px, transparent 1.5px) 0 -1px / 34px 34px, linear-gradient(90deg, #1f1f24 1.5px, transparent 1.5px) -1px 0 / 34px 34px, var(--card2); }
+[data-theme=grade] .sig::before { z-index: -1; left: 20px; right: 24px; height: 2px; top: calc(1.4vh + var(--lab) + var(--tile) / 2 - 1px); }
+[data-theme=grade] .sgk { font-family: var(--display); font-size: 11px; font-weight: 700; letter-spacing: .16em; color: var(--dim); }
+[data-theme=grade] .sgt { border-radius: 20%; background: #1b1b1f; border: 1.5px solid #3a3a42; color: #60606a; }
+[data-theme=grade] .sg.blk .sgt { border-radius: calc(var(--tile) * .2); }
+[data-theme=grade] .sg.blk { --c: #fafafa; --cg: rgb(250 250 250 / .25); }
+[data-theme=grade] .sg.on .sgt { background: var(--c); border-color: var(--c); color: #fff; box-shadow: 0 0 0 4px #131316; }
+[data-theme=grade] .sg.blk.on .sgt { color: #0c0c0e; }
+[data-theme=grade] .sg.empty .sgt { background: #131316; border: 1.5px dashed #3a3a42; }
+[data-theme=grade] .sgn { font-family: var(--display); font-weight: 600; letter-spacing: -.01em; font-size: clamp(14px, 2.1vh, 21px); }
+[data-theme=grade] .sgj.in { border-color: #fafafa; background: #131316; }
+[data-theme=grade] .sgj.out { border-left-color: #fafafa; }
+/* botões: célula fosca; ligado = anel de luz na volta toda (--k = a cor do que o botão liga); o número fica num botão de girar */
+[data-theme=grade] .sw { --k: #fafafa; --kg: rgb(250 250 250 / .4); border-radius: 18px; border: 3px solid #26262c; background: #151518; padding: 13px 15px 0; }
+[data-theme=grade] .sw .head { align-items: flex-start; }
+[data-theme=grade] .sw .num { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; font-family: var(--display); font-size: 16px; font-weight: 800; letter-spacing: 0; color: #dcdce2;
+  background: radial-gradient(circle at 50% 50%, #2a2a30 0 52%, transparent 54%), repeating-conic-gradient(#5a5a64 0 6deg, #2c2c32 6deg 12deg); box-shadow: 0 2px 6px rgb(0 0 0 / .6), inset 0 0 0 1px #000; }
+[data-theme=grade] .sw .label { font-family: var(--display); font-weight: 700; font-size: clamp(21px, 4.3vh, 44px); letter-spacing: -.03em; line-height: 1.08; }
+[data-theme=grade] .sw .sub { font-size: 15px; }
+[data-theme=grade] .sw .line { height: 5px; margin: 12px -15px 0; background: #1f1f24; }
+[data-theme=grade] .sw.active { border-color: var(--k); background: #1a1a1e; box-shadow: 0 0 22px -4px var(--kg), inset 0 0 18px -8px var(--kg); }
+[data-theme=grade] .sw.active .label { color: #fff; }
+[data-theme=grade] .sw.active .sub { color: var(--k); }
+[data-theme=grade] .sw.active .num { color: #0c0c0e; background: radial-gradient(circle at 50% 50%, var(--k) 0 52%, transparent 54%), repeating-conic-gradient(#8a8a94 0 6deg, #3a3a42 6deg 12deg); }
+[data-theme=grade] .sw.active .line { background: var(--k); box-shadow: none; }
+[data-theme=grade] .sw.down, [data-theme=grade] .sw.active.down { background: var(--down); }
+[data-theme=grade] .sw.fired::after { border-radius: 15px; }
+[data-theme=grade] .scs i { border-radius: 7px; border: 1.5px solid #3a3a42; background: #1b1b1f; }
+[data-theme=grade] .sw.active .scs i { border-color: #4a4a52; color: var(--dim); }
+[data-theme=grade] .scs i.on, [data-theme=grade] .sw.active .scs i.on { background: #fafafa; border-color: #fafafa; color: #0c0c0e; }
+[data-theme=grade] .sw .arm b { font-family: var(--display); font-weight: 700; letter-spacing: -.03em; }
+/* barras: células; a escolhida ganha o contorno branco */
+[data-theme=grade] .qtrack { border: 2px solid #26262c; border-radius: 12px; background: #151518; }
+[data-theme=grade] .qfill { opacity: .45; }
+[data-theme=grade] .qbar.sel .qtrack { border-color: #fafafa; box-shadow: none; }
+[data-theme=grade] .qbar.sel .qfill { opacity: 1; }
+[data-theme=grade] .qbar.c-amp { --c: #8f8f9b; --cg: transparent; } /* a captura é branca neste visual: a barra cheia em branco esconderia o número */
+[data-theme=grade] .qbar.c-amp.sel .qname { color: #fff; }
+[data-theme=grade] .qval b { font-family: var(--display); font-weight: 700; letter-spacing: -.03em; }
+[data-theme=grade] .fxhead h2, [data-theme=grade] .tbpm { font-family: var(--display); font-weight: 700; letter-spacing: -.035em; }
+/* listas: a linha escolhida é uma célula com contorno */
+[data-theme=grade] .prow { border-radius: 12px; }
+[data-theme=grade] .prow.sel { color: #fff; background: #1b1b1f; box-shadow: inset 0 0 0 2px #fafafa; font-family: var(--display); font-weight: 700; letter-spacing: -.03em; }
+[data-theme=grade] .prow.sel .pn { color: var(--dim); letter-spacing: .08em; }
+[data-theme=grade] .mlist .prow.sel { color: #fff; box-shadow: inset 0 0 0 2px var(--c); background: #1b1b1f; }
+[data-theme=grade] .blocks .bcol.on { border-radius: 16px; }
+[data-theme=grade] .qfocus { --veil: rgb(10 10 12 / .72); }
+[data-theme=grade] .tuner.in .tnote { color: var(--ok); text-shadow: none; }
+[data-theme=grade] .tuner.in .tneedle { background: var(--ok); box-shadow: 0 0 18px var(--ok); }
+/* modo Violeta: botões baixos */
+[data-theme=grade] .mode-show .sw { border-width: 2px; padding-top: 8px; }
+[data-theme=grade] .mode-show .sw .num { width: 24px; height: 24px; font-size: 12px; }
+[data-theme=grade] .mode-show .sw .label { font-size: clamp(18px, 3vh, 26px); }
+[data-theme=grade] .mode-show .sw .line { height: 4px; margin-top: 6px; }

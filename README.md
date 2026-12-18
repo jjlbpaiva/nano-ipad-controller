@@ -152,7 +152,8 @@ da captura (abaixo).
 - **EDITAR** abre a tela das cenas (refeita a pedido do Jota em 18/12/2026: "uma lista horizontal"; o desenho é
   proposta): quatro cartões lado a lado, na ordem em que a pisada anda: **Padrão** e os três lugares de cena. Cada
   cartão mostra a cadeia de sinal em miniatura (aceso = ligado naquela cena), os nomes dos efeitos ligados e o que
-  mais a cena guarda. Nele: dar nome, **REGRAVAR COM O DE AGORA** e **APAGAR** (os dois pedem um segundo toque),
+  mais a cena guarda, por extenso: cada efeito com valor guardado numa etiqueta da cor do grupo ("Tape Delay  Mix
+  59% · Feedback 88%"), os botões da captura ("Gain 62%"), a captura e o Cab/IR. Nele: dar nome, **REGRAVAR COM O DE AGORA** e **APAGAR** (os dois pedem um segundo toque),
   ◂ ▸ mudam a ordem, **USAR** vai para a cena. Lugar livre = um botão redondo **＋ GRAVAR AQUI**. A linha **AGORA**,
   embaixo, mostra como o preset está e a qual cartão isso corresponde.
 - Usar: pisar no preset que já está carregado anda na volta **padrão → cena 1 → … → última cena → padrão**
@@ -346,7 +347,7 @@ O repositório é público e as letras não são nossas, então as cifras só en
 
 ## Visuais
 
-Nos Ajustes, o cartão **Visual** troca a cara da página inteira. A escolha fica guardada no aparelho. São oito, em duas linhas no cartão:
+Nos Ajustes, o cartão **Visual** troca a cara da página inteira. A escolha fica guardada no aparelho. São nove, em duas linhas no cartão:
 
 | Visual | Como é |
 |---|---|
@@ -358,6 +359,7 @@ Nos Ajustes, o cartão **Visual** troca a cara da página inteira. A escolha fic
 | **Blocos** | Cartaz de blocos de cor chapada: cada botão tem a sua cor (vermelho, amarelo, azul e creme) e o nome do preset ocupa a tela em letra pesada. |
 | **Mínimo** | O mais enxuto possível: preto e branco, sem caixas, sem brilho. Ligado é branco, o resto é cinza; as barras viram um fio em pé. Cor só onde ela é a informação (semáforo das ligações, afinador afinado, cordas da tablatura). |
 | **Fluxo** | Pedido do Jota (18/12/2026): "um estilo baseado na Helix Stadium". Feito no espírito das pedaleiras de tela grande de hoje, com nome e desenho próprios (o repositório é público): tela escura de aparelho, a cadeia de sinal como centro da tela numa prancha pontilhada, com um pulso de luz correndo pelo cabo, blocos coloridos por tipo de efeito e um anel de luz em cada botão. Na tela Efeitos o anel e a borda do botão tomam a cor do tipo de efeito. Não copia a tela, a marca nem os ícones de nenhum produto. |
+| **Grade** | Pedido do Jota (18/12/2026): "um novo estilo visual baseado na quad cortex, no sistema da quad cortex". Feito no espírito, com nome e desenho próprios (o repositório é público): grafite fosco e branco, tudo em células de canto arredondado sobre uma grade, blocos de cor chapada com o ícone em branco, e cada botão do pé com um anel de luz na volta toda e o número num botão de girar. Na tela Efeitos o anel toma a cor do tipo de efeito. Não copia a tela, a marca nem os ícones de nenhum produto. |
 
 Regras que valem para todos:
 
@@ -366,7 +368,7 @@ Regras que valem para todos:
 - No modo Violeta a cifra mantém a mesma letra em todos (as colunas são medidas por ela); só muda a cor.
 - Os pedais continuam sendo desenhos genéricos, e nenhum visual copia a tela de outro produto.
 
-Letras (todas com a SIL Open Font License, arquivos sem alteração em `fonts/`, licença de cada uma em `fonts/OFL-*.txt`): Doto (Rack), DM Serif Display (Papel), Orbitron (Neon), VT323 (Terminal), Anton (Blocos), Outfit (Fluxo) e Barlow Condensed (Âmbar e textos pequenos de todos).
+Letras (todas com a SIL Open Font License, arquivos sem alteração em `fonts/`, licença de cada uma em `fonts/OFL-*.txt`): Doto (Rack), DM Serif Display (Papel), Orbitron (Neon), VT323 (Terminal), Anton (Blocos), Outfit (Fluxo), Manrope (Grade) e Barlow Condensed (Âmbar e textos pequenos de todos).
 
 ## Estados (nunca mostra SYNC sem confirmação)
 Na barra de cima, a Nano e o Chocolate são um semáforo: verde = certo (sem palavra), amarelo = a caminho, vermelho =

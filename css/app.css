@@ -276,15 +276,15 @@ button:focus-visible { outline: none; }
 .sgj { position: relative; justify-self: center; width: 16px; height: 16px; margin-top: calc(var(--lab) + var(--tile) / 2 - 8px); border-radius: 50%; border: 4px solid var(--dim); background: var(--bg); }
 .sgj.out { width: 0; height: 0; margin-top: calc(var(--lab) + var(--tile) / 2 - 9px); border: 0; border-left: 14px solid var(--dim); border-top: 9px solid transparent; border-bottom: 9px solid transparent; border-radius: 0; background: none; }
 .sg { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 0 2px; --c: var(--amber); --cg: rgb(var(--acc) / .45); }
-.sg.c-drive, .mini .c-drive { --c: #ff6b8b; --cg: rgba(255,107,139,.45); }
-.sg.c-mod, .mini .c-mod { --c: #a4d94a; --cg: rgba(164,217,74,.4); }
-.sg.c-delay, .mini .c-delay { --c: #45b9ff; --cg: rgba(69,185,255,.45); }
-.sg.c-reverb, .mini .c-reverb { --c: #b091ff; --cg: rgba(176,145,255,.45); }
-.sg.c-comp, .mini .c-comp { --c: #3fd0c0; --cg: rgba(63,208,192,.4); }
-.sg.c-eq, .sg.c-util, .sg.c-gate, .sg.c-none, .mini :is(.c-eq, .c-util, .c-gate, .c-none) { --c: #a9b7c6; --cg: rgba(169,183,198,.35); }
-.sg.c-filter, .mini .c-filter { --c: #e3c04a; --cg: rgba(227,192,74,.4); }
-.sg.c-wah, .mini .c-wah { --c: #e08a4a; --cg: rgba(224,138,74,.4); }
-.sg.c-pitch, .mini .c-pitch { --c: #f08fd0; --cg: rgba(240,143,208,.4); }
+.sg.c-drive, .mini .c-drive, .tags .c-drive { --c: #ff6b8b; --cg: rgba(255,107,139,.45); }
+.sg.c-mod, .mini .c-mod, .tags .c-mod { --c: #a4d94a; --cg: rgba(164,217,74,.4); }
+.sg.c-delay, .mini .c-delay, .tags .c-delay { --c: #45b9ff; --cg: rgba(69,185,255,.45); }
+.sg.c-reverb, .mini .c-reverb, .tags .c-reverb { --c: #b091ff; --cg: rgba(176,145,255,.45); }
+.sg.c-comp, .mini .c-comp, .tags .c-comp { --c: #3fd0c0; --cg: rgba(63,208,192,.4); }
+.sg.c-eq, .sg.c-util, .sg.c-gate, .sg.c-none, .mini :is(.c-eq, .c-util, .c-gate, .c-none), .tags :is(.c-eq, .c-util, .c-gate, .c-none) { --c: #a9b7c6; --cg: rgba(169,183,198,.35); }
+.sg.c-filter, .mini .c-filter, .tags .c-filter { --c: #e3c04a; --cg: rgba(227,192,74,.4); }
+.sg.c-wah, .mini .c-wah, .tags .c-wah { --c: #e08a4a; --cg: rgba(224,138,74,.4); }
+.sg.c-pitch, .mini .c-pitch, .tags .c-pitch { --c: #f08fd0; --cg: rgba(240,143,208,.4); }
 .sgk { height: var(--lab); font-size: 13px; letter-spacing: .22em; color: var(--faint); white-space: nowrap; }
 .sgt { width: var(--tile); height: var(--tile); display: grid; place-items: center; border-radius: 28%; background: var(--card); border: 2px solid rgb(var(--ink) / .16); color: var(--faint); transition: background .15s, border-color .15s, box-shadow .15s, color .15s, transform .08s; }
 .sg.blk .sgt { width: calc(var(--tile) * 1.5); border-radius: calc(var(--tile) * .28); }
@@ -425,6 +425,8 @@ button:focus-visible { outline: none; }
 .scard.on .sc-n { background: var(--amber); border-color: var(--amber); color: var(--on-acc); }
 .sc-h input { flex: 1; min-width: 0; height: 46px; padding: 0 12px; font: inherit; font-size: 23px; font-weight: 600; color: var(--text); background: #222226; border: 1px solid rgb(var(--ink) / .1); border-radius: 10px; -webkit-user-select: text; user-select: text; }
 .scard .tags { flex: none; }
+.scard .tags i { white-space: normal; line-height: 1.25; }
+
 .sc-fx { margin: 0; min-height: 2.5em; font-size: 16px; line-height: 1.25; color: var(--dim); }
 .sc-b { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
 .sc-b .btn { width: 100%; height: 48px; padding: 0 8px; font-size: 18px; white-space: nowrap; }
@@ -456,6 +458,9 @@ button:focus-visible { outline: none; }
 .tags i { padding: 3px 8px; border-radius: 6px; font-style: normal; font-size: 15px; letter-spacing: .06em; white-space: nowrap; background: #222226; color: var(--faint); }
 .tags i.on { background: rgb(var(--acc) / .18); color: var(--amber); }
 .tags i.none { opacity: .35; }
+/* valor de efeito guardado na cena: "Tape Delay  Mix 40%", com a cor do grupo do efeito */
+.tags i.on.val { background: #222226; color: var(--text); box-shadow: inset 3px 0 0 var(--c, var(--amber)); }
+.tags i.on.val b { font-weight: 600; color: var(--c, var(--amber)); margin-right: 4px; }
 /* linhas de lista nas folhas (repertório do Violeta) */
 .srow { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: #17171a; border: 1px solid rgb(var(--ink) / .05); }
 .srow.on { border-color: rgb(var(--acc) / .55); }
