@@ -47,7 +47,7 @@
       <h1 class="pname" id="pname"><span>—</span></h1>
       <div class="scenes" id="sceneStrip" hidden></div>
       <div class="chain" id="chain">
-        <span class="src" title="Captura"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18V6l14 12V6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="5" cy="6" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="19" cy="18" r="2.5"/></svg><span id="capture">—</span></span>
+        <span class="src" title="Captura"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7c0-2.6 8-2.6 8 0"/><rect x="1.8" y="7" width="20.4" height="12.6" rx="2.2"/><path d="M1.8 11.2h20.4"/><path d="M5.2 9.1h.01M8.2 9.1h.01M11.2 9.1h.01M14.2 9.1h.01" stroke-width="2"/><path d="M17.4 9.1h1.6"/><path d="M5.6 14v2.9M8.8 14v2.9M12 14v2.9M15.2 14v2.9M18.4 14v2.9" stroke-width="1.5"/><path d="M5 19.6v1.6M19 19.6v1.6"/></g></svg><span id="capture">—</span></span>
         <span class="src" title="Cab / IR"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.9" y="2.9" width="18.2" height="18.2" rx="3.6" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="5.8" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2.1"/></svg><span id="cab">—</span></span>
       </div>
     </section>
@@ -58,7 +58,7 @@
     <section class="plist" id="plist" aria-label="Lista de presets"></section>
     <section class="plist mlist" id="mlist" aria-label="Lista de efeitos"></section>
     <section class="blocks" id="blocks" aria-label="Captura e Cab / IR">
-      <div class="bcol" id="bcol0"><h3><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 18V6l14 12V6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="5" cy="6" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="6" r="2.5"/><circle cx="19" cy="18" r="2.5"/></svg>CAPTURA</h3><div class="plist blist" id="blist0"></div></div>
+      <div class="bcol" id="bcol0"><h3><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 7c0-2.6 8-2.6 8 0"/><rect x="1.8" y="7" width="20.4" height="12.6" rx="2.2"/><path d="M1.8 11.2h20.4"/><path d="M5.2 9.1h.01M8.2 9.1h.01M11.2 9.1h.01M14.2 9.1h.01" stroke-width="2"/><path d="M17.4 9.1h1.6"/><path d="M5.6 14v2.9M8.8 14v2.9M12 14v2.9M15.2 14v2.9M18.4 14v2.9" stroke-width="1.5"/><path d="M5 19.6v1.6M19 19.6v1.6"/></g></svg>CAPTURA</h3><div class="plist blist" id="blist0"></div></div>
       <div class="bcol" id="bcol1"><h3><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.9" y="2.9" width="18.2" height="18.2" rx="3.6" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="5.8" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2.1"/></svg>CAB / IR</h3><div class="plist blist" id="blist1"></div></div>
     </section>
     <section class="tapbox" id="tapbox" aria-label="Tap / Tempo"><div class="tbeat" id="tbeat"></div><div class="tbpm" id="tbpm">—</div><div class="tunit">BPM</div><div class="tinfo" id="tinfo"></div></section>
@@ -158,9 +158,10 @@
   <div class="sheet" id="sceneSheet" hidden>
     <div class="panel">
       <div class="phead"><h3 id="sceneTitle">Cenas</h3><button class="btn ghost" id="closeScenes">Fechar</button></div>
-      <p class="hint">Uma cena guarda quais efeitos do preset ficam ligados, os valores que você mudou neles (na Edição ou no editor de efeito), os botões da captura (Gain, Level…), e a captura e o Cab/IR escolhidos. Deixe o preset como quer e grave. No palco, pisar no preset que já está carregado vai do padrão dele para a cena 1, depois para as outras cenas, e volta ao padrão. As cenas ficam guardadas neste navegador, não na Nano.</p>
-      <div class="scenelist" id="sceneList"></div>
-      <div class="actions" style="justify-content:flex-start;margin-top:14px"><button class="btn primary" id="sceneNew">Gravar o preset de agora como cena nova</button></div>
+      <p class="hint">Deixe o preset como você quer e grave num lugar livre. No palco, pisar no preset que já está carregado anda da esquerda para a direita e volta ao começo.</p>
+      <div class="scards" id="sceneList"></div>
+      <div class="scnow" id="sceneNow"></div>
+      <p class="hint">A cena guarda quais efeitos ficam ligados, os valores que você mudou neles, os botões da captura (Gain, Level…), a captura e o Cab/IR. Fica guardada neste navegador, não na Nano.</p>
     </div>
   </div>
 

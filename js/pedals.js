@@ -56,7 +56,8 @@ ${face}
 }
 
 // Ícones da cadeia de sinal (tela de Presets): um desenho simples por categoria, feito aqui, em traço. Não são
-// ícones de nenhum produto. Captura = nós ligados em "N"; cab = alto-falante (os mesmos da linha de captura e cab).
+// ícones de nenhum produto. Captura = um amplificador de guitarra (pedido do Jota, 18/12/2026, no lugar dos nós em
+// "N"); cab = alto-falante (os mesmos da linha de captura e cab).
 const ICONS = {
   drive: '<path d="M2 12h3l2.5-6h3.5l2 12h3.5L19 12h3"/>',
   comp: '<path d="M4 6l5 6-5 6M20 6l-5 6 5 6"/><path d="M12 5v14"/>',
@@ -74,4 +75,4 @@ const ICONS = {
 export const catIcon = cat => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[cat] || ICONS.none}</svg>`;
 export const blockIcon = which => (which
   ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3.6"/><circle cx="12" cy="12" r="5.6"/><circle cx="12" cy="12" r="1.900" fill="currentColor"/></svg>'
-  : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 17.5v-11l13 11v-11"/><circle cx="5.5" cy="6" r="2.2" fill="currentColor"/><circle cx="5.5" cy="18" r="2.2" fill="currentColor"/><circle cx="18.5" cy="6" r="2.2" fill="currentColor"/><circle cx="18.5" cy="18" r="2.2" fill="currentColor"/></svg>');
+  : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7c0-2.6 8-2.6 8 0"/><rect x="1.8" y="7" width="20.4" height="12.6" rx="2.2"/><path d="M1.8 11.2h20.4"/><path d="M5.2 9.1h.01M8.2 9.1h.01M11.2 9.1h.01M14.2 9.1h.01" stroke-width="2"/><path d="M17.4 9.1h1.6"/><path d="M5.6 14v2.9M8.8 14v2.9M12 14v2.9M15.2 14v2.9M18.4 14v2.9" stroke-width="1.5"/><path d="M5 19.6v1.6M19 19.6v1.6"/></svg>');

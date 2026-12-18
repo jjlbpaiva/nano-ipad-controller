@@ -5,7 +5,7 @@
 // Cada preset guarda também o nome que tinha quando as cenas foram criadas: se o preset daquele número for
 // trocado por outro na Nano (nome diferente), as cenas antigas deixam de valer em vez de mexer no preset errado.
 
-export const MAX_SCENES = 8;
+export const MAX_SCENES = 3; // decisão do Jota (18/12/2026); eram 8. Cenas a mais, gravadas antes, continuam valendo
 const SLOTS = 5;
 
 // Valores de efeito numa cena (pedido do Jota, 18/12/2026): além do liga/desliga, a cena guarda os valores dos

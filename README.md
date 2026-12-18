@@ -57,7 +57,8 @@ antes da captura, POST depois do cab); a página não lê a ordem da Nano.
 - Bloco aceso = ligado; apagado = o som passa direto por ele; tracejado = posição vazia. As cores são as dos grupos
   da Edição Rápida (overdrive rosa, modulação verde, delay azul, reverb lilás, captura e cab na cor do visual).
   Cada visual desenha a sua (`css/themes.css`, "CADEIA DE SINAL").
-- Os ícones são desenhos próprios por categoria (`js/pedals.js`), não ícones de produto.
+- Os ícones são desenhos próprios por categoria (`js/pedals.js`), não ícones de produto. A captura é um
+  amplificador de guitarra (pedido do Jota, 18/12/2026) e o cab um alto-falante.
 - **No dedo** (pedido do Jota): tocar num bloco liga ou desliga; **segurar** abre a edição: o editor do efeito, ou a
   escolha de captura e Cab/IR já na lista daquele bloco.
 - Captura e Cab/IR: tocar desliga (seletor 28 com lugar 0, como na tela de escolha) e tocar de novo volta ao lugar
@@ -146,8 +147,14 @@ mudam). Segurar 2× no botão 1 volta a Efeitos (proposta).
 ## Cenas
 Uma cena guarda quais efeitos do preset ficam ligados, os valores mudados neles, a captura, o Cab/IR e os botões
 da captura (abaixo).
-- Criar: na tela Efeitos, deixe os efeitos como quer e toque em **＋ CENA**. Até 8 por preset. **EDITAR** abre a
-  lista: dar nome, regravar com os efeitos de agora, mudar a ordem, apagar.
+- Criar: na tela Efeitos, deixe os efeitos como quer e toque em **＋ CENA**. **Até 3 por preset** (pedido do Jota,
+  18/12/2026; antes eram 8, e um preset que já tinha mais de 3 continua com todas, só não ganha outra).
+- **EDITAR** abre a tela das cenas (refeita a pedido do Jota em 18/12/2026: "uma lista horizontal"; o desenho é
+  proposta): quatro cartões lado a lado, na ordem em que a pisada anda: **Padrão** e os três lugares de cena. Cada
+  cartão mostra a cadeia de sinal em miniatura (aceso = ligado naquela cena), os nomes dos efeitos ligados e o que
+  mais a cena guarda. Nele: dar nome, **REGRAVAR COM O DE AGORA** e **APAGAR** (os dois pedem um segundo toque),
+  ◂ ▸ mudam a ordem, **USAR** vai para a cena. Lugar livre = um botão redondo **＋ GRAVAR AQUI**. A linha **AGORA**,
+  embaixo, mostra como o preset está e a qual cartão isso corresponde.
 - Usar: pisar no preset que já está carregado anda na volta **padrão → cena 1 → … → última cena → padrão**
   (decisão do Jota, 17/12/2026). Com uma cena só, a pisada alterna entre o padrão e ela. Tocar em PADRÃO ou numa
   cena na tela vai direto; "próxima cena" e "cena anterior" também podem ir no segurar/2× de um botão.
@@ -339,7 +346,7 @@ O repositório é público e as letras não são nossas, então as cifras só en
 
 ## Visuais
 
-Nos Ajustes, o cartão **Visual** troca a cara da página inteira. A escolha fica guardada no aparelho. São oito:
+Nos Ajustes, o cartão **Visual** troca a cara da página inteira. A escolha fica guardada no aparelho. São oito, em duas linhas no cartão:
 
 | Visual | Como é |
 |---|---|

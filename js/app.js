@@ -1523,22 +1523,45 @@ function extraTags(sc) {
     .filter(Boolean).map(t => `<i class="on">${esc(t)}</i>`).join('');
 }
 function openScenes() { $('sceneSheet').hidden = false; $('sceneSheet').dataset.html = ''; renderSceneSheet(); }
+// Tela das cenas (refeita a pedido do Jota, 18/12/2026: "uma lista horizontal", "limitar a 3 cenas"): quatro cartões
+// lado a lado, na ordem em que a pisada anda: o padrão do preset e os três lugares de cena. Cada cartão mostra a
+// cadeia de sinal em miniatura (o que fica ligado) e o que mais a cena guarda. Lugar livre = um botão de gravar.
 function renderSceneSheet() {
   const sheet = $('sceneSheet');
   if (sheet.hidden) return;
   const has = hasPreset(), st = nanoState();
   const list = sceneList(), cur = has ? scenePosNow() : -1, base = has ? baseFx() : null;
   $('sceneTitle').textContent = has ? `Cenas · P${String(st.preset).padStart(2, '0')} ${presetName(st.preset) || ''}` : 'Cenas';
-  $('sceneNew').disabled = !has || list.length >= MAX_SCENES;
-  const tags = on => SLOT_NAMES.map((n, k) => `<i class="${on[k] ? 'on' : ''}${st?.fxType && !st.fxType[k] ? ' none' : ''}">${st?.fxType?.[k] ? esc(modelName(st.fxType[k])) : n}</i>`).join('');
+  // Miniatura da cadeia: on = os 5 efeitos; blocks = [captura, cab] ligados (null = não sei).
+  const mini = (on, blocks) => '<span class="mini">' + SIG_ORDER.map(([kind, k]) => {
+    if (kind === 'blk') return `<i class="c-amp${blocks[k] === null ? ' unk' : blocks[k] ? ' on' : ''}">${blockIcon(k)}</i>`;
+    const type = st.fxType?.[k] || 0, cat = type ? FX_MODELS[type]?.[1] || 'none' : 'none';
+    return `<i class="c-${cat}${!type ? ' empty' : !on ? ' unk' : on[k] ? ' on' : ''}">${type ? catIcon(cat) : ''}</i>`;
+  }).join('') + '</span>';
+  const placed = v => (v === null || v === undefined ? null : v !== 0);
+  const stored = [placed(st?.storedBlocks?.[0]), placed(st?.storedBlocks?.[1])];
+  const names = on => (on ? SLOT_NAMES.map((_, k) => (on[k] && st.fxType?.[k] ? modelName(st.fxType[k]) : '')).filter(Boolean).join(' · ') || 'nenhum efeito ligado' : '');
+  const card = (sc, i) => {
+    const n = countFx(sc.fx, st.fxType), blocks = ['cap', 'cab'].map((key, w) => (sc[key] !== undefined ? sc[key] !== 0 : stored[w]));
+    return `<div class="scard${i + 1 === cur ? ' on' : ''}" data-i="${i}"><div class="sc-h"><span class="sc-n">${i + 1}</span><input value="${esc(sc.name)}" maxlength="24" aria-label="Nome da cena" enterkeyhint="done"></div>`
+      + mini(sc.on, blocks) + `<p class="sc-fx">${esc(names(sc.on))}</p>`
+      + `<span class="tags">${n ? `<i class="on">＋ ${n} valor${n > 1 ? 'es' : ''}</i>` : ''}${extraTags(sc)}</span>`
+      + `<div class="sc-b"><button class="btn" data-act="update">REGRAVAR COM O DE AGORA</button>`
+      + `<div class="sc-row"><button class="btn ghost" data-act="up"${i ? '' : ' disabled'} aria-label="Mais cedo na ordem">◂</button><button class="btn ghost" data-act="down"${i < list.length - 1 ? '' : ' disabled'} aria-label="Mais tarde na ordem">▸</button><button class="btn ghost" data-act="del">APAGAR</button></div>`
+      + `${i + 1 === cur ? '<span class="sc-use">EM USO</span>' : '<button class="btn primary" data-act="apply">USAR</button>'}</div></div>`;
+  };
+  const free = k => `<div class="scard free${k === list.length ? '' : ' later'}"><span class="sc-n">${k + 1}</span>`
+    + (k === list.length ? '<button class="sc-add" data-act="new" aria-label="Gravar cena aqui">＋</button><b>GRAVAR AQUI</b><small>o preset como está agora</small>' : '<small>lugar livre</small>') + '</div>';
   const html = !has ? '<p class="hint">Conecte a Nano (ou abra a demonstração) para ver as cenas do preset.</p>'
-    : (list.length ? list.map((sc, i) => `<div class="srow${i + 1 === cur ? ' on' : ''}" data-i="${i}"><span class="n">${i + 1}</span><input value="${esc(sc.name)}" maxlength="24" aria-label="Nome da cena" enterkeyhint="done"><span class="tags">${tags(sc.on)}${countFx(sc.fx, st.fxType) ? `<i class="on">＋ ${countFx(sc.fx, st.fxType)} valor${countFx(sc.fx, st.fxType) > 1 ? 'es' : ''}</i>` : ''}${extraTags(sc)}</span>`
-      + `<span class="sbtns"><button class="btn" data-act="apply">Usar</button><button class="btn" data-act="update">Regravar</button>${i ? '<button class="btn ghost" data-act="up">↑</button>' : ''}<button class="btn ghost" data-act="del">Apagar</button></span></div>`).join('')
-      : '<p class="hint">Este preset ainda não tem cenas.</p>')
-    + `<div class="srow now${cur === 0 ? ' on' : ''}" data-i="-1"><span class="n">0</span><span class="nowl">Padrão do preset</span><span class="tags">${base ? tags(base) : 'o que está gravado na Nano'}</span><span class="sbtns"><button class="btn" data-act="base">Usar</button></span></div>`
-    + `<div class="srow now"><span class="n">●</span><span class="nowl">Efeitos agora</span><span class="tags">${st.fxOn ? tags(st.fxOn) : ''}</span></div>`;
+    : `<div class="scard base${cur === 0 ? ' on' : ''}" data-i="-1"><div class="sc-h"><span class="sc-n">P</span><b>Padrão</b></div>${mini(base, stored)}<p class="sc-fx">${base ? esc(names(base)) : 'A página ainda não viu este preset sem alterações.'}</p><span class="tags"><i>como está gravado na Nano</i></span>`
+      + `<div class="sc-b">${cur === 0 ? '<span class="sc-use">EM USO</span>' : '<button class="btn primary" data-act="base">USAR</button>'}</div></div>`
+      + list.map(card).join('') + Array.from({ length: Math.max(0, MAX_SCENES - list.length) }, (_, k) => free(list.length + k)).join('');
+  const now = !has ? '' : `<span class="k">AGORA</span>${mini(st.fxOn, st.blocks?.map(b => (b ? b.outside || b.slot > 0 : null)) || [null, null])}<span class="v">${cur === 0 ? 'igual ao <b>Padrão</b>' : cur > 0 ? `igual à <b>${esc(list[cur - 1].name)}</b>` : 'diferente do padrão e das cenas: <b>ainda não gravado</b>'}</span>`;
   // Não redesenha com o teclado aberto num nome: o campo perderia o que está sendo escrito.
-  if (sheet.dataset.html !== html && !sheet.contains(document.activeElement?.tagName === 'INPUT' ? document.activeElement : null)) { $('sceneList').innerHTML = html; sheet.dataset.html = html; }
+  if (sheet.dataset.html !== html + now && !sheet.contains(document.activeElement?.tagName === 'INPUT' ? document.activeElement : null)) {
+    const box = $('sceneList');
+    box.innerHTML = html; box.classList.toggle('many', list.length > MAX_SCENES); $('sceneNow').innerHTML = now; sheet.dataset.html = html + now;
+  }
 }
 
 function renderLearn() {
@@ -1549,7 +1572,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 34; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 35; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;
@@ -1776,29 +1799,30 @@ $('sceneStrip').addEventListener('click', e => {
 });
 $('closeScenes').onclick = () => { $('sceneSheet').hidden = true; };
 $('sceneSheet').addEventListener('pointerdown', e => { if (e.target.id === 'sceneSheet') $('sceneSheet').hidden = true; });
-$('sceneNew').onclick = saveScene;
 $('sScenes').onclick = () => { hideSettings(); openScenes(); };
 $('sceneList').addEventListener('click', e => {
-  const b = e.target.closest('button[data-act]'), row = e.target.closest('.srow');
+  const b = e.target.closest('button[data-act]'), row = e.target.closest('.scard');
   if (!b || !row || !hasPreset()) return;
   const st = nanoState(), name = presetName(st.preset), i = Number(row.dataset.i), act = b.dataset.act;
+  if (act === 'new') { saveScene(); $('sceneSheet').dataset.html = ''; return render(); }
   if (act === 'apply') goScene(i + 1);
   else if (act === 'base') goScene(0);
   else if (act === 'update') {
     if (!st.fxOn || nano.fxStale) return;
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'REGRAVAR MESMO?'; return; } // dois toques: apaga o que a cena tinha
     const now = sceneValuesNow(), count = countFx(now.fx), extra = sceneExtraNow();
     scenes.update(st.preset, name, i, st.fxOn, now.fx, extra); keepBaseValues(now.base); baseExtra(); scenePos = i + 1;
     toast(`${sceneList()[i].name} regravada como o preset está agora${sceneWith(count, extra)}`);
-  } else if (act === 'up') { scenes.move(st.preset, name, i, -1); scenePos = -1; }
+  } else if (act === 'up' || act === 'down') { scenes.move(st.preset, name, i, act === 'up' ? -1 : 1); scenePos = -1; }
   else if (act === 'del') {
-    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Apagar mesmo?'; return; } // dois toques
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'APAGAR MESMO?'; return; } // dois toques
     scenes.remove(st.preset, name, i); scenePos = -1;
   }
   $('sceneSheet').dataset.html = '';
   render();
 });
 $('sceneList').addEventListener('change', e => {
-  const row = e.target.closest('.srow');
+  const row = e.target.closest('.scard');
   if (!row || e.target.tagName !== 'INPUT' || !hasPreset()) return;
   const st = nanoState();
   if (!scenes.rename(st.preset, presetName(st.preset), Number(row.dataset.i), e.target.value)) e.target.value = sceneList()[row.dataset.i]?.name || '';
