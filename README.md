@@ -35,22 +35,24 @@ Pedido do Jota (18/12/2026): além dos botões do pé, dá para mexer direto na 
   escolhida confirma. Rolar não manda nada para a Nano.
 - **Pedais** da tela Efeitos: tocar liga ou desliga (vale ao tirar o dedo); **segurar o dedo abre o editor** do
   efeito (proposta, igual ao botão do pé).
-- **Cadeia de sinal** da tela de Presets: tocar num bloco liga ou desliga; segurar o dedo abre a edição dele
+- **Cadeia de sinal** da tela Home: tocar num bloco liga ou desliga; segurar o dedo abre a edição dele
   (abaixo).
 - No arrasto a página manda no máximo uma mensagem a cada 80 ms (o pé segurado manda a cada 120 ms). Conferido só
   na demonstração, com toque simulado; falta o iPad e a Nano de verdade.
 
 ## Barra de cima
-Pedidos do Jota (17 e 18/12/2026): à esquerda o nome da página e PRESETS | EFEITOS | EDIÇÃO | VIOLETA (tocar troca
+Pedidos do Jota (17 e 18/12/2026): à esquerda o nome da página e HOME | EFEITOS | EDIÇÃO | VIOLETA (tocar troca
 de tela); à direita o **BPM**, o semáforo da Nano e do Chocolate (palavra só quando há algo a fazer), a hora e a
 engrenagem.
+- A primeira tela chama-se **Home** (pedido do Jota, 18/12/2026; até a versão 40 era "Presets"). No código ela
+  continua sendo o modo `presets`.
 - **BPM sempre à vista** (18/12/2026): o tempo que a Nano informou, em número inteiro, como no Tap. A luz ao lado
   pisca nesse andamento (proposta); é só o andamento, a página não sabe em que instante cai o tempo 1 da Nano.
   Tocar no BPM abre o Tap (proposta). Sem Nano, ou antes de ela informar o tempo, aparece "—".
 - Se faltar espaço (tela estreita com um aviso por extenso), o nome da página some enquanto o aviso estiver lá, para
   a engrenagem nunca sair da tela; se ainda faltar, somem os rótulos NANO, CHOCOLATE e BPM.
 
-## Cadeia de sinal (tela de Presets)
+## Cadeia de sinal (tela Home)
 Pedido do Jota (18/12/2026): em vez da fileira de nomes, o caminho do som desenhado, da entrada à saída:
 **PRE 1 → PRE 2 → captura → Cab/IR → POST 1 → POST 2 → POST 3**. A ordem vem dos nomes das posições na Nano (PRE
 antes da captura, POST depois do cab); a página não lê a ordem da Nano.
@@ -68,20 +70,20 @@ antes da captura, POST depois do cab); a página não lê a ordem da Nano.
 
 ## Os 4 botões
 Cada botão tem três jeitos de pisar: **pisar** (curto), **segurar** e **segurar 2×** (o dobro do tempo de segurar).
-Em Presets e Efeitos, o que o segurar e o 2× fazem se escolhe em *Ajustes > Segurar e segurar 2× em cada botão*.
+Na Home e em Efeitos, o que o segurar e o 2× fazem se escolhe em *Ajustes > Segurar e segurar 2× em cada botão*.
 Padrão (mapas do Jota, 18/12/2026):
 
 | Tela | Pisar | Botão 1 | Botão 2 | Botão 3 | Botão 4 |
 |---|---|---|---|---|---|
-| **Presets** (bancos de 4, 16 bancos = 64 presets) | carrega o preset do botão; no preset já carregado, alterna entre o padrão dele e as cenas | segurar: banco − · 2×: lista de presets | segurar: banco + · 2×: captura e Cab/IR | segurar: Edição Rápida · 2×: Tap / Tempo | segurar: Efeitos · 2×: afinador |
-| **Efeitos** | liga/desliga o efeito do botão | segurar: edita o efeito · 2×: alterna PRE 1 / PRE 2 | segurar: edita o efeito | segurar: edita o efeito | segurar: edita o efeito · 2×: Presets |
+| **Home** (bancos de 4, 16 bancos = 64 presets) | carrega o preset do botão; no preset já carregado, alterna entre o padrão dele e as cenas | segurar: banco − · 2×: lista de presets | segurar: banco + · 2×: captura e Cab/IR | segurar: Edição Rápida · 2×: Tap / Tempo | segurar: Efeitos · 2×: afinador |
+| **Efeitos** | liga/desliga o efeito do botão | segurar: edita o efeito · 2×: alterna PRE 1 / PRE 2 | segurar: edita o efeito | segurar: edita o efeito | segurar: edita o efeito · 2×: Home |
 | **Editor de efeito** (fixo) | 1 e 2 escolhem o item, 3 e 4 mudam | item anterior · 2×: Efeitos | próximo item | valor − · segurar: repete | valor + · segurar: repete |
 | **Troca de efeito** (fixo) | | sobe · segurar: repete | desce · segurar: repete | cancela | confirma e troca |
-| **Edição Rápida** (fixo) | 1 e 2 escolhem o parâmetro, 3 e 4 mudam o valor | parâmetro anterior · 2×: Presets | próximo parâmetro | valor − · segurar: repete | valor + · segurar: repete |
-| **Captura e Cab/IR** (fixo) | | sobe · segurar: repete | desce · segurar: repete | troca de lista (captura ↔ Cab/IR) | carrega o escolhido · 2×: Presets |
+| **Edição Rápida** (fixo) | 1 e 2 escolhem o parâmetro, 3 e 4 mudam o valor | parâmetro anterior · 2×: Home | próximo parâmetro | valor − · segurar: repete | valor + · segurar: repete |
+| **Captura e Cab/IR** (fixo) | | sobe · segurar: repete | desce · segurar: repete | troca de lista (captura ↔ Cab/IR) | carrega o escolhido · 2×: Home |
 | **Lista de presets** (fixo) | | sobe · segurar: repete | desce · segurar: repete | cancela | confirma e carrega |
-| **Tap / Tempo** (fixo) | | −1 BPM · segurar: repete | +1 BPM · segurar: repete | tap | sai para Presets |
-| **Violeta** (fixo) | a cifra da música na tela | cifra sobe · segurar: música anterior · 2×: Presets | cifra desce · segurar: repete | cena | próxima música · segurar: afinador |
+| **Tap / Tempo** (fixo) | | −1 BPM · segurar: repete | +1 BPM · segurar: repete | tap | sai para a Home |
+| **Violeta** (fixo) | a cifra da música na tela | cifra sobe · segurar: música anterior · 2×: Home | cifra desce · segurar: repete | cena | próxima música · segurar: afinador |
 | **Afinador** | qualquer botão sai | | | | |
 
 - Segurar = 600 ms (ajustável); 2× = sempre o dobro. Segurar nunca dispara o toque curto.
@@ -96,7 +98,7 @@ Padrão (mapas do Jota, 18/12/2026):
 - Outras funções que podem ir no segurar ou no 2×: próxima cena, cena anterior, gravar cena nova, ligar/desligar uma
   posição de efeito, Edição Rápida, Tap, afinador. O mapa escolhido nos Ajustes fica em `fsMap3` (os das versões
   anteriores foram descartados na 18 e na 19, porque o padrão mudou).
-  Tocar em PRESETS | EFEITOS | EDIÇÃO, na barra de cima, também troca de tela.
+  Tocar em HOME | EFEITOS | EDIÇÃO, na barra de cima, também troca de tela.
 - Banco −/+ só mostra o outro banco; o preset só muda ao pisar. Sem escolher em 6 s, volta ao banco atual.
 - Pisar no preset que já está carregado e não tem cenas não faz nada (recarregar jogaria fora o que não foi gravado).
 
@@ -105,10 +107,10 @@ Mapa do Jota (18/12/2026). Cada pedal fica em cima do seu botão: botão 1 = PRE
 POST 2 e POST 3.
 - Na primeira coluna os dois PRE aparecem um atrás do outro; o da frente é o do botão. **Segurar 2×** no botão 1 (ou
   tocar no pedal de trás) troca os dois de lugar. A escolha fica guardada (`preSlot`).
-- Pisar liga/desliga, **segurar** abre o editor daquele efeito, **segurar 2×** no botão 4 volta a Presets. Tocar num
+- Pisar liga/desliga, **segurar** abre o editor daquele efeito, **segurar 2×** no botão 4 volta à Home. Tocar num
   pedal também liga/desliga, e segurar o dedo nele abre o editor.
 - Os pedais são ilustrações genéricas por categoria, feitas em `js/pedals.js`; não são réplicas de pedais de verdade.
-- Da tela Efeitos não se vai direto à Edição Rápida, ao Tap nem ao afinador com o pé (só por Presets, ou tocando em
+- Da tela Efeitos não se vai direto à Edição Rápida, ao Tap nem ao afinador com o pé (só pela Home, ou tocando em
   EDIÇÃO na barra de cima), a não ser que se mude o mapa nos Ajustes.
 
 ## Editor de efeito
@@ -147,7 +149,8 @@ mudam). Segurar 2× no botão 1 volta a Efeitos (proposta).
 ## Cenas
 Uma cena guarda quais efeitos do preset ficam ligados, os valores mudados neles, a captura, o Cab/IR e os botões
 da captura (abaixo).
-- Criar: na tela Efeitos, deixe os efeitos como quer e toque em **＋ CENA**. **Até 3 por preset** (pedido do Jota,
+- Criar: deixe o preset como quer e segure **SALVAR CENA**, no canto de cima (em qualquer tela; ver "Salvar e
+  cancelar"), ou, na tela Efeitos, toque em **＋ CENA**. **Até 3 por preset** (pedido do Jota,
   18/12/2026; antes eram 8, e um preset que já tinha mais de 3 continua com todas, só não ganha outra).
 - **EDITAR** abre a tela das cenas (refeita a pedido do Jota em 18/12/2026: "uma lista horizontal"; o desenho é
   proposta): quatro cartões lado a lado, na ordem em que a pisada anda: **Padrão** e os três lugares de cena. Cada
@@ -229,8 +232,8 @@ compasso antes do refrão, o Gain subindo para o solo, o reverb abrindo aos pouc
 
 ## Edição Rápida
 Para pequenos ajustes no palco (pedido do Jota, 17/12/2026), no molde do Quick Edit do app do Mac.
-- Entrar: **segurar** o botão 3 em Presets ou tocar em EDIÇÃO na barra de cima. Sair: **segurar 2×** no botão 1
-  (Presets). O Jota pensou em passar a saída para o botão 4, mas um botão não consegue repetir ao segurar e ter o
+- Entrar: **segurar** o botão 3 na Home ou tocar em EDIÇÃO na barra de cima. Sair: **segurar 2×** no botão 1
+  (Home). O Jota pensou em passar a saída para o botão 4, mas um botão não consegue repetir ao segurar e ter o
   segurar 2×; ele preferiu deixar no botão 1 (18/12/2026).
 - A tela **lembra a última barra escolhida** (pedido do Jota, 18/12/2026), mesmo depois de trocar de preset ou de
   recarregar a página (`editLast`: tipo do efeito e nome do parâmetro). Se o preset novo não tiver essa barra, começa
@@ -257,7 +260,7 @@ Para pequenos ajustes no palco (pedido do Jota, 17/12/2026), no molde do Quick E
   demonstração) e o Delay Time com o Sync do delay ligado.
 
 ## Lista de presets
-Pedido do Jota (18/12/2026). Segurar 2× no botão 1, em Presets, abre todos os 64 presets em cascata (cada linha um
+Pedido do Jota (18/12/2026). Segurar 2× no botão 1, na Home, abre todos os 64 presets em cascata (cada linha um
 pouco mais à direita que a de cima), com o escolhido no meio da tela; abre no preset que está carregado.
 - Botão 1 sobe, botão 2 desce (segurando, repete), botão 3 cancela, botão 4 confirma. Tocar numa linha escolhe;
   tocar na escolhida confirma; arrastar o dedo rola a lista.
@@ -266,10 +269,10 @@ pouco mais à direita que a de cima), com o escolhido no meio da tela; abre no p
 - A lista não tem fim (pedido do Jota): depois do P64 vem o P01, e antes do P01, o P64.
 
 ## Captura e Cab/IR
-Pedido do Jota (18/12/2026): escolher a captura e o Cab/IR, no segurar 2× do botão 2 em Presets. Duas listas em
+Pedido do Jota (18/12/2026): escolher a captura e o Cab/IR, no segurar 2× do botão 2 na Home. Duas listas em
 cascata, lado a lado: os 25 lugares de captura (5 bancos de 5, "B2 · 3" = banco 2, lugar 3) e os 5 de cab, cada IR
 com o microfone. A lista acesa é a que os botões 1 e 2 percorrem (em roda); o botão 3 passa para a outra; o botão 4
-carrega o escolhido e a tela continua aberta, para ouvir e escolher de novo; segurar 2× no botão 4 volta a Presets
+carrega o escolhido e a tela continua aberta, para ouvir e escolher de novo; segurar 2× no botão 4 volta à Home
 (os botões 3 e 4 são proposta). Tocar numa linha escolhe; tocar na escolhida carrega;
 arrastar o dedo rola a lista. No título de cada lista vai o ícone dela (os mesmos da cadeia de sinal; pedido do
 Jota, 18/12/2026).
@@ -292,12 +295,19 @@ Jota, 18/12/2026).
 
 ## Salvar e cancelar
 Pedido do Jota (18/12/2026): sem SAVE nos pedais, sem tela de confirmação, e nada que atrapalhe a troca de tela.
-Enquanto o preset está EDITADO aparecem dois botões no canto de cima, à direita, em todas as telas (menos nas listas
-de presets e de efeitos, onde os botões 3 e 4 já são cancelar e confirmar).
+Enquanto o preset está EDITADO aparecem três botões no canto de cima, à direita, em todas as telas (menos nas listas
+de presets e de efeitos, onde os botões 3 e 4 já são cancelar e confirmar): **CANCELAR**, **SALVAR CENA** (pedido do
+Jota, 18/12/2026) e **SALVAR**.
 - **SALVAR** grava o preset na Nano, no lugar dele e com o nome que ele já tem. Gravar não tem volta, então é
   **segurando o dedo** pelo tempo de "segurar" (o botão enche); um toque curto só avisa. É a mesma escolha que o Jota
   fez para o SAVE do app do Mac (17/12/2026); aqui é proposta.
 - **CANCELAR** (um toque) recarrega o preset como está gravado na Nano e joga fora as alterações.
+- **SALVAR CENA** grava o preset como está agora numa cena da página (não na Nano; a Nano não tem cenas e o preset
+  continua EDITADO). Como grava por cima, é **segurando o dedo**, igual ao SALVAR; um toque curto só avisa. O botão
+  diz onde vai gravar (as regras são proposta): numa cena em uso, ou na última cena escolhida ou gravada desde que o
+  preset ficou EDITADO, regrava essa ("SALVAR CENA 1", "SALVAR CENA SOLO"); partindo do padrão do preset, cria uma
+  cena nova ("SALVAR CENA NOVA"). Com as 3 cenas ocupadas e nenhuma em uso, o botão fica apagado e avisa. Se a cena
+  já está gravada igual, só avisa.
 - Trocar de preset com alterações continua jogando-as fora sem perguntar. Trocar de tela ou de efeito não perde nada:
   as alterações ficam na Nano até salvar, cancelar ou trocar de preset.
 - Só grava com o estado confirmado (SYNC) e sem nada daqui por confirmar. "Salvo" só aparece quando a Nano confirma
@@ -310,9 +320,9 @@ de presets e de efeitos, onde os botões 3 e 4 já são cancelar e confirmar).
   Antes do primeiro uso, vale ter o backup dos presets no Cortex Cloud.
 
 ## Tap / Tempo
-Pedido do Jota (18/12/2026). Segurar 2× no botão 3, em Presets, abre a tela: o BPM da Nano grande no centro, em
+Pedido do Jota (18/12/2026). Segurar 2× no botão 3, na Home, abre a tela: o BPM da Nano grande no centro, em
 **número inteiro**, com um ponto piscando no tempo. Botão 1 = −1 BPM, botão 2 = +1 BPM (segurando, repetem), botão 3
-= tap, botão 4 sai para Presets.
+= tap, botão 4 sai para a Home.
 - A Nano **não tem mensagem de tap por Bluetooth** (o tap dela é o CC#42, por MIDI). A página mede as pisadas e manda
   o tempo pronto, com a mensagem de tempo do NanOS 2.3 (TempoScreenMessage, 145), a mesma do Cortex Cloud. Origem:
   `nano_state.c` e `main/main.c` (`metro_command`, `metro_send`) do DrD85, commit `7e19f2a`.
@@ -337,7 +347,7 @@ quer a cifra sempre na tela, um botão para passar para a próxima música (o pr
 trocar de cena e um para rolar a cifra. Entra tocando em **VIOLETA**, na barra de cima; "Modo Violeta (cifras)"
 também pode ir no segurar ou no 2× de um botão, nos Ajustes. Recarregar a página no meio do show volta para ele.
 - **Botões** (o Jota pediu as três funções; em que botão cada uma fica, e o resto, é proposta): 1 = cifra sobe
-  (segurar: música anterior; segurar 2×: Presets), 2 = cifra desce (segurar: liga ou pausa a rolagem automática;
+  (segurar: música anterior; segurar 2×: Home), 2 = cifra desce (segurar: liga ou pausa a rolagem automática;
   por ter o segurar, age ao soltar), 3 = cena (a mesma volta
   padrão → cena 1 → … das outras telas; age ao pisar), 4 = próxima música (segurar: afinador). Não dá a volta: na
   última música, "próxima" só avisa.
@@ -346,7 +356,7 @@ também pode ir no segurar ou no 2× de um botão, nos Ajustes. Recarregar a pá
   **Repertório** (toque no nome da música ou no "3/23"). Música sem preset só troca a cifra.
 - **Repertório**: quais músicas entram no show e em que ordem; fica guardado neste navegador (`show.set`), como as
   cenas. "Abrir" vai direto para uma música.
-- **A cifra acompanha a Nano**: se o preset mudar por fora (no pedal, na tela Presets) para o de uma música do
+- **A cifra acompanha a Nano**: se o preset mudar por fora (no pedal, na tela Home) para o de uma música do
   repertório, a cifra dela aparece. Entrar no modo não manda nada para a Nano; se o preset dela não é o da música
   na tela, um aviso amarelo mostra isso e um toque nele carrega o preset certo.
 - **Tela**: a letra tem largura fixa, como nos arquivos da banda (acordes em cima da sílaba). **Duas colunas só
@@ -366,7 +376,7 @@ também pode ir no segurar ou no 2× de um botão, nos Ajustes. Recarregar a pá
   aprendem de novo. O AUTO mostra o estado: "pise ▼ 3×", "ritmo 1/3", "▶ 38 s por tela", "‖ pausada".
 - **Sem a Nano** a cifra continua na tela (se o Bluetooth cair no meio do show, a letra não some). SALVAR e
   CANCELAR não aparecem neste modo: trocar de cena deixa o preset como EDITADO, e ali não se salva nada.
-- Trocar de música troca de preset, e isso joga fora alterações não salvas, como em Presets.
+- Trocar de música troca de preset, e isso joga fora alterações não salvas, como na Home.
 
 ### As cifras ficam cifradas
 O repositório é público e as letras não são nossas, então as cifras só entram nele protegidas (decisão do Jota,

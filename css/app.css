@@ -533,6 +533,9 @@ button:focus-visible { outline: none; }
 .sb.ghost { border-color: rgb(var(--ink) / .18); color: var(--dim); background: rgb(var(--ink) / .03); }
 .sb.ghost:active { background: rgb(var(--ink) / .12); color: var(--text); }
 .sb span { position: relative; }
+.sb.scn { max-width: 34vw; }
+.sb.scn span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb.scn.full { opacity: .5; } /* no padrão, com as 3 cenas já gravadas: não há onde gravar uma nova */
 .sb i { position: absolute; inset: 0; background: rgb(var(--acc) / .42); transform: scaleX(0); transform-origin: left; }
 .sb.holding i { transform: scaleX(1); transition: transform var(--hold, 600ms) linear; }
 .sb.holding { color: var(--text); }

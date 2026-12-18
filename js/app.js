@@ -46,7 +46,7 @@ const prefs = {
 let nano = null;
 const choc = new Chocolate();
 const fs = new Footswitches({ holdMs: prefs.holdMs });
-// 'presets' | 'stomp' (Efeitos) | 'edit' (Edição Rápida) | 'list' (lista de presets) | 'tap' | 'fxedit' (editor de
+// 'presets' (a tela Home; chamava-se Presets até a v40, e o nome de dentro ficou) | 'stomp' (Efeitos) | 'edit' (Edição Rápida) | 'list' (lista de presets) | 'tap' | 'fxedit' (editor de
 // um efeito) | 'fxpick' (escolha do modelo de um efeito) | 'blocks' (escolha de captura e Cab/IR) | 'show' (modo
 // Violeta: repertório com a cifra na tela)
 let mode = 'presets';
@@ -73,6 +73,10 @@ if (localStorage.getItem('scenesBase') !== '22') { scenes.dropBases(); localStor
 // Posição escolhida por último neste preset: 0 = padrão do preset, 1..N = cenas, -1 = nenhuma. Vale enquanto os
 // efeitos da Nano forem os dela.
 let scenePos = -1, scenePreset = 0;
+// A cena em que se está trabalhando: a última escolhida ou gravada neste preset (0 = o padrão). É nela que o botão
+// SALVAR CENA grava, mesmo depois de ligar ou desligar um efeito (quando a tela já não a mostra como "em uso").
+// Volta a 0 quando o preset deixa de ter alteração (recarregado, salvo na Nano, de volta ao gravado).
+let sceneHome = { preset: 0, pos: 0 }, wasDirty = false;
 
 // ---------- Nano ----------
 // Cada etapa da conexão vira uma linha no Relatório dos Ajustes (no iPad não há console) e, no Mac, no registro do servidor local.
@@ -162,7 +166,7 @@ const ACTIONS = {
   none: { name: '—' },
   bankDown: { name: 'Banco −', label: () => 'BANCO −', run: () => browse(-1) },
   bankUp: { name: 'Banco +', label: () => 'BANCO +', run: () => browse(+1) },
-  mode: { name: 'Presets ↔ Efeitos', label: () => (mode === 'presets' ? 'EFEITOS' : 'PRESETS'), run: () => setMode(mode === 'presets' ? 'stomp' : 'presets') },
+  mode: { name: 'Home ↔ Efeitos', label: () => (mode === 'presets' ? 'EFEITOS' : 'HOME'), run: () => setMode(mode === 'presets' ? 'stomp' : 'presets') },
   tuner: { name: 'Afinador', label: () => 'AFINADOR', run: () => openTuner() },
   sceneNext: { name: 'Próxima cena', label: () => 'CENA +', run: () => stepScene(+1) },
   scenePrev: { name: 'Cena anterior', label: () => 'CENA −', run: () => stepScene(-1) },
@@ -186,18 +190,18 @@ try { // o que foi escolhido nos Ajustes; qualquer coisa desconhecida volta ao p
 // 2 = próximo, 3 = diminui, 4 = aumenta (segurar repete). Ele pensou em passar a saída para o botão 4, mas um botão
 // não consegue repetir ao segurar e ter o segurar 2×; entre as opções, escolheu deixar no botão 1 (18/12, 01:43 UTC).
 const EXIT_BUTTON = 0;
-const EDIT_EXTRA = { [EXIT_BUTTON]: { label: () => 'PRESETS', run: () => setMode('presets') } };
+const EDIT_EXTRA = { [EXIT_BUTTON]: { label: () => 'HOME', run: () => setMode('presets') } };
 // O editor de efeito segue o mesmo padrão; o 2× do botão 1 volta à tela Efeitos, de onde ele foi aberto.
 const FXEDIT_EXTRA = { [EXIT_BUTTON]: { label: () => 'EFEITOS', run: () => setMode('stomp') } };
 // Captura e Cab/IR: 1 sobe, 2 desce, 3 troca de lista, 4 carrega; segurar 2× no 4 volta a Presets (proposta).
-const BLOCKS_EXTRA = { 3: { label: () => 'PRESETS', run: () => setMode('presets') } };
+const BLOCKS_EXTRA = { 3: { label: () => 'HOME', run: () => setMode('presets') } };
 // Na lista de presets, na escolha do modelo e no Tap os botões também são fixos, sem segurar.
 // Modo Violeta (proposta, 18/12/2026; o Jota pediu um botão para a próxima música, um para as cenas e um para rolar
 // a cifra): 1 = sobe (segurar: música anterior; segurar 2×: Presets), 2 = desce (segurar: pausa ou continua a
 // rolagem automática; antes repetia), 3 = cena, 4 = próxima música (segurar: afinador).
 const SHOW_HOLD = { 0: { label: () => 'MÚSICA ANTERIOR', run: () => showGo(-1) }, 1: { label: () => (showAuto.running ? 'PAUSAR' : 'AUTO'), run: () => showAutoToggle() },
   3: { label: () => 'AFINADOR', run: () => openTuner() } };
-const SHOW_EXTRA = { 0: { label: () => 'PRESETS', run: () => setMode('presets') } };
+const SHOW_EXTRA = { 0: { label: () => 'HOME', run: () => setMode('presets') } };
 const mapped = (kind, i) => {
   if (mode === 'show') return (kind === 'extra' ? SHOW_EXTRA : SHOW_HOLD)[i] || null;
   if (mode === 'edit') return kind === 'extra' ? EDIT_EXTRA[i] || null : null;
@@ -417,6 +421,7 @@ function goScene(pos) {
   const from = morph ? morph.to : scenePosNow();
   if (morph) { const same = morph.to === pos; morphStop(same); if (same) return render(); }
   pedal = null;
+  sceneHome = { preset: st.preset, pos };
   const job = sceneJob(pos);
   if (job) { scenePos = pos; if (!morphStart(from, pos, job)) nano.applyScene(job.on, job.targets, job.extra); }
   else { // o padrão é o que a Nano tem gravado: recarrega o preset
@@ -539,12 +544,38 @@ function saveScene() {
   if (i < 0) return toast(`Este preset já tem ${MAX_SCENES} cenas`);
   if (base) scenes.setBase(st.preset, name, base);
   keepBaseValues(now.base); baseExtra(); // o gravado fica guardado junto das cenas
-  scenePreset = st.preset; scenePos = i + 1;
+  scenePreset = st.preset; scenePos = i + 1; sceneHome = { preset: st.preset, pos: i + 1 };
   toast(`${sceneList()[i].name} gravada em P${String(st.preset).padStart(2, '0')}${sceneWith(count, extra)}`);
   render();
 }
 // Mexer à mão no preset (efeito, valor, captura, salvar, outro preset) para a passagem onde ela está.
 const handsOn = () => { morphStop(false); pedal = null; };
+// Regrava a cena `i` (0..N-1) com o preset como está agora. Devolve false se ela já está gravada assim.
+function updateScene(i) {
+  const st = nanoState(), name = presetName(st.preset), sc = sceneList()[i];
+  if (!sc || !st.fxOn || nano.fxStale) return false;
+  handsOn();
+  const now = sceneValuesNow(), count = countFx(now.fx), extra = sceneExtraNow();
+  if (sameScene(sc.on, st.fxOn, st.fxType) && sameFx(sc.fx, now.fx, st.fxType) && sameExtra(sc, extra, baseExtra())) { toast(`A ${sc.name} já está gravada assim`); return false; }
+  scenes.update(st.preset, name, i, st.fxOn, now.fx, extra); keepBaseValues(now.base); baseExtra();
+  scenePos = i + 1; scenePreset = st.preset; sceneHome = { preset: st.preset, pos: i + 1 };
+  toast(`${sc.name} regravada como o preset está agora${sceneWith(count, extra)}`);
+  return true;
+}
+// Botão SALVAR CENA, ao lado de CANCELAR e SALVAR (pedido do Jota, 18/12/2026). Em qual cena ele grava: a que está
+// em uso; senão, a última escolhida neste preset; no padrão (ou sem nenhuma), numa cena nova (0).
+function sceneSaveTarget() {
+  const st = nanoState(), list = sceneList(), cur = scenePosNow();
+  if (cur > 0) return cur;
+  return sceneHome.preset === st.preset && list[sceneHome.pos - 1] ? sceneHome.pos : 0;
+}
+function sceneSaveNow() {
+  if (!nanoReady() || !hasPreset() || !nanoState().fxOn || nano.fxStale) return toast('Nano não conectada');
+  const t = sceneSaveTarget();
+  if (t) updateScene(t - 1); else saveScene();
+  $('sceneSheet').dataset.html = '';
+  render();
+}
 function toggleFx(slot) {
   if (!nanoReady()) return toast('Nano não conectada');
   if (!nanoState().fxType?.[slot]) return toast(`${SLOT_NAMES[slot]} vazio neste preset`);
@@ -692,7 +723,6 @@ function blockLabel(st, which) {
 // decisão dele em 17/12); um toque curto só avisa. CANCELAR recarrega o preset como está gravado.
 const SAVE_WHY = { sync: 'Espere a Nano sincronizar e tente de novo', clean: 'Nada para salvar',
   name: 'Não dá para salvar daqui: o nome deste preset não pode ser repetido igual. Salve pela Nano' };
-let saveHold = null;
 function saveNow() {
   if (!nanoReady()) return toast('Nano não conectada');
   if (morph) morphStop(true); // salvar no meio de uma passagem grava a cena de chegada, não um ponto do caminho
@@ -723,8 +753,15 @@ function renderSave(has) {
   // No modo Violeta também não: trocar de cena deixa o preset como EDITADO o show inteiro, e ali não se salva nada.
   const show = !!(has && (st.dirty || st.saving) && mode !== 'list' && mode !== 'fxpick' && mode !== 'show' && $('tuner').hidden);
   bar.hidden = !show;
+  if (has && wasDirty && !st.dirty) sceneHome.pos = 0; // o preset voltou a ser o gravado: a cena em trabalho é o padrão
+  wasDirty = !!(has && st.dirty);
   if (!show) return;
   bar.classList.toggle('saving', !!st.saving);
+  // SALVAR CENA diz em qual cena grava: "SALVAR CENA 1", "SALVAR CENA SOLO" ou, no padrão, "SALVAR CENA NOVA".
+  const t = st.fxOn && !nano.fxStale ? sceneSaveTarget() : 0, sc = t ? sceneList()[t - 1] : null;
+  const scLabel = `SALVAR CENA ${sc ? sc.name.replace(/^cena\s+/i, '') : 'NOVA'}`.toUpperCase();
+  if ($('sceneLabel').textContent !== scLabel) $('sceneLabel').textContent = scLabel;
+  $('sceneBtn').classList.toggle('full', !t && sceneList().length >= MAX_SCENES);
   const label = st.saving ? 'SALVANDO…' : 'SALVAR';
   if ($('saveLabel').textContent !== label) $('saveLabel').textContent = label;
 }
@@ -1565,7 +1602,7 @@ function renderSwitches(has) {
       active = (i === 2 && cur > 0) || (i === 1 && showAuto.running);
       blank = (i === 2 && !count) || (i === 3 && !songs[at + 1]);
     } else if (mode === 'tap') {
-      label = ['− 1', '+ 1', 'TAP', 'SAIR'][i]; sub = ['BPM', 'BPM', 'PISE NO TEMPO', 'PRESETS'][i];
+      label = ['− 1', '+ 1', 'TAP', 'SAIR'][i]; sub = ['BPM', 'BPM', 'PISE NO TEMPO', 'HOME'][i];
     } else if (mode === 'edit' || mode === 'fxedit') {
       const list = has ? editItems().filter(x => !x.off) : [], cur = has ? editCurrent() : null;
       const at = list.findIndex(x => x.id === cur?.id), near = d => list[(at + d + list.length) % list.length];
@@ -1677,7 +1714,7 @@ function buildSettings() {
 // Ajustes: o que "segurar" e "segurar 2×" fazem em cada botão, em cada tela.
 function buildMap() {
   const options = Object.entries(ACTIONS).map(([id, a]) => `<option value="${id}">${a.name}</option>`).join('');
-  $('mapPick').innerHTML = [['presets', 'Tela Presets'], ['stomp', 'Tela Efeitos']].map(([m, title]) =>
+  $('mapPick').innerHTML = [['presets', 'Tela Home'], ['stomp', 'Tela Efeitos']].map(([m, title]) =>
     `<div class="maptable"><div class="mhead">${title}</div><div class="mhead">Segurar</div><div class="mhead">Segurar 2×</div>`
     + [0, 1, 2, 3].map(i => `<div class="mfs">${i + 1}</div>` + ['hold', 'extra'].map(k => `<select data-m="${m}" data-k="${k}" data-i="${i}">${options}</select>`).join('')).join('') + '</div>').join('');
   $('mapPick').querySelectorAll('select').forEach(sel => {
@@ -1692,15 +1729,15 @@ function mapHelp() {
     const h = ACTIONS[prefs.map[m].hold[i]], x = ACTIONS[prefs.map[m].extra[i]];
     return h.run || x.run ? `botão ${i + 1}: ${[h.run && 'segurar = ' + h.name, x.run && '2× = ' + x.name].filter(Boolean).join(', ')}` : '';
   }).filter(Boolean).join(' · ');
-  $('mapHelp').innerHTML = `<b>Presets</b> · pisar: carrega o preset; no preset já carregado, alterna entre o padrão dele e as cenas · ${line('presets')}<br>`
+  $('mapHelp').innerHTML = `<b>Home</b> · pisar: carrega o preset; no preset já carregado, alterna entre o padrão dele e as cenas · ${line('presets')}<br>`
     + `<b>Efeitos</b> · botão 1: PRE 1 ou PRE 2 · botões 2, 3 e 4: POST 1, 2 e 3 · pisar: liga/desliga · ${line('stomp')}<br>`
     + '<b>Editor de efeito</b> · botões 1 e 2: item anterior e próximo · botão 3: − · botão 4: + (segurar repete) · no item do efeito, 3 ou 4 abrem a lista para trocar · segurar 2× no botão 1: Efeitos<br>'
-    + '<b>Edição Rápida</b> · botões 1 e 2: valor anterior e próximo · botão 3: − · botão 4: + (segurar repete) · segurar 2× no botão 1: Presets<br>'
-    + '<b>Captura e Cab/IR</b> · botão 1: sobe · botão 2: desce (segurar repete) · botão 3: troca de lista · botão 4: carrega o escolhido · segurar 2× no botão 4: Presets<br>'
+    + '<b>Edição Rápida</b> · botões 1 e 2: valor anterior e próximo · botão 3: − · botão 4: + (segurar repete) · segurar 2× no botão 1: Home<br>'
+    + '<b>Captura e Cab/IR</b> · botão 1: sobe · botão 2: desce (segurar repete) · botão 3: troca de lista · botão 4: carrega o escolhido · segurar 2× no botão 4: Home<br>'
     + '<b>Lista de presets</b> · botão 1: sobe · botão 2: desce (segurar repete) · botão 3: cancela · botão 4: confirma e carrega<br>'
-    + '<b>Tap / Tempo</b> · botão 1: −1 BPM · botão 2: +1 BPM (segurar repete) · botão 3: pisar no tempo da música · botão 4: sai para Presets<br>'
+    + '<b>Tap / Tempo</b> · botão 1: −1 BPM · botão 2: +1 BPM (segurar repete) · botão 3: pisar no tempo da música · botão 4: sai para Home<br>'
     + '<b>Morph</b> · na tela das cenas (EDITAR), cada cena pode ter um tempo para chegar e outro para sair: os valores deslizam até lá · pisar de novo durante a passagem chega na hora<br>'
-    + '<b>Violeta</b> · botão 1: cifra sobe (segurar: música anterior; segurar 2×: Presets) · botão 2: cifra desce (três pisadas no ritmo ligam a rolagem automática; segurar: liga ou pausa) · botão 3: cena · botão 4: próxima música (segurar: afinador)';
+    + '<b>Violeta</b> · botão 1: cifra sobe (segurar: música anterior; segurar 2×: Home) · botão 2: cifra desce (três pisadas no ritmo ligam a rolagem automática; segurar: liga ou pausa) · botão 3: cena · botão 4: próxima música (segurar: afinador)';
 }
 function showSettings() { $('settings').hidden = false; renderSettings(); checkVersion(); }
 
@@ -1778,7 +1815,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 40; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 41; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;
@@ -1981,22 +2018,28 @@ for (const which of [0, 1]) fingerList($('blist' + which), { ok: () => mode === 
   blockSide = which; blockSel[which] = key; render();
 } });
 $('tapbox').addEventListener('pointerdown', e => { e.preventDefault(); tapBeat(); });
-// SALVAR: segurar o dedo pelo tempo de "segurar"; soltar antes só avisa. CANCELAR: um toque.
-const saveBtn = $('saveBtn');
-const saveStop = fired => {
-  if (!saveHold) return;
-  clearTimeout(saveHold); saveHold = null;
-  saveBtn.classList.remove('holding');
-  if (!fired) toast('Segure SALVAR para gravar o preset na Nano');
-};
-saveBtn.addEventListener('pointerdown', e => {
-  e.preventDefault();
-  if (saveHold || nanoState()?.saving) return;
-  saveBtn.style.setProperty('--hold', prefs.holdMs + 'ms');
-  saveBtn.classList.add('holding');
-  saveHold = setTimeout(() => { saveStop(true); saveNow(); }, prefs.holdMs);
-});
-for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) saveBtn.addEventListener(ev, () => saveStop(false));
+// SALVAR e SALVAR CENA: segurar o dedo pelo tempo de "segurar"; soltar antes só avisa (um esbarrão na tela não grava
+// por cima do preset nem da cena). CANCELAR: um toque.
+function holdButton(btn, act, hint) {
+  let timer = null;
+  const stop = fired => {
+    if (!timer) return;
+    clearTimeout(timer); timer = null;
+    btn.classList.remove('holding');
+    if (!fired) toast(hint);
+  };
+  btn.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (timer || nanoState()?.saving) return;
+    btn.style.setProperty('--hold', prefs.holdMs + 'ms');
+    btn.classList.add('holding');
+    timer = setTimeout(() => { stop(true); act(); }, prefs.holdMs);
+  });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) btn.addEventListener(ev, () => stop(false));
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+}
+holdButton($('saveBtn'), saveNow, 'Segure SALVAR para gravar o preset na Nano');
+holdButton($('sceneBtn'), sceneSaveNow, 'Segure SALVAR CENA para gravar a cena (fica na página, não na Nano)');
 $('cancelBtn').onclick = cancelEdits;
 $('sActDefault').onclick = () => { prefs.map = JSON.parse(JSON.stringify(DEFAULT_MAP)); localStorage.removeItem(MAP_KEY); buildMap(); render(); toast('Funções de segurar: de volta ao padrão'); };
 $('sceneStrip').addEventListener('click', e => {
@@ -2017,9 +2060,7 @@ $('sceneList').addEventListener('click', e => {
   else if (act === 'update') {
     if (!st.fxOn || nano.fxStale) return;
     if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'REGRAVAR MESMO?'; return; } // dois toques: apaga o que a cena tinha
-    const now = sceneValuesNow(), count = countFx(now.fx), extra = sceneExtraNow();
-    scenes.update(st.preset, name, i, st.fxOn, now.fx, extra); keepBaseValues(now.base); baseExtra(); scenePos = i + 1;
-    toast(`${sceneList()[i].name} regravada como o preset está agora${sceneWith(count, extra)}`);
+    updateScene(i);
   } else if (act === 'up' || act === 'down') { scenes.move(st.preset, name, i, act === 'up' ? -1 : 1); scenePos = -1; }
   else if (act === 'del') {
     if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'APAGAR MESMO?'; return; } // dois toques
