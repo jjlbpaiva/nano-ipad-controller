@@ -33,7 +33,7 @@ localStorage.removeItem('fsMap'); localStorage.removeItem('fsMap2'); localStorag
 // Visuais (pedido do Jota, 18/12/2026): a mesma página com outra cara, escolhida nos Ajustes. Só o CSS muda
 // (css/themes.css, pelo atributo data-theme do <html>); botões, telas e funções são os mesmos. [id, nome, cor de fundo]
 const THEMES = [['ambar', 'Âmbar', '#0b0b0c'], ['rack', 'Rack', '#26282c'], ['papel', 'Papel', '#f1ecdf'], ['neon', 'Neon', '#0c0420'],
-  ['terminal', 'Terminal', '#020804'], ['blocos', 'Blocos', '#101010'], ['minimo', 'Mínimo', '#000000']];
+  ['terminal', 'Terminal', '#020804'], ['blocos', 'Blocos', '#101010'], ['minimo', 'Mínimo', '#000000'], ['fluxo', 'Fluxo', '#0a0d12']];
 const prefs = {
   theme: THEMES.some(t => t[0] === localStorage.getItem('theme')) ? localStorage.getItem('theme') : 'ambar',
   holdMs: Number(localStorage.getItem('holdMs')) || 600,
@@ -1341,7 +1341,7 @@ function renderSwitches(has) {
   }
   box.style.setProperty('--hold', prefs.holdMs + 'ms');
   [...box.children].forEach((el, i) => {
-    let label = '—', sub = '', squares = '', active = false, off = false, blank = false;
+    let label = '—', sub = '', squares = '', active = false, off = false, blank = false, cat = '';
     if (mode === 'list') {
       const near = d => { const n = (listSel - 1 + d + PRESETS) % PRESETS + 1; return `P${String(n).padStart(2, '0')} · ${presetName(n) || 'Preset ' + n}`.toUpperCase(); };
       label = ['▲ SOBE', '▼ DESCE', 'CANCELAR', 'CONFIRMAR'][i];
@@ -1388,6 +1388,7 @@ function renderSwitches(has) {
       const slot = stompSlots()[i];
       const type = st?.fxType?.[slot] || 0;
       label = has ? (type ? modelName(type) : 'vazio') : '—';
+      cat = has && type ? FX_MODELS[type]?.[1] || 'none' : ''; // um visual pode dar ao botão a cor do tipo de efeito
       sub = SLOT_NAMES[slot] + (has && type ? (st.fxOn?.[slot] ? ' · ON' : ' · OFF') : '');
       active = !!(has && type && st.fxOn?.[slot]);
       off = has && !!type && !active;
@@ -1401,6 +1402,7 @@ function renderSwitches(has) {
     const h = mapped('hold', i), x = mapped('extra', i);
     el.querySelector('.hold').innerHTML = (h ? `<span><small>SEGURAR</small> ${h.label()}</span>` : ((mode === 'edit' || mode === 'fxedit') && i > 1 && !['model', 'power'].includes(editCurrent()?.kind)) || ((mode === 'list' || mode === 'fxpick' || mode === 'tap' || mode === 'blocks') && i < 2) || (mode === 'show' && i === 1) ? '<span><small>SEGURAR</small> REPETE</span>' : '')
       + (x ? `<span class="x2"><small>SEGURAR 2×</small> ${x.label()}</span>` : '');
+    if (el.dataset.cat !== cat) el.dataset.cat = cat;
     el.classList.toggle('active', !!active);
     el.classList.toggle('off', !!off);
     el.classList.toggle('blank', !!blank);
@@ -1547,7 +1549,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 33; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 34; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;

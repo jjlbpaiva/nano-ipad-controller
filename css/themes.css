@@ -2,12 +2,13 @@
    Cada visual vale quando o <html> tem data-theme="…" (js/app.js, applyTheme). Sem o atributo, vale o Âmbar, que é
    o css/app.css puro. Aqui só muda aparência: nenhum visual esconde botão, função ou aviso.
    Letras (todas SIL Open Font License, arquivos sem alteração em fonts/, licenças em fonts/OFL-*.txt):
-   Doto (Rack), DM Serif Display (Papel), Orbitron (Neon), VT323 (Terminal), Anton (Blocos). O Mínimo usa só a Barlow
-   Condensed da página. */
+   Doto (Rack), DM Serif Display (Papel), Orbitron (Neon), VT323 (Terminal), Anton (Blocos), Outfit (Fluxo). O Mínimo usa só a
+   Barlow Condensed da página. */
 @font-face { font-family: "Doto"; font-weight: 100 900; src: url(../fonts/Doto-ROND-wght.ttf) format("truetype"); font-display: block; }
 @font-face { font-family: "DM Serif Display"; font-weight: 100 900; src: url(../fonts/DMSerifDisplay-Regular.ttf) format("truetype"); font-display: block; }
 @font-face { font-family: "Orbitron"; font-weight: 400 900; src: url(../fonts/Orbitron-wght.ttf) format("truetype"); font-display: block; }
 @font-face { font-family: "VT323"; font-weight: 100 900; src: url(../fonts/VT323-Regular.ttf) format("truetype"); font-display: block; }
+@font-face { font-family: "Outfit"; font-weight: 100 900; src: url(../fonts/Outfit-wght.ttf) format("truetype"); font-display: block; }
 @font-face { font-family: "Anton"; font-weight: 100 900; src: url(../fonts/Anton-Regular.ttf) format("truetype"); font-display: block; }
 
 /* Ajustes: a amostra de cada visual (fundo, a faixa do nome e os quatro botões) */
@@ -21,6 +22,7 @@
 .theme.t-terminal i { --b: #020804; --n: #4dff7a; --nx: 14%; --k1: #4dff7a; --k2: #147a30; --k3: #147a30; --k4: #147a30; --r: 0; }
 .theme.t-minimo i { --b: #000; --n: #fff; --k1: #fff; --k2: #2a2a2a; --k3: #2a2a2a; --k4: #2a2a2a; --r: 0;
   background: linear-gradient(var(--n), var(--n)) 50% 34% / 50% 10% no-repeat, linear-gradient(90deg, var(--k1) 0 22%, transparent 22% 26%, var(--k2) 26% 48%, transparent 48% 52%, var(--k3) 52% 74%, transparent 74% 78%, var(--k4) 78% 100%) 50% 84% / 86% 4% no-repeat, var(--b); }
+.theme.t-fluxo i { --b: radial-gradient(#243040 1px, transparent 1.6px) 0 0 / 7px 7px, #0a0d12; --n: #f2f6fa; --k1: #2fe3c6; --k2: #ff6b8b; --k3: #45b9ff; --k4: #b091ff; --r: 6px; }
 .theme.t-blocos i { --b: #101010; --n: #f2ead8; --nx: 14%; --k1: #e8402a; --k2: #f5c518; --k3: #3d7dff; --k4: #f2ead8; --r: 0; }
 
 /* =====================================================================================================
@@ -1020,3 +1022,86 @@
 [data-theme=blocos] .mlist .prow.sel .pn::before { background: #101010; }
 [data-theme=minimo] .mlist .prow.sel { color: #fff; background: none; box-shadow: none; }
 [data-theme=minimo] .mlist .prow.sel .pn { color: var(--dim); }
+
+/* =====================================================================================================
+   FLUXO (pedido do Jota, 18/12/2026: um visual no espírito das pedaleiras de tela grande de hoje, como a
+   Helix Stadium): tela escura de aparelho, a cadeia de sinal como centro da tela, blocos coloridos por tipo
+   de efeito e um anel de luz em cada botão. Nome, desenho, cores, ícones e letra são daqui: não copia a tela,
+   a marca nem os ícones de nenhum produto.
+   ===================================================================================================== */
+[data-theme=fluxo] {
+  --bg: #0a0d12; --bg2: #10151c; --line: #222b37; --text: #f2f6fa; --dim: #93a1b3; --faint: #536074;
+  --amber: #2fe3c6; --amber-soft: #86d9cd; --amber-deep: #06231f; --acc: 47 227 198; --ink: 200 220 245; --hi: #fff; --on-acc: #04201c;
+  --card: #121922; --card2: #0d1219; --down: #1b2530; --arm: #0d1219; --stage2: #ffb84a; --stage2t: #ffc874; --none: #2d3746;
+  --display: "Outfit", "Barlow Condensed", system-ui, sans-serif; --name-k: .7; --tuner-bg: #0a0d12;
+}
+[data-theme=fluxo] #app { background: radial-gradient(110% 70% at 50% -10%, #16202e, transparent 62%), #0a0d12; }
+[data-theme=fluxo] .top { border-bottom: 1px solid var(--line); }
+[data-theme=fluxo] .brand { font-family: var(--display); font-weight: 500; letter-spacing: .16em; font-size: 17px; }
+[data-theme=fluxo] .modeTag { gap: 22px; padding: 0; border: 0; border-radius: 0; background: none; align-self: stretch; }
+[data-theme=fluxo] .modeTag span { display: flex; align-items: center; padding: 0 2px; border-radius: 0; background: none; color: var(--faint); box-shadow: inset 0 -3px 0 transparent; }
+[data-theme=fluxo] :is(.mode-presets .m-presets, .mode-stomp .m-stomp, .mode-edit .m-edit, .mode-show .m-show) { background: none; color: var(--text); box-shadow: inset 0 -3px 0 var(--amber); }
+[data-theme=fluxo] :is(.mode-list .m-presets, .mode-tap .m-presets, .mode-blocks .m-presets, .mode-fxedit .m-stomp, .mode-fxpick .m-stomp) { background: none; color: var(--amber-soft); box-shadow: inset 0 -3px 0 rgb(var(--acc) / .4); }
+[data-theme=fluxo] .pnum { padding: 1px 12px; border-radius: 8px; background: var(--amber); color: var(--on-acc); font-family: var(--display); font-weight: 600; letter-spacing: .06em; }
+[data-theme=fluxo] .pname { font-weight: 600; letter-spacing: -.012em; line-height: 1.02; text-shadow: none; }
+[data-theme=fluxo] .pill.edited { border-radius: 8px; border-width: 1.5px; }
+[data-theme=fluxo] .scene { border-radius: 10px; border: 1px solid var(--line); background: var(--card); }
+[data-theme=fluxo] .scene.on { background: var(--amber); border-color: var(--amber); box-shadow: 0 0 22px rgb(var(--acc) / .4); }
+[data-theme=fluxo] .scene.on small { color: rgb(4 32 28 / .6); }
+[data-theme=fluxo] .scene.tool { background: none; }
+/* a cadeia de sinal é o centro da tela: uma prancha pontilhada, blocos grandes e um pulso de luz correndo no cabo */
+[data-theme=fluxo] .sig { isolation: isolate; margin: 0 0 14px; padding: 1.5vh 10px 1.7vh; border: 1px solid var(--line); border-radius: 18px; overflow: hidden;
+  background: radial-gradient(rgb(var(--ink) / .1) 1px, transparent 1.6px) 0 0 / 18px 18px, var(--card2); --tile: clamp(50px, 9vh, 76px); --cable: #2a3646; }
+[data-theme=fluxo] .sig::before { z-index: -1; left: 20px; right: 24px; top: calc(1.5vh + var(--lab) + var(--tile) / 2 - 2px); }
+[data-theme=fluxo] .sig::after { content: ""; position: absolute; z-index: -1; left: 0; top: calc(1.5vh + var(--lab) + var(--tile) / 2 - 2px); width: 90px; height: 4px; border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--amber), #fff, transparent); animation: fluxo 3.2s linear infinite; }
+@keyframes fluxo { from { transform: translateX(-90px); } to { transform: translateX(100vw); } }
+@media (prefers-reduced-motion: reduce) { [data-theme=fluxo] .sig::after { animation: none; display: none; } }
+[data-theme=fluxo] .sgk { font-size: 12px; letter-spacing: .2em; color: var(--dim); }
+[data-theme=fluxo] .sgt { border-radius: 24%; background: linear-gradient(180deg, #1b2531, #131a23); border: 1.5px solid #2e3a4a; color: #5c6b80; }
+[data-theme=fluxo] .sg.blk .sgt { border-radius: calc(var(--tile) * .24); }
+[data-theme=fluxo] .sg.blk { --c: #f2f6fa; --cg: rgb(242 246 250 / .35); }
+[data-theme=fluxo] .sg.on .sgt { background: linear-gradient(180deg, rgb(255 255 255 / .28), transparent 46%), var(--c); border-color: rgb(255 255 255 / .55); color: #0a0d12; box-shadow: 0 6px 22px var(--cg), 0 0 0 4px rgb(10 13 18 / .9); }
+[data-theme=fluxo] .sg.empty .sgt { background: var(--card2); border: 1.5px dashed #2e3a4a; }
+[data-theme=fluxo] .sgn { font-size: clamp(16px, 2.4vh, 24px); }
+[data-theme=fluxo] .sgj.in { border-color: var(--amber); background: var(--card2); box-shadow: 0 0 10px rgb(var(--acc) / .6); }
+[data-theme=fluxo] .sgj.out { border-left-color: var(--amber); filter: drop-shadow(0 0 5px rgb(var(--acc) / .7)); }
+/* botões: painel de vidro escuro com um anel de luz em volta do número; --k = a cor do que o botão liga */
+[data-theme=fluxo] .sw { --k: var(--amber); --kg: rgb(var(--acc) / .55); border-radius: 16px; border: 1px solid var(--line); background: linear-gradient(180deg, #141c26, #0c1118); }
+[data-theme=fluxo] .sw[data-cat=drive] { --k: #ff6b8b; --kg: rgba(255,107,139,.55); }
+[data-theme=fluxo] .sw[data-cat=mod] { --k: #a4d94a; --kg: rgba(164,217,74,.5); }
+[data-theme=fluxo] .sw[data-cat=delay] { --k: #45b9ff; --kg: rgba(69,185,255,.55); }
+[data-theme=fluxo] .sw[data-cat=reverb] { --k: #b091ff; --kg: rgba(176,145,255,.55); }
+[data-theme=fluxo] .sw[data-cat=comp] { --k: #3fd0c0; --kg: rgba(63,208,192,.5); }
+[data-theme=fluxo] .sw:is([data-cat=eq], [data-cat=util], [data-cat=gate], [data-cat=none]) { --k: #a9b7c6; --kg: rgba(169,183,198,.45); }
+[data-theme=fluxo] .sw[data-cat=filter] { --k: #e3c04a; --kg: rgba(227,192,74,.5); }
+[data-theme=fluxo] .sw[data-cat=wah] { --k: #e08a4a; --kg: rgba(224,138,74,.5); }
+[data-theme=fluxo] .sw[data-cat=pitch] { --k: #f08fd0; --kg: rgba(240,143,208,.5); }
+[data-theme=fluxo] .sw .head { align-items: flex-start; }
+[data-theme=fluxo] .sw .num { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 4px solid #2a3544; font-size: 16px; letter-spacing: 0; color: var(--dim); transition: border-color .15s, box-shadow .15s; }
+[data-theme=fluxo] .sw .label { font-family: var(--display); font-weight: 500; font-size: clamp(22px, 4.5vh, 46px); letter-spacing: -.005em; line-height: 1.06; }
+[data-theme=fluxo] .sw .line { height: 6px; margin-top: 12px; background: #1a232e; }
+[data-theme=fluxo] .sw.active { border-color: var(--k); background: linear-gradient(180deg, #17212c, #0c1118); box-shadow: inset 0 0 0 1px var(--k), 0 0 26px -6px var(--kg); }
+[data-theme=fluxo] .sw.active .num { border-color: var(--k); color: #fff; box-shadow: 0 0 14px var(--kg), inset 0 0 8px var(--kg); }
+[data-theme=fluxo] .sw.active .label { color: #fff; }
+[data-theme=fluxo] .sw.active .sub { color: var(--k); }
+[data-theme=fluxo] .sw.active .line { background: var(--k); box-shadow: 0 0 18px var(--kg); }
+[data-theme=fluxo] .sw.down, [data-theme=fluxo] .sw.active.down { background: var(--down); }
+[data-theme=fluxo] .sw.active .scs i { border-color: rgb(var(--ink) / .3); color: var(--dim); }
+[data-theme=fluxo] .scs i { border-radius: 8px; border: 1.5px solid #2e3a4a; background: #131a23; }
+[data-theme=fluxo] .scs i.on, [data-theme=fluxo] .sw.active .scs i.on { background: var(--amber); border-color: var(--amber); color: var(--on-acc); box-shadow: 0 0 12px rgb(var(--acc) / .6); }
+[data-theme=fluxo] .sw .arm b { font-family: var(--display); font-weight: 500; }
+/* barras: trilho de vidro; a escolhida ganha uma tampa de luz */
+[data-theme=fluxo] .qtrack { border: 1px solid var(--line); border-radius: 14px; background: #0f151d; }
+[data-theme=fluxo] .qfill { opacity: .34; }
+[data-theme=fluxo] .qbar.sel .qtrack { border-color: var(--c); box-shadow: 0 0 24px var(--cg); }
+[data-theme=fluxo] .qbar.sel .qfill { opacity: 1; background: linear-gradient(180deg, rgb(255 255 255 / .5) 0 3px, transparent 3px), var(--c); }
+[data-theme=fluxo] .fxhead h2 { font-family: var(--display); font-weight: 600; letter-spacing: -.01em; }
+/* listas */
+[data-theme=fluxo] .prow { border-radius: 12px; }
+[data-theme=fluxo] .prow.sel { background: var(--card); box-shadow: inset 4px 0 0 var(--amber), inset 0 0 0 1px var(--line); font-family: var(--display); font-weight: 500; }
+[data-theme=fluxo] .qfocus { --veil: rgb(8 11 16 / .7); }
+/* modo Violeta: botões baixos */
+[data-theme=fluxo] .mode-show .sw .num { width: 24px; height: 24px; border-width: 3px; font-size: 13px; }
+[data-theme=fluxo] .mode-show .sw .label { font-size: clamp(19px, 3.2vh, 28px); }
+[data-theme=fluxo] .mode-show .sw .line { height: 4px; margin-top: 6px; }

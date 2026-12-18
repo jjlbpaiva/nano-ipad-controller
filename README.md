@@ -339,7 +339,7 @@ O repositório é público e as letras não são nossas, então as cifras só en
 
 ## Visuais
 
-Nos Ajustes, o cartão **Visual** troca a cara da página inteira. A escolha fica guardada no aparelho. São sete:
+Nos Ajustes, o cartão **Visual** troca a cara da página inteira. A escolha fica guardada no aparelho. São oito:
 
 | Visual | Como é |
 |---|---|
@@ -350,6 +350,7 @@ Nos Ajustes, o cartão **Visual** troca a cara da página inteira. A escolha fic
 | **Terminal** | Fósforo verde e letra de terminal; o que está ligado fica em vídeo invertido, os efeitos viram caixas de marcar. |
 | **Blocos** | Cartaz de blocos de cor chapada: cada botão tem a sua cor (vermelho, amarelo, azul e creme) e o nome do preset ocupa a tela em letra pesada. |
 | **Mínimo** | O mais enxuto possível: preto e branco, sem caixas, sem brilho. Ligado é branco, o resto é cinza; as barras viram um fio em pé. Cor só onde ela é a informação (semáforo das ligações, afinador afinado, cordas da tablatura). |
+| **Fluxo** | Pedido do Jota (18/12/2026): "um estilo baseado na Helix Stadium". Feito no espírito das pedaleiras de tela grande de hoje, com nome e desenho próprios (o repositório é público): tela escura de aparelho, a cadeia de sinal como centro da tela numa prancha pontilhada, com um pulso de luz correndo pelo cabo, blocos coloridos por tipo de efeito e um anel de luz em cada botão. Na tela Efeitos o anel e a borda do botão tomam a cor do tipo de efeito. Não copia a tela, a marca nem os ícones de nenhum produto. |
 
 Regras que valem para todos:
 
@@ -358,7 +359,7 @@ Regras que valem para todos:
 - No modo Violeta a cifra mantém a mesma letra em todos (as colunas são medidas por ela); só muda a cor.
 - Os pedais continuam sendo desenhos genéricos, e nenhum visual copia a tela de outro produto.
 
-Letras (todas com a SIL Open Font License, arquivos sem alteração em `fonts/`, licença de cada uma em `fonts/OFL-*.txt`): Doto (Rack), DM Serif Display (Papel), Orbitron (Neon), VT323 (Terminal), Anton (Blocos) e Barlow Condensed (Âmbar e textos pequenos de todos).
+Letras (todas com a SIL Open Font License, arquivos sem alteração em `fonts/`, licença de cada uma em `fonts/OFL-*.txt`): Doto (Rack), DM Serif Display (Papel), Orbitron (Neon), VT323 (Terminal), Anton (Blocos), Outfit (Fluxo) e Barlow Condensed (Âmbar e textos pequenos de todos).
 
 ## Estados (nunca mostra SYNC sem confirmação)
 Na barra de cima, a Nano e o Chocolate são um semáforo: verde = certo (sem palavra), amarelo = a caminho, vermelho =
