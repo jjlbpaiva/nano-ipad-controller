@@ -410,9 +410,11 @@ python3 -m http.server   # http://localhost:8000/?demo
   Os testes comparam os bytes com o C original compilado.
 - `js/fx-models.js` e `js/fx-params.js` — nomes dos modelos, parâmetros de cada modelo (nome, faixa, passo, curva,
   unidade), ordem de exibição e modelos aceitos por posição, gerados por `tools/gen_models.py` a partir de `fx_models.c` (mesma origem).
-- `js/nano.js` — ligação Web Bluetooth, fila de escrita (uma por vez), confirmação pelo estado, Nano simulada.
+- `js/nano.js` — ligação Web Bluetooth, fila de escrita (uma por vez; uma escrita sem resposta em 8 s deixa a fila
+  andar, e pedido feito antes de uma queda não é mandado na ligação seguinte), confirmação pelo estado, Nano simulada.
 - `js/chocolate.js` + `js/blemidi.js` — Chocolate por BLE MIDI, mapa e aprendizado dos botões.
-- `js/footswitch.js` — pisar × segurar × segurar 2×, e o botão que repete.
+- `js/footswitch.js` — pisar × segurar × segurar 2×, e o botão que repete. Ao soltar, vale a função que o botão
+  tinha quando foi pisado, mesmo que a tela tenha mudado com o pé nele.
 - `js/quick.js` — Edição Rápida e editor de efeito: quais barras aparecem, conversão e passo dos valores, opções.
 - `js/fx-info.js` — descrição de cada efeito e o aparelho de verdade em que se baseia (lista oficial da Neural).
 - `js/tap.js` — Tap: o tempo medido pelas pisadas.
@@ -421,6 +423,10 @@ python3 -m http.server   # http://localhost:8000/?demo
   como a cifra cabe na tela. `tools/cifras.mjs` monta o pacote.
 - `js/pedals.js` — ilustrações dos pedais (SVG gerado, por categoria).
 - `js/app.js` — telas.
+- `sw.js` — cópia da página no aparelho, para abrir sem internet onde o navegador deixar: rede primeiro; só guarda
+  resposta boa (um erro do servidor não apaga a cópia que funcionava); uma cópia por arquivo, sem contar o que vem
+  depois de `?` no endereço (`./?v=39` e `./?demo` abrem pela mesma cópia); o pacote das cifras entra junto.
+  Todo arquivo novo de `js/`, `css/` e `fonts/` precisa entrar na relação `FILES`. **Não conferido no Bluefy.**
 - Fonte Barlow Condensed (OFL, `fonts/OFL.txt`).
 
 Regras herdadas do projeto anterior: nunca inventar mensagens, valores ou modelos; dado de mentira marcado como

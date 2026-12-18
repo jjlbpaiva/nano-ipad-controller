@@ -10,16 +10,18 @@ import { MSG, Reassembler, parseState } from '../js/protocol.js';
 globalThis.localStorage ??= { setItem() {}, getItem() { return null; }, removeItem() {} };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
-function fakeNano({ gap = 1, connectMs = 1 } = {}) {
+function fakeNano({ gap = 1, connectMs = 1, stuck = () => false } = {}) {
   const enc = new TextEncoder(), pay = [];
   for (let i = 0; i < 64; i++) { const b = enc.encode('Preset ' + i); pay.push(0x92, 1, b.length + 2, 0x0a, b.length, ...b); }
   const msg = [...pay, MSG.StateResponse, 0, 0, 0], packets = [];
   for (let i = 0; i < msg.length; i += 200) packets.push(msg.slice(i, i + 200));
   const notify = new EventTarget();
   notify.startNotifications = async () => {};
-  const stats = { writes: 0, connects: 0 };
-  const write = { writeValueWithResponse: async () => {
+  const stats = { writes: 0, connects: 0, types: [] };
+  const write = { writeValueWithResponse: async f => {
     stats.writes++;
+    stats.types.push(f[f.length - 4]);
+    if (stuck(stats.writes)) return new Promise(() => {}); // o navegador nunca responde a esta escrita
     (async () => {
       for (let i = 0; i < packets.length; i++) {
         await wait(gap);
@@ -53,6 +55,44 @@ test('reconectar não duplica os pacotes da Nano', async () => {
   }
   assert.equal(stats.writes, 3); // um pedido por ligação, sem repetições
   assert.equal(n.state.names[63], 'Preset 63');
+  n.forget();
+});
+
+test('escrita que o navegador nunca responde não prende as seguintes', async () => {
+  const { device, stats } = fakeNano({ stuck: n => n === 2 });
+  const n = new NanoBle({ settle: 5, write: 30 });
+  const notes = [];
+  n.on('note', m => notes.push(m));
+  n.use(device);
+  await wait(150);
+  assert.equal(n.status, 'synced');
+  n.send(MSG.Bypass, [0x08, 0x01]);   // esta fica sem resposta
+  n.send(MSG.TunerMode, [0x20, 0x00]);
+  await wait(10);
+  assert.deepEqual(stats.types, [MSG.StateRequest, MSG.Bypass]); // a seguinte espera a vez dela
+  await wait(80);
+  assert.deepEqual(stats.types, [MSG.StateRequest, MSG.Bypass, MSG.TunerMode]); // e vai, passado o limite
+  assert.equal(notes.length, 1);
+  assert.match(notes[0], /sem resposta/);
+  n.forget();
+});
+
+test('pedido feito antes da queda não é mandado na ligação seguinte', async () => {
+  const { device, stats } = fakeNano({ stuck: n => n === 2 });
+  const n = new NanoBle({ settle: 5, write: 120 });
+  n.use(device);
+  await wait(150);
+  n.send(MSG.Bypass, [0x08, 0x01]);   // presa: a ligação cai com ela no ar
+  n.send(MSG.TunerMode, [0x20, 0x01]); // na fila, atrás dela
+  await wait(10);
+  n.state.namesLoaded = false;
+  device.dispatchEvent(new Event('gattserverdisconnected'));
+  await wait(300); // reconectou, e o limite da escrita presa já venceu
+  assert.equal(n.status, 'synced');
+  assert.ok(!stats.types.includes(MSG.TunerMode), 'o pedido velho não pode chegar à Nano depois de reconectar');
+  n.send(MSG.TunerMode, [0x20, 0x00]); // um pedido novo vai normalmente
+  await wait(20);
+  assert.equal(stats.types[stats.types.length - 1], MSG.TunerMode);
   n.forget();
 });
 

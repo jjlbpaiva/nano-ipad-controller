@@ -1472,7 +1472,7 @@ function renderSwitches(has) {
     if (subEl.dataset.html !== subHtml) subEl.innerHTML = subEl.dataset.html = subHtml;
     el.classList.toggle('has-sc', !!squares);
     const h = mapped('hold', i), x = mapped('extra', i);
-    el.querySelector('.hold').innerHTML = (h ? `<span><small>SEGURAR</small> ${h.label()}</span>` : ((mode === 'edit' || mode === 'fxedit') && i > 1 && !['model', 'power'].includes(editCurrent()?.kind)) || ((mode === 'list' || mode === 'fxpick' || mode === 'tap' || mode === 'blocks') && i < 2) || (mode === 'show' && i === 1) ? '<span><small>SEGURAR</small> REPETE</span>' : '')
+    el.querySelector('.hold').innerHTML = (h ? `<span><small>SEGURAR</small> ${h.label()}</span>` : ((mode === 'edit' || mode === 'fxedit') && i > 1 && !['model', 'power'].includes(editCurrent()?.kind)) || ((mode === 'list' || mode === 'fxpick' || mode === 'tap' || mode === 'blocks') && i < 2) ? '<span><small>SEGURAR</small> REPETE</span>' : '')
       + (x ? `<span class="x2"><small>SEGURAR 2×</small> ${x.label()}</span>` : '');
     if (el.dataset.cat !== cat) el.dataset.cat = cat;
     el.classList.toggle('active', !!active);
@@ -1570,7 +1570,7 @@ function mapHelp() {
     + '<b>Captura e Cab/IR</b> · botão 1: sobe · botão 2: desce (segurar repete) · botão 3: troca de lista · botão 4: carrega o escolhido · segurar 2× no botão 4: Presets<br>'
     + '<b>Lista de presets</b> · botão 1: sobe · botão 2: desce (segurar repete) · botão 3: cancela · botão 4: confirma e carrega<br>'
     + '<b>Tap / Tempo</b> · botão 1: −1 BPM · botão 2: +1 BPM (segurar repete) · botão 3: pisar no tempo da música · botão 4: sai para Presets<br>'
-    + '<b>Violeta</b> · botão 1: cifra sobe (segurar: música anterior; segurar 2×: Presets) · botão 2: cifra desce (segurar repete) · botão 3: cena · botão 4: próxima música (segurar: afinador)';
+    + '<b>Violeta</b> · botão 1: cifra sobe (segurar: música anterior; segurar 2×: Presets) · botão 2: cifra desce (três pisadas no ritmo ligam a rolagem automática; segurar: liga ou pausa) · botão 3: cena · botão 4: próxima música (segurar: afinador)';
 }
 function showSettings() { $('settings').hidden = false; renderSettings(); checkVersion(); }
 
@@ -1646,7 +1646,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 38; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 39; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;

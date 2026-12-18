@@ -38,6 +38,16 @@ test('curto age ao soltar; segurar suprime o curto', () => {
   assert.deepEqual(log, ['press', 'hold']);
 });
 
+test('soltar faz a função de quando o pé pisou, mesmo se a tela mudou no meio', () => {
+  const { f, advance } = rig(); const log = [];
+  let screen = 'A';
+  f.actions = () => { const now = screen; return { press: () => log.push('curto ' + now), hold: () => log.push('segurar ' + now) }; };
+  f.press(0); advance(200); screen = 'B'; f.release(0);
+  assert.deepEqual(log, ['curto A']);
+  advance(500); f.press(0); advance(200); f.release(0);
+  assert.deepEqual(log, ['curto A', 'curto B']);
+});
+
 test('sem segurar: age ao pisar; repetição involuntária ignorada', () => {
   const { f, advance } = rig(); const log = [];
   f.actions = () => ({ press: () => log.push('p') });

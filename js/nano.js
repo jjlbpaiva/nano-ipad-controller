@@ -19,6 +19,7 @@ const REPLY_MS = 4000;   // sem nenhum pacote da Nano por 4 s, pede de novo (pro
 const RETRIES = 3;
 const STEP_MS = 20000;   // cada etapa depois de conectar; sem isso, uma etapa que não responde trava a busca para sempre
 const CONNECT_MS = 20000;
+const WRITE_MS = 8000;   // uma escrita na Nano responde em décimos de segundo; passou disto, a fila anda sem ela
 const DEMO_DIRTY_MS = 320; // demonstração: a marca de alterado chega depois do estado, como na Nano (0,1 a 0,5 s)
 // Valores dos efeitos (Edição Rápida). Esperas do app do Mac (projeto anterior, docs/09), que as tirou da referência
 // do DrD85 e as conferiu na Nano do Jota em 17/12/2026.
@@ -652,9 +653,10 @@ class NanoBase extends Emitter {
 
 // ---------- Nano de verdade, por Web Bluetooth ----------
 export class NanoBle extends NanoBase {
-  constructor({ settle = SETTLE_MS, connect = CONNECT_MS } = {}) {
+  constructor({ settle = SETTLE_MS, connect = CONNECT_MS, write = WRITE_MS } = {}) {
     super();
-    this.settleMs = settle; this.connectMs = connect;
+    this.settleMs = settle; this.connectMs = connect; this.writeMs = write;
+    this.link = 0; // conta as ligações: cada escrita sabe de qual é
     this.needsTap = false; // o navegador esqueceu a Nano: só volta escolhendo na lista
     this.device = null; this.char = null; this.rx = new Reassembler();
     this.queue = Promise.resolve(); this.wanted = false; this.searchSince = 0;
@@ -727,7 +729,7 @@ export class NanoBle extends NanoBase {
         notify.addEventListener('characteristicvaluechanged', this.onNotify);
         await within(notify.startNotifications(), STEP_MS);
         begin('leitura');
-        this.char = write;
+        this.link++; this.char = write;
         this.retries = 0;
         this.request(!this.state.namesLoaded);
       } catch (e) {
@@ -755,11 +757,14 @@ export class NanoBle extends NanoBase {
     this.onMessage(msg.type, msg.payload);
   }
   send(type, payload) { // uma escrita por vez (a Nano aceita uma por vez)
-    const f = frame(type, payload);
+    const f = frame(type, payload), link = this.link;
     this.queue = this.queue.then(async () => {
-      if (!this.char) return;
-      const c = this.char; // writeValue: Bluefy antigo
-      try { await (c.writeValueWithResponse ? c.writeValueWithResponse(f) : c.writeValue(f)); } catch { /* a queda é tratada em dropped() */ }
+      const c = this.char;
+      // Pedido feito numa ligação que já caiu não vai para a seguinte: o estado lido de novo é que vale.
+      if (!c || link !== this.link) return;
+      // Com limite de tempo: uma escrita que o navegador nunca responde não pode prender as seguintes para sempre.
+      try { await within(c.writeValueWithResponse ? c.writeValueWithResponse(f) : c.writeValue(f), this.writeMs); } // writeValue: Bluefy antigo
+      catch (e) { if (e?.timeout) this.emit('note', `escrita do tipo ${type} ${explain(e)}`); /* a queda é tratada em dropped() */ }
     });
   }
 }

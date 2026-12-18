@@ -8,6 +8,7 @@
 // Regras (vindas do projeto anterior, AGENTS.md):
 // - segurar suprime o toque curto: depois de `holdMs`, soltar nunca vale como curto;
 // - botão sem ação de segurar nem de 2× age já ao pisar (resposta imediata);
+// - botão com segurar ou 2× faz o "pisar" ao soltar, e sempre a função que tinha quando foi pisado;
 // - botão só com "segurar" age quando o tempo vence, ainda pisado;
 // - botão com "segurar 2×": aos `holdMs` o segurar fica ARMADO (a tela mostra) e vale ao soltar; continuando pisado
 //   até o dobro do tempo, vale o 2×, na hora, e o segurar não acontece;
@@ -81,7 +82,9 @@ export class Footswitches {
     if (s.timer) { this.clearTimer(s.timer); s.timer = null; }
     this.onVisual(i, 'up');
     if (s.acted) return;
-    if (s.level === 0) (this.actions(i) || {}).press?.();
+    // A função é a de quando o pé pisou (o que o botão mostrava): se a tela mudou com o pé no botão (o banco que
+    // estava sendo navegado voltou sozinho, por exemplo), soltar não vira a função de outra tela.
+    if (s.level === 0) s.a.press?.();
     else if (s.a.hold) { this.onVisual(i, 'hold'); s.a.hold(); } // armado e solto antes do 2×
     // sem ação de segurar, soltar entre um tempo e outro não faz nada (não vira curto)
   }

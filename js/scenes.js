@@ -146,7 +146,10 @@ export function matchScene(list, on, types) {
 export class Scenes {
   constructor(storage, key = 'scenes') {
     this.storage = storage; this.key = key;
-    try { this.all = JSON.parse(storage.getItem(key) || '{}') || {}; } catch { this.all = {}; }
+    // Guardado estragado (outra coisa que não uma relação de presets) não derruba a página: começa vazio.
+    let d = null;
+    try { d = JSON.parse(storage.getItem(key) || '{}'); } catch { /* começa vazio */ }
+    this.all = d && typeof d === 'object' && !Array.isArray(d) ? d : {};
   }
   save() { this.storage.setItem(this.key, JSON.stringify(this.all)); }
 

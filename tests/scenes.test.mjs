@@ -78,6 +78,13 @@ test('Nano: aprende o padrão do preset quando o vê sem alteração; recarregar
 test('cenas: guardado estragado vira lista vazia', () => {
   const st = store(); st.data.scenes = '{isso não é JSON';
   assert.deepEqual(new Scenes(st).list(1, 'x'), []);
+  for (const bad of ['7', '"texto"', '[1,2]', 'null', 'true']) { // JSON válido, mas não uma relação de presets
+    st.data.scenes = bad;
+    const s = new Scenes(st);
+    assert.deepEqual(s.list(1, 'x'), []);
+    assert.equal(s.add(1, 'x', [true, false, true, false, false]), 0, 'e dá para gravar por cima');
+    assert.equal(new Scenes(st).list(1, 'x').length, 1);
+  }
 });
 
 test('cenas: comparar só as posições que têm efeito', () => {
