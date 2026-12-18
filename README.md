@@ -118,6 +118,11 @@ da captura (abaixo).
 - Usar: pisar no preset que já está carregado anda na volta **padrão → cena 1 → … → última cena → padrão**
   (decisão do Jota, 17/12/2026). Com uma cena só, a pisada alterna entre o padrão e ela. Tocar em PADRÃO ou numa
   cena na tela vai direto; "próxima cena" e "cena anterior" também podem ir no segurar/2× de um botão.
+- **Quadradinhos no botão** (pedido do Jota, 18/12/2026): o botão de um preset com cenas mostra um quadradinho de
+  canto arredondado por cena, na ordem em que a pisada anda: **P** (o preset como gravado; proposta) e depois 1, 2,
+  3… O aceso é onde o preset está agora. Nenhum aceso = preset que não é o carregado, ou mexido de um jeito que não
+  bate com nenhuma cena. No modo Violeta os quadradinhos ficam no botão CENA, antes do nome da cena. Cada visual
+  desenha os seus (`css/themes.css`, "QUADRADINHOS DAS CENAS").
 - **Valores na cena** (pedido do Jota, 18/12/2026): além do liga/desliga, a cena guarda os valores dos efeitos
   **ligados** que estavam diferentes do preset gravado na hora de gravar a cena (mudados pela Edição Rápida ou pelo
   editor de efeito; o que não foi mexido fica como no preset). Junto fica o valor gravado de cada um desses

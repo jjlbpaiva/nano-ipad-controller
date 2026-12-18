@@ -689,6 +689,43 @@
 [data-theme=blocos] .tuner.in .tneedle { box-shadow: none; }
 [data-theme=blocos] .tneedle, [data-theme=blocos] .tcenter { border-radius: 0; }
 
+/* ======================================================================
+   QUADRADINHOS DAS CENAS no botão do preset (pedido do Jota, 18/12/2026):
+   em cada visual, com a cara do "ligado" dele.
+   ====================================================================== */
+/* Rack: células do visor de cristal líquido; a acesa é a luz laranja do botão */
+[data-theme=rack] .scs i { border-radius: 3px; border: 2px solid var(--lcd-dim); color: var(--lcd-ink); box-shadow: none; }
+[data-theme=rack] .sw.active .scs i { border-color: #47707c; color: #a9cdd8; }
+[data-theme=rack] .scs i.on, [data-theme=rack] .sw.active .scs i.on { background: #ff5a36; border-color: #ff5a36; color: #fff; box-shadow: 0 0 12px rgb(255 90 54 / .75); }
+/* Papel: caixas de formulário; a acesa é carimbada de vermelho */
+[data-theme=papel] .scs i { border-radius: 4px; border: 2px solid var(--text); color: var(--text); font-family: var(--display); }
+[data-theme=papel] .sw.active .scs i { border-color: #8d8778; color: #d8d1bf; }
+[data-theme=papel] .scs i.on, [data-theme=papel] .sw.active .scs i.on { background: var(--amber); border-color: var(--amber); color: #fff; box-shadow: 2px 2px 0 var(--text); }
+[data-theme=papel] .sw.active .scs i.on { box-shadow: 2px 2px 0 #f1ecdf; }
+/* Neon: tubos inclinados; o aceso é rosa com brilho */
+[data-theme=neon] .scs i { border-radius: 4px; transform: skewX(-12deg); border-color: #4b2a9a; background: rgb(14 5 38 / .7); color: #8f7fd0; }
+[data-theme=neon] .sw.active .scs i { border-color: #b02a9a; color: #ffb8f0; }
+[data-theme=neon] .scs i.on, [data-theme=neon] .sw.active .scs i.on { background: #ff3bd4; border-color: #ff9bea; color: #fff; box-shadow: 0 0 14px #ff3bd4, 0 0 26px rgb(255 59 212 / .6); text-shadow: 0 0 6px #fff; animation-name: scpop-neon; }
+@keyframes scpop-neon { from { transform: skewX(-12deg) scale(1.35); } to { transform: skewX(-12deg); } }
+/* Terminal: [P][1][2]; a acesa em vídeo invertido */
+[data-theme=terminal] .scs { gap: 2px; }
+[data-theme=terminal] .scs i { display: block; flex: none; width: auto; min-width: 0; height: 24px; padding: 0 1px; border: 0; border-radius: 0; font-size: 26px; line-height: 24px; font-weight: 400; color: var(--dim); overflow: visible; white-space: nowrap; }
+[data-theme=terminal] .scs i::before { content: "["; }
+[data-theme=terminal] .scs i::after { content: "]"; }
+[data-theme=terminal] .scs i.on { background: var(--text); color: #020804; box-shadow: 0 0 12px rgb(77 255 122 / .6); }
+[data-theme=terminal] .sw.active .scs i { color: #0a5a22; }
+[data-theme=terminal] .sw.active .scs i.on { background: #020804; color: var(--text); box-shadow: none; }
+/* Blocos: quadrados de cor chapada, na cor do botão */
+[data-theme=blocos] .scs { gap: 4px; }
+[data-theme=blocos] .scs i { border: 0; border-radius: 6px; background: #2a2a2a; color: #8a8a8a; font-family: var(--display); font-weight: 400; font-size: 17px; }
+[data-theme=blocos] .scs i.on { background: var(--k); color: var(--kt); box-shadow: none; }
+[data-theme=blocos] .sw.active .scs i { background: rgb(16 16 16 / .22); color: var(--kt); }
+[data-theme=blocos] .sw.active .scs i.on { background: #101010; color: var(--k); }
+/* Mínimo: contorno de um fio; a acesa é branca cheia */
+[data-theme=minimo] .scs i { border: 1px solid #3a3a3a; border-radius: 6px; color: var(--faint); font-weight: 500; box-shadow: none; }
+[data-theme=minimo] .sw.active .scs i { border-color: #5a5a5a; color: var(--dim); }
+[data-theme=minimo] .scs i.on, [data-theme=minimo] .sw.active .scs i.on { background: #fff; border-color: #fff; color: #000; box-shadow: none; }
+
 /* =====================================================================================================
    MODO VIOLETA nos visuais: os botões ficam baixos (a altura é da cifra) e a cifra mantém a letra e as
    maiúsculas dela (as colunas são medidas em js/show.js). O Rack tem as regras dele lá em cima.
@@ -899,3 +936,9 @@
 [data-theme=minimo] .mode-show .sw { padding: 0 14px; }
 [data-theme=minimo] .mode-show .sw .num { font-size: 16px; }
 [data-theme=minimo] .mode-show .sw .line { margin: 6px -14px 0; }
+
+/* quadradinhos das cenas no modo Violeta (botão CENA, baixo) */
+[data-theme=terminal] .mode-show .scs i { width: auto; height: 17px; font-size: 18px; line-height: 17px; }
+[data-theme=blocos] .mode-show .scs i { font-size: 12px; border-radius: 4px; }
+[data-theme=papel] .mode-show .scs i { border-width: 1.5px; border-radius: 3px; }
+[data-theme=rack] .mode-show .scs i { border-width: 1.5px; }

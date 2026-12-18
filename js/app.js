@@ -1250,6 +1250,11 @@ function renderPedals(has) {
   });
 }
 
+// Um quadradinho por cena no botão do preset (pedido do Jota, 18/12/2026), na ordem em que a pisada anda: o
+// primeiro é o preset como gravado (P), depois as cenas 1, 2, 3… O aceso é onde o preset está agora; nenhum aceso
+// = preset que não é o carregado, ou mexido de um jeito que não bate com nenhuma cena.
+const sceneSquares = (count, cur) => '<span class="scs">' + Array.from({ length: count + 1 }, (_, k) => `<i class="${k ? '' : 'base'}${k === cur ? ' on' : ''}">${k || 'P'}</i>`).join('') + '</span>';
+
 function renderSwitches(has) {
   const st = nanoState();
   const box = $('switches');
@@ -1264,7 +1269,7 @@ function renderSwitches(has) {
   }
   box.style.setProperty('--hold', prefs.holdMs + 'ms');
   [...box.children].forEach((el, i) => {
-    let label = '—', sub = '', active = false, off = false, blank = false;
+    let label = '—', sub = '', squares = '', active = false, off = false, blank = false;
     if (mode === 'list') {
       const near = d => { const n = (listSel - 1 + d + PRESETS) % PRESETS + 1; return `P${String(n).padStart(2, '0')} · ${presetName(n) || 'Preset ' + n}`.toUpperCase(); };
       label = ['▲ SOBE', '▼ DESCE', 'CANCELAR', 'CONFIRMAR'][i];
@@ -1284,8 +1289,9 @@ function renderSwitches(has) {
     } else if (mode === 'show') {
       const songs = showSongs(), at = songs.indexOf(showSong(songs)), count = has ? sceneList().length : 0, cur = count ? scenePosNow() : -1;
       label = ['▲ SOBE', '▼ DESCE', 'CENA', 'PRÓXIMA ▸'][i];
-      sub = i === 2 ? (!count ? 'SEM CENAS' : cur > 0 ? `${sceneList()[cur - 1].name} · ${cur}/${count}`.toUpperCase() : cur === 0 ? `PADRÃO · ${count} CENA${count > 1 ? 'S' : ''}` : `${count} CENA${count > 1 ? 'S' : ''}`)
+      sub = i === 2 ? (!count ? 'SEM CENAS' : cur > 0 ? sceneList()[cur - 1].name.toUpperCase() : cur === 0 ? 'PADRÃO' : '')
         : i === 3 ? (songs[at + 1]?.title || 'FIM DO REPERTÓRIO').toUpperCase() : '';
+      if (i === 2 && count) squares = sceneSquares(count, cur);
       active = i === 2 && cur > 0;
       blank = (i === 2 && !count) || (i === 3 && !songs[at + 1]);
     } else if (mode === 'tap') {
@@ -1305,7 +1311,7 @@ function renderSwitches(has) {
       sub = 'P' + String(n).padStart(2, '0');
       active = has && st.preset === n;
       const count = has ? scenes.list(n, presetName(n)).length : 0, cur = active ? scenePosNow() : -1;
-      if (count) sub += cur > 0 ? ` · CENA ${cur}/${count}` : cur === 0 ? ' · PADRÃO' : ` · ${count} CENA${count > 1 ? 'S' : ''}`;
+      if (count) squares = sceneSquares(count, cur);
     } else {
       const slot = stompSlots()[i];
       const type = st?.fxType?.[slot] || 0;
@@ -1316,7 +1322,10 @@ function renderSwitches(has) {
       blank = has && !type;
     }
     el.querySelector('.label').textContent = label;
-    el.querySelector('.sub').textContent = sub;
+    // Com cenas: os quadradinhos ao lado do texto (no modo Violeta vêm antes do nome da cena).
+    const subEl = el.querySelector('.sub'), subHtml = mode === 'show' ? squares + `<span>${esc(sub)}</span>` : `<span>${esc(sub)}</span>` + squares;
+    if (subEl.dataset.html !== subHtml) subEl.innerHTML = subEl.dataset.html = subHtml;
+    el.classList.toggle('has-sc', !!squares);
     const h = mapped('hold', i), x = mapped('extra', i);
     el.querySelector('.hold').innerHTML = (h ? `<span><small>SEGURAR</small> ${h.label()}</span>` : ((mode === 'edit' || mode === 'fxedit') && i > 1 && !['model', 'power'].includes(editCurrent()?.kind)) || ((mode === 'list' || mode === 'fxpick' || mode === 'tap' || mode === 'blocks') && i < 2) || (mode === 'show' && i === 1) ? '<span><small>SEGURAR</small> REPETE</span>' : '')
       + (x ? `<span class="x2"><small>SEGURAR 2×</small> ${x.label()}</span>` : '');
@@ -1452,7 +1461,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 28; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 29; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;

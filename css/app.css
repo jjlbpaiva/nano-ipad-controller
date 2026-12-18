@@ -265,6 +265,14 @@ button:focus-visible { outline: none; }
 .sw .hold .x2 { color: var(--amber-soft); }
 .sw .label { font-size: clamp(26px, 5.4vh, 56px); font-weight: 600; line-height: 1; color: var(--text); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-word; }
 .sw .sub { font-size: 16px; letter-spacing: .16em; color: var(--faint); height: 22px; margin-top: 6px; }
+/* Cenas do preset no botão: um quadradinho por cena (P = como gravado); o aceso é a cena de agora */
+.sw.has-sc .sub { display: flex; align-items: center; gap: 12px; height: 32px; margin-top: 2px; white-space: nowrap; }
+.scs { display: flex; gap: 6px; min-width: 0; flex: 0 1 auto; }
+.scs i { flex: 0 1 30px; width: 30px; min-width: 12px; height: 30px; display: grid; place-items: center; border-radius: 8px; border: 1.5px solid rgb(var(--ink) / .2); font-style: normal; font-size: 16px; font-weight: 600; letter-spacing: 0; line-height: 1; color: var(--dim); overflow: hidden; }
+.scs i.on { background: var(--amber); border-color: var(--amber); color: var(--on-acc); box-shadow: 0 0 14px rgb(var(--acc) / .6); animation: scpop .22s ease-out; }
+.sw.active .scs i { border-color: rgb(var(--acc) / .4); color: var(--amber-soft); }
+.sw.active .scs i.on { border-color: var(--amber); color: var(--on-acc); }
+@keyframes scpop { from { transform: scale(1.35); } to { transform: none; } }
 .sw .line { height: 5px; margin: 14px -18px 0; background: var(--line); transition: background .15s, box-shadow .15s; }
 .sw.active { border-color: rgb(var(--acc) / .45); background: linear-gradient(180deg, var(--amber-deep), #120e06 70%); }
 .sw.active .label { color: var(--amber); }
