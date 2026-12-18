@@ -5,27 +5,34 @@ import { FX_MODELS } from './fx-models.js';
 import { FX_PARAMS } from './fx-params.js';
 import { AMP } from './protocol.js';
 
-// De cada delay e de cada reverb do preset, estes parâmetros (pelo nome na tabela; o primeiro que existir).
-// Proposta: os de ajuste de palco. Listas de opções (Sync, Ping Pong…) ficam de fora.
+// De cada overdrive, modulação, delay e reverb do preset, estes parâmetros (pelo nome na tabela; o primeiro que
+// existir). Proposta: os de ajuste de palco. Do overdrive vão todos os controles de girar (são 2 a 4 por modelo);
+// da modulação, Mix, velocidade e profundidade. Listas de opções (Sync, Ping Pong, Mode…) ficam de fora.
+// Overdrive e modulação entraram a pedido do Jota (18/12/2026).
 const PICK = {
+  drive: 'all',
+  mod: [['Mix'], ['Rate', 'Speed'], ['Depth']],
   delay: [['Mix'], ['Feedback', 'Feedback L'], ['Delay Time', 'Delay Time L']],
   reverb: [['Mix'], ['Decay']],
 };
 const isRange = p => p && typeof p[1] === 'number';
 
-// As barras do preset, na ordem: Gain e Level da captura, depois delay(s) e reverb(s) na ordem do sinal.
-// Cada item: { id, kind: 'amp' | 'fx', group, name, knob | (slot, index, param), off }.
+// As barras do preset, na ordem do sinal: Gain e Level da captura, depois cada efeito na posição dele.
+// Cada item: { id, kind: 'amp' | 'fx', cat (grupo de cor: amp, drive, mod, delay, reverb), group, name,
+// knob | (slot, index, param), off }.
 export function quickList(state) {
   const list = [
-    { id: 'amp0', kind: 'amp', knob: AMP.gain, group: 'CAPTURA', name: 'Gain' },
-    { id: 'amp1', kind: 'amp', knob: AMP.level, group: 'CAPTURA', name: 'Level' },
+    { id: 'amp0', kind: 'amp', cat: 'amp', knob: AMP.gain, group: 'CAPTURA', name: 'Gain' },
+    { id: 'amp1', kind: 'amp', cat: 'amp', knob: AMP.level, group: 'CAPTURA', name: 'Level' },
   ];
   (state?.fxType || []).forEach((type, slot) => {
     const model = FX_MODELS[type], params = FX_PARAMS[type];
     if (!model || !params || !PICK[model[1]]) return;
-    for (const names of PICK[model[1]]) {
-      const index = params.findIndex(p => names.includes(p[0]) && isRange(p));
-      if (index >= 0) list.push({ id: `fx${slot}:${index}`, kind: 'fx', slot, index, param: params[index], group: model[0], name: params[index][0], off: !state.fxOn?.[slot] });
+    const pick = PICK[model[1]];
+    const indexes = pick === 'all' ? params.map((p, i) => (isRange(p) ? i : -1))
+      : pick.map(names => params.findIndex(p => names.includes(p[0]) && isRange(p)));
+    for (const index of indexes) {
+      if (index >= 0) list.push({ id: `fx${slot}:${index}`, kind: 'fx', cat: model[1], slot, index, param: params[index], group: model[0], name: params[index][0], off: !state.fxOn?.[slot] });
     }
   });
   return list;
@@ -43,9 +50,13 @@ export function nanoValue(p, value) {
 }
 // Texto da barra. Porcentagem sem casas (cabe grande na barra); o resto com as casas da tabela.
 export function paramText(p, n) {
+  const [num, unit] = paramParts(p, n);
+  return unit === '%' ? num + '%' : num + (unit ? ' ' + unit : '');
+}
+// O mesmo em duas partes, [número, unidade]: na barra a unidade vai embaixo do número (com muitas barras elas ficam estreitas).
+export function paramParts(p, n) {
   const unit = p[5], v = shownValue(p, n);
-  if (unit === '%') return `${Math.round(v)}%`;
-  return `${v.toFixed(p[6] < 0 ? 1 : p[6])}${unit ? ' ' + unit : ''}`;
+  return [unit === '%' ? String(Math.round(v)) : v.toFixed(p[6] < 0 ? 1 : p[6]), unit || ''];
 }
 // Uma pisada: um vigésimo do curso do controle, nos passos do próprio parâmetro e nunca menos que um passo.
 // Não dá a volta: no fim do curso devolve null.

@@ -11,7 +11,7 @@
 import { SETTLE_MS, sleep, within, forgotten, canWatch, seen, pick, named, refused, explain, NANO_NAMES, CHOC_NAMES } from './ble.js';
 import { UUID, MSG, PRESETS, frame, Reassembler, parseState, parsePresetChange, parseTuner, fieldVarint,
   fullStateRequest, currentStateRequest, presetChange, presetChangeAck, fxBypass, tunerMode,
-  ampKnob, fxParam, fxParamsRequest, parseFxParams } from './protocol.js';
+  ampKnob, fxParam, fxParamsRequest, parseFxParams, tempoScreen, parseTempo, TEMPO_MIN, TEMPO_MAX, METRO_DEFAULT } from './protocol.js';
 import { FX_PARAMS } from './fx-params.js';
 
 const REPLY_MS = 4000;   // sem nenhum pacote da Nano por 4 s, pede de novo (proposta). O estado completo pode levar
@@ -29,6 +29,9 @@ const VALUE_MS = {
   echo: 700,        // um aviso de valor que chega logo depois de uma mudança daqui é o eco dela
 };
 const VALUE_TRIES = 3;
+// Tap. Como o controlador do DrD85 (main/main.c, metro_command): a tela de tempo da Nano é fechada 5 s depois da
+// última mudança, e o estado é relido 300 ms depois de fechar (um tempo por preset marca o preset como alterado).
+const TEMPO_MS = { idle: 5000, closed: 300 };
 
 function emptyState() {
   return { preset: 0, names: Array(PRESETS).fill(''), namesLoaded: false, slots: [0, 0, 0, 0], fxOn: null,
@@ -39,7 +42,10 @@ function emptyState() {
     // paramsFailed: a Nano não respondeu com os valores.
     amp: null, ampRead: null, ampPending: [false, false, false, false, false],
     params: [null, null, null, null, null], paramsRead: [null, null, null, null, null],
-    paramsPending: [null, null, null, null, null], paramsFailed: [false, false, false, false, false] };
+    paramsPending: [null, null, null, null, null], paramsFailed: [false, false, false, false, false],
+    // Tempo da Nano em BPM (0 = ela não informou), se é global ou do preset, e se vem de um clock MIDI externo.
+    // tempoPending: mudado daqui (Tap) e ainda não confirmado.
+    tempo: 0, tempoGlobal: false, extClock: false, tempoPending: false };
 }
 
 class Emitter {
@@ -67,6 +73,10 @@ class NanoBase extends Emitter {
     this.quietUntil = 0; this.lastOwn = 0;
     this.ampTimer = null; this.paramTimer = [null, null, null, null, null];
     this.oddCount = [-1, -1, -1, -1, -1];
+    // Tap: metrônomo como a Nano o informou por último (ou o padrão do aplicativo), se a tela de tempo dela foi
+    // aberta daqui, e as esperas.
+    this.metro = { ...METRO_DEFAULT }; this.tempoOpen = false; this.lastTempo = 0;
+    this.tempoTimer = null; this.tempoIdle = null;
   }
   get ready() { return this.status === 'synced' || this.status === 'syncing' || this.status === 'error'; }
   setStatus(s) { if (s !== this.status) { this.status = s; this.emit('change'); } }
@@ -115,6 +125,9 @@ class NanoBase extends Emitter {
         if (s.fxOn && !s.dirty) st.baseFx = [...s.fxOn];
         // Gain e Level: com uma mudança daqui ainda por confirmar, o valor local é o mais novo.
         if (!this.ampTimer) { st.amp = s.amp; st.ampRead ??= [...s.amp]; st.ampPending = [false, false, false, false, false]; }
+        // Tempo: só vale o que a Nano informa; com um Tap daqui ainda por confirmar, o valor local é o mais novo.
+        st.tempoGlobal = s.tempoGlobal; st.extClock = s.extClock;
+        if (!this.tempoTimer) { if (s.tempo) st.tempo = s.tempo; st.tempoPending = false; }
         if (!st.namesLoaded) { this.request(true); return; }
         this.setStatus('synced');
         this.emit('change');
@@ -171,6 +184,18 @@ class NanoBase extends Emitter {
         const slot = fieldVarint(p, 3) - 4;
         if (slot >= 0 && slot < 5) { this.forgetValues(slot); this.quiet(this.ms.switchedOn); }
         this.request();
+        return;
+      }
+      case MSG.TempoScreen: { // a tela de tempo da Nano abriu ou fechou, ou o tempo mudou por lá
+        const t = parseTempo(p);
+        if (t.hasVolume) this.metro = { muted: t.muted, volumeDb: t.volumeDb, timeSig: t.timeSig, noteLen: t.noteLen, sound: t.sound };
+        if (t.hasScreen && !t.active && this.tempoOpen) { this.tempoOpen = false; clearTimeout(this.tempoIdle); }
+        if (Date.now() - this.lastTempo < this.ms.echo) return; // eco de um Tap daqui
+        if (t.hasScreen && t.active) { // estado inteiro: tempo, global e clock valem
+          if (t.tempo >= 20 && t.tempo <= 400) st.tempo = t.tempo;
+          st.tempoGlobal = t.global; st.extClock = t.extClock;
+          this.emit('change');
+        }
         return;
       }
       case MSG.Selector:
@@ -298,6 +323,47 @@ class NanoBase extends Emitter {
     return true;
   }
 
+  // ---- tempo (Tap) ----
+  // A mensagem de tempo existe a partir do NanOS 2.3 (referência do DrD85: metro_supported).
+  get tempoSupported() {
+    const m = /^(\d+)\.(\d+)/.exec(this.state.firmware || '');
+    return !!m && (Number(m[1]) > 2 || (Number(m[1]) === 2 && Number(m[2]) >= 3));
+  }
+  // Manda um tempo novo (BPM). A mensagem é um estado inteiro (tela aberta, global, clock, metrônomo): vai como a
+  // Nano o informou, só o tempo muda. Resposta local na hora; a releitura do estado confirma depois.
+  // Devolve '' se foi, ou o motivo de não ter ido.
+  setTempo(bpm) {
+    const st = this.state;
+    if (this.status !== 'synced' && this.status !== 'syncing') return 'offline';
+    if (!this.tempoSupported) return 'firmware';
+    if (st.extClock) return 'clock';
+    if (!(bpm >= TEMPO_MIN && bpm <= TEMPO_MAX)) return 'range';
+    st.tempo = bpm; st.tempoPending = true;
+    if (!st.tempoGlobal) st.dirty = true; // tempo do preset: a Nano marca o preset como alterado
+    this.tempoOpen = true;
+    this.send(MSG.TempoScreen, tempoScreen({ active: true, global: st.tempoGlobal, tempo: bpm, extClock: false, ...this.metro }));
+    this.lastTempo = Date.now();
+    clearTimeout(this.tempoTimer);
+    this.tempoTimer = setTimeout(() => { this.tempoTimer = null; if (this.ready) this.request(); }, this.ms.confirm);
+    clearTimeout(this.tempoIdle);
+    this.tempoIdle = setTimeout(() => this.closeTempo(), TEMPO_MS.idle);
+    this.emit('change');
+    return '';
+  }
+  // Fecha a tela de tempo da Nano, se foi aberta daqui (sair do Tap, ou 5 s sem pisadas).
+  closeTempo() {
+    clearTimeout(this.tempoIdle); this.tempoIdle = null;
+    if (!this.tempoOpen) return;
+    this.tempoOpen = false;
+    if (!this.ready) return;
+    this.send(MSG.TempoScreen, tempoScreen({ active: false }));
+    if (!this.tempoTimer) this.tempoTimer = setTimeout(() => { this.tempoTimer = null; if (this.ready) this.request(); }, TEMPO_MS.closed);
+  }
+  tempoLost() { // a ligação caiu
+    clearTimeout(this.tempoTimer); clearTimeout(this.tempoIdle); this.tempoTimer = this.tempoIdle = null;
+    this.tempoOpen = false; this.state.tempoPending = false;
+  }
+
   tuner(on) {
     if (!this.ready) return false;
     this.tunerOn = on;
@@ -343,14 +409,14 @@ export class NanoBle extends NanoBase {
     try { this.device?.gatt?.disconnect(); } catch { /* já caiu */ }
     this.device = null; this.char = null; this.needsTap = false;
     clearTimeout(this.replyTimer);
-    this.valuesLost();
+    this.valuesLost(); this.tempoLost();
     this.setStatus('disconnected');
   }
   dropped() {
     this.emit('drop');
     this.char = null; this.rx = new Reassembler();
     clearTimeout(this.replyTimer);
-    this.valuesLost();
+    this.valuesLost(); this.tempoLost();
     if (this.tunerOn) { this.tunerOn = false; this.emit('tuner', null); }
     if (this.wanted) this.loop(this.settleMs); else this.setStatus('disconnected');
   }
@@ -432,11 +498,11 @@ export class NanoDemo extends NanoBase {
   constructor() {
     super();
     this.demo = true;
-    this.fake = { preset: 1, fxOn: demoFx(1), fxType: [27, 5001, 7022, 6004, 8003], dirty: false, amp: demoAmp(1), params: demoParams(1) };
+    this.fake = { preset: 1, fxOn: demoFx(1), fxType: [27, 5001, 7022, 6004, 8003], dirty: false, amp: demoAmp(1), params: demoParams(1), tempo: 120 };
     this.tunerTimer = null;
   }
   start() { this.setStatus('connecting'); setTimeout(() => this.request(true), 300); }
-  forget() { clearInterval(this.tunerTimer); clearTimeout(this.replyTimer); this.valuesLost(); this.setStatus('disconnected'); }
+  forget() { clearInterval(this.tunerTimer); clearTimeout(this.replyTimer); this.valuesLost(); this.tempoLost(); this.setStatus('disconnected'); }
   reply(type, payload) { setTimeout(() => this.onMessage(type, Uint8Array.from(payload)), 120 + Math.random() * 120); }
   send(type, payload) {
     const f = this.fake;
@@ -454,6 +520,10 @@ export class NanoDemo extends NanoBase {
       const values = f.params[payload[3]], b = new Uint8Array(values.length * 4);
       values.forEach((v, i) => new DataView(b.buffer).setFloat32(4 * i, v, true));
       this.reply(MSG.FxParamsResponse, [0x08, 6, 0x22, b.length, ...b]);
+    }
+    else if (type === MSG.TempoScreen) { // tempo global de mentira: guarda o que veio, o estado seguinte confirma
+      const t = parseTempo(Uint8Array.from(payload));
+      if (t.active) f.tempo = t.tempo;
     }
     else if (type === MSG.TunerMode) {
       clearInterval(this.tunerTimer);
@@ -483,6 +553,7 @@ export class NanoDemo extends NanoBase {
     if (f.dirty) { tag(41, 0); out.push(1); }
     f.amp.forEach((v, i) => { if (v) { tag(3 + i, 0); pushVarint(out, v); } });
     str(24, '2.3.0+DEMO');
+    { const b = new Uint8Array(4); new DataView(b.buffer).setFloat32(0, f.tempo, true); tag(55, 0); out.push(1); tag(56, 5); out.push(...b); }
     tag(31, 2); out.push(5, ...f.fxOn.map(on => on ? 0 : 1));
     f.fxType.forEach((t, i) => { tag(48 + i, 0); pushVarint(out, t); });
     sub(32, 2, 'DEMO Capture ' + (((f.preset - 1) % 5) + 1));

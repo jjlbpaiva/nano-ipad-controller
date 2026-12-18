@@ -67,7 +67,8 @@ button:focus-visible { outline: none; }
 /* Em que tela estamos, ao lado do nome da página. Tocar troca de tela. */
 .modeTag { margin-right: auto; display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.07); font-size: 16px; letter-spacing: .2em; font-weight: 600; }
 .modeTag span { padding: 4px 14px; border-radius: 8px; color: var(--faint); transition: background .15s, color .15s; }
-.mode-presets .m-presets, .mode-stomp .m-stomp, .mode-edit .m-edit { background: var(--amber); color: #1a1203; }
+.mode-presets .m-presets, .mode-list .m-presets, .mode-tap .m-presets, .mode-stomp .m-stomp, .mode-edit .m-edit { background: var(--amber); color: #1a1203; }
+.mode-list .m-presets, .mode-tap .m-presets { background: rgba(255,178,36,.22); color: var(--amber); }
 .clock { font-size: 22px; color: var(--dim); font-variant-numeric: tabular-nums; letter-spacing: .06em; }
 .gear { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; }
 .gear svg { width: 24px; height: 24px; fill: var(--dim); }
@@ -103,27 +104,67 @@ button:focus-visible { outline: none; }
 .scene.tool { flex: none; border-style: dashed; color: var(--faint); font-size: clamp(14px, 2vh, 20px); letter-spacing: .16em; }
 
 /* tela Efeitos: nome do preset pequeno, pedais no centro */
-.mode-stomp .hero, .mode-edit .hero { flex: none; padding-top: 1.6vh; }
-.mode-stomp .pname, .mode-edit .pname { margin-top: 0; text-shadow: none; }
-.mode-stomp .chain, .mode-edit .chain { margin-top: 1vh; }
-.mode-presets .pedals, .mode-edit .pedals, .mode-stomp .fxrow, .mode-edit .fxrow, .mode-presets .qbars, .mode-stomp .qbars { display: none; }
+.mode-stomp .hero, .mode-edit .hero, .mode-tap .hero { flex: none; padding-top: 1.6vh; }
+.mode-stomp .pname, .mode-edit .pname, .mode-tap .pname { margin-top: 0; text-shadow: none; }
+.mode-stomp .chain, .mode-edit .chain, .mode-tap .chain { margin-top: 1vh; }
+/* cada tela mostra só o seu centro */
+.qbars, .plist, .tapbox { display: none; }
+#app:not(.mode-stomp) .pedals { display: none; }
+.mode-edit .qbars, .mode-tap .tapbox { display: flex; }
+.mode-list .plist { display: block; }
+.mode-stomp .fxrow, .mode-edit .fxrow, .mode-list .fxrow, .mode-tap .fxrow, .mode-list .hero { display: none; }
 
-/* Edição Rápida: barras em pé, com o valor no meio */
-.qbars { flex: 1 1 0; min-height: 0; display: flex; justify-content: center; gap: 12px; padding: 1.6vh 0 2vh; }
-.qbar { flex: 0 1 132px; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: .8vh; }
-.qbar.first:not(:first-child) { margin-left: 22px; }
-.qgroup { height: 20px; font-size: 14px; letter-spacing: .2em; color: var(--dim); text-transform: uppercase; text-align: left; white-space: nowrap; overflow: visible; }
-.qtrack { position: relative; flex: 1 1 0; min-height: 0; border-radius: 16px; overflow: hidden; background: #17171a; border: 2px solid rgba(255,255,255,.07); transition: border-color .12s; }
-.qfill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: linear-gradient(180deg, #8a6a2a, #5d4719); transition: height .12s ease-out, background .12s; }
-.qval { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); text-align: center; font-size: clamp(22px, 4.4vh, 44px); font-weight: 600; line-height: 1; color: var(--text); text-shadow: 0 2px 10px rgba(0,0,0,.85), 0 0 2px rgba(0,0,0,.9); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.qname { font-size: clamp(17px, 2.5vh, 26px); font-weight: 600; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
-.qbar.sel .qtrack { border-color: var(--amber); box-shadow: 0 0 26px rgba(255,178,36,.28); }
-.qbar.sel .qfill { background: linear-gradient(180deg, #ffc247, var(--amber)); }
-.qbar.sel .qname { color: var(--amber); }
+/* Edição Rápida: barras em pé, com o valor no meio. Uma cor por grupo (pedido do Jota): captura, overdrive,
+   modulação, delay, reverb. --qn = quantas barras há: com muitas, letras menores. */
+.qbars { flex: 1 1 0; min-height: 0; justify-content: center; gap: clamp(5px, .9vw, 12px); padding: 1.6vh 0 2vh; --qn: 7; }
+.qbar { flex: 1 1 0; max-width: 132px; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: .8vh; --c: var(--amber); --cg: rgba(255,178,36,.3); }
+.qbar.c-drive { --c: #ff6b8b; --cg: rgba(255,107,139,.3); }
+.qbar.c-mod { --c: #a4d94a; --cg: rgba(164,217,74,.28); }
+.qbar.c-delay { --c: #45b9ff; --cg: rgba(69,185,255,.3); }
+.qbar.c-reverb { --c: #b091ff; --cg: rgba(176,145,255,.3); }
+.qbar.first:not(:first-child) { margin-left: clamp(8px, 1.5vw, 22px); }
+.qgroup { height: 20px; font-size: clamp(11px, calc(100vw / var(--qn) * .17), 14px); letter-spacing: .16em; color: var(--c); opacity: .85; text-transform: uppercase; text-align: left; white-space: nowrap; overflow: visible; }
+.qtrack { position: relative; flex: 1 1 0; min-height: 0; border-radius: clamp(10px, 1.2vw, 16px); overflow: hidden; background: #17171a; border: 2px solid rgba(255,255,255,.07); transition: border-color .12s; }
+.qfill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--c); opacity: .4; transition: height .12s ease-out, opacity .12s; }
+.qval { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: .3vh; color: var(--text); text-shadow: 0 2px 10px rgba(0,0,0,.85), 0 0 2px rgba(0,0,0,.9); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.qval b { font-size: clamp(15px, min(4.4vh, calc(100vw / var(--qn) * .33)), 44px); font-weight: 600; line-height: 1; }
+.qval small { font-size: clamp(11px, min(2vh, calc(100vw / var(--qn) * .17)), 18px); letter-spacing: .12em; color: rgba(255,255,255,.75); text-transform: uppercase; line-height: 1; }
+.qval small:empty { display: none; }
+.qname { height: 2.1em; font-size: clamp(13px, min(2.5vh, calc(100vw / var(--qn) * .2)), 26px); font-weight: 600; line-height: 1.05; color: var(--dim); text-align: center; overflow: hidden; }
+.qbar.sel .qtrack { border-color: var(--c); box-shadow: 0 0 26px var(--cg); }
+.qbar.sel .qfill { opacity: 1; }
+.qbar.sel .qname { color: var(--c); }
 .qbar.pending .qval { opacity: .6; }
-.qbar.blank .qval, .qbar.off .qval { font-size: 15px; letter-spacing: .16em; color: var(--faint); text-shadow: none; }
-.qbar.off .qname { color: var(--faint); }
+.qbar.blank .qval b, .qbar.off .qval b { font-size: clamp(12px, calc(100vw / var(--qn) * .16), 15px); letter-spacing: .16em; color: var(--faint); text-shadow: none; }
+.qbar.off .qname, .qbar.off .qgroup { color: var(--faint); }
 .qnone { align-self: center; font-size: 24px; color: var(--dim); }
+
+/* Lista de presets: cascata, com o escolhido no meio (--d = distância até o escolhido, --ad = a mesma sem sinal, --s = o sinal) */
+.plist { flex: 1 1 0; min-height: 0; position: relative; overflow: hidden; --rowh: 7.4vh; --indent: 4vw; }
+.prow { position: absolute; left: 20vw; top: 50%; width: 56vw; display: flex; align-items: baseline; gap: 1.6vw; padding: .6vh 1.6vw; border-radius: 14px; text-align: left; white-space: nowrap;
+  transform: translate(calc(var(--d) * var(--indent)), calc(-50% + var(--d) * var(--rowh) + var(--s) * 2.6vh)); opacity: calc(1 - var(--ad) * .26);
+  transition: transform .16s ease-out, opacity .16s; font-size: clamp(22px, 4.4vh, 40px); font-weight: 500; color: var(--text); }
+.prow.far { opacity: 0; pointer-events: none; }
+.prow .pn { font-size: .62em; letter-spacing: .14em; color: var(--amber-soft); font-weight: 600; }
+.prow .pt { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.prow.blank .pt { color: var(--faint); }
+.prow .pcur { display: none; margin-left: auto; align-self: center; padding: 2px 10px; border-radius: 999px; border: 1.5px solid var(--amber-soft); font-size: 14px; letter-spacing: .2em; color: var(--amber-soft); font-weight: 600; }
+.prow.loaded .pcur { display: block; }
+.prow.sel { font-size: clamp(34px, 8vh, 76px); font-weight: 600; color: var(--amber); background: linear-gradient(90deg, rgba(255,178,36,.14), rgba(255,178,36,0) 85%); box-shadow: inset 4px 0 0 var(--amber); }
+.prow.sel .pn { color: var(--amber); }
+.prow.sel.blank .pt { color: var(--amber-soft); }
+
+/* Tap / Tempo: o BPM grande no centro */
+.tapbox { flex: 1 1 0; min-height: 0; flex-direction: column; align-items: center; justify-content: center; gap: .6vh; position: relative; }
+.tbpm { font-size: clamp(90px, 26vh, 240px); font-weight: 600; line-height: .9; color: var(--text); font-variant-numeric: tabular-nums; transition: opacity .15s; }
+.tapbox.pending .tbpm { opacity: .55; }
+.tunit { font-size: clamp(18px, 3vh, 28px); letter-spacing: .4em; color: var(--amber-soft); font-weight: 600; margin-right: -.4em; }
+.tinfo { margin-top: 1.4vh; font-size: clamp(15px, 2.3vh, 21px); letter-spacing: .16em; color: var(--dim); text-transform: uppercase; text-align: center; }
+.tbeat { width: clamp(16px, 2.6vh, 24px); height: clamp(16px, 2.6vh, 24px); border-radius: 50%; background: var(--amber); opacity: .15; margin-bottom: 1.2vh; }
+.tbeat.run { animation: beat 0.5s linear infinite; }
+.tbeat.hit { animation-name: beathit; }
+@keyframes beat { 0% { opacity: 1; box-shadow: 0 0 22px var(--amber); } 35%, 100% { opacity: .15; box-shadow: none; } }
+@keyframes beathit { 0% { opacity: 1; box-shadow: 0 0 22px var(--amber); } 35%, 100% { opacity: .15; box-shadow: none; } }
 .pedals { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; padding: 2vh 0 2.2vh; }
 .pedal { display: flex; flex-direction: column; align-items: center; min-width: 0; min-height: 0; gap: .9vh; }
 .pedal .slot { display: flex; align-items: center; height: 22px; font-size: 14px; letter-spacing: .24em; color: var(--dim); }

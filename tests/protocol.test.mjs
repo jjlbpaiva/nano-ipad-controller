@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { frame, Reassembler, parseState, parseTuner, presetChange, fxBypass, tunerMode, fullStateRequest,
-  currentStateRequest, parsePresetChange, MSG, AMP, ampKnob, fxParam, fxParamsRequest, parseFxParams } from '../js/protocol.js';
+  currentStateRequest, parsePresetChange, MSG, AMP, ampKnob, fxParam, fxParamsRequest, parseFxParams,
+  tempoScreen, parseTempo, METRO_DEFAULT } from '../js/protocol.js';
 
 const hex = a => Buffer.from(Uint8Array.from(a)).toString('hex');
 const SLOTS = [0, 5, 12, 40];
@@ -111,4 +112,28 @@ test('Edição Rápida: Gain/Level do estado (campos 3-7) e valores de um efeito
   v.setFloat32(0, 0.25, true); v.setFloat32(4, 1, true); v.setFloat32(8, 0, true);
   assert.deepEqual(parseFxParams(Uint8Array.from([0x08, 6, 0x22, 12, ...b])), [0.25, 1, 0]);
   assert.deepEqual(parseFxParams(Uint8Array.from([0x08, 6])), []);
+});
+
+test('Tap: mensagem de tempo (145) igual à do C de referência', () => {
+  assert.equal(MSG.TempoScreen, 145);
+  const base = { active: true, global: false, tempo: 120, extClock: false, ...METRO_DEFAULT };
+  assert.equal(hex(tempoScreen(base)), '180120002d0000f04230003d000000004001480250005800', 'abrir com 120 BPM, metrônomo como o aplicativo começa');
+  assert.equal(hex(tempoScreen({ ...base, tempo: 97.5, global: true })), '180120012d0000c34230003d000000004001480250005800');
+  const metro = { ...base, tempo: 240, global: true, muted: false, volumeDb: -6.5, timeSig: 13, noteLen: 2, sound: 1 };
+  assert.equal(hex(tempoScreen(metro)), '180120012d0000704330003d0000d0c04000480d50025801');
+  assert.equal(hex(tempoScreen({ active: false })), '1800', 'fechar manda só { 3: false }');
+  // a mesma mensagem lida de volta, como o C a lê
+  assert.deepEqual(parseTempo(Uint8Array.from(tempoScreen(metro))),
+    { active: true, hasScreen: true, global: true, tempo: 240, extClock: false, volumeDb: -6.5, hasVolume: true, muted: false, timeSig: 13, noteLen: 2, sound: 1 });
+  assert.equal(parseTempo(Uint8Array.from([0x18, 0x00])).hasVolume, false);
+});
+
+test('Tap: tempo, global e clock externo no estado (campos 56, 55, 61)', () => {
+  // mesmo quadro dado ao C: tempo 97.5, global 1, clock 1
+  const s = parseState(Uint8Array.from([0xb8, 0x03, 0x01, 0xc5, 0x03, 0x00, 0x00, 0xc3, 0x42, 0xe8, 0x03, 0x01, 0x68, 0x02]));
+  assert.deepEqual([s.tempo, s.tempoGlobal, s.extClock, s.preset], [97.5, true, true, 3]);
+  const none = parseState(Uint8Array.from([0x68, 0x02]));
+  assert.deepEqual([none.tempo, none.tempoGlobal, none.extClock], [null, false, false], 'sem o campo, a página não inventa um tempo');
+  const b = new Uint8Array(4); new DataView(b.buffer).setFloat32(0, 5, true);
+  assert.equal(parseState(Uint8Array.from([0xc5, 0x03, ...b])).tempo, null, 'fora de 20-400 não vale, como no C');
 });

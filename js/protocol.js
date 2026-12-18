@@ -19,7 +19,7 @@ export const MSG = {
   StateRequest: 1, StateResponse: 2, SavePreset: 3, Value: 26, Selector: 28,
   SetPresetSlots: 29, SetPresetSlotsResponse: 30, Bypass: 31, FxValue: 99,
   DirtyChanged: 115, TunerMode: 127, TunerMetering: 128, FxType: 136,
-  FxParamsRequest: 137, FxParamsResponse: 138,
+  FxParamsRequest: 137, FxParamsResponse: 138, TempoScreen: 145,
 };
 
 export const PRESETS = 64;
@@ -126,7 +126,8 @@ export function fieldVarint(payload, field) {
 // 13 preset atual (0-based), 14/15/38/39 presets nos slots A1/B1/A2/B2, 18 presets[] {1 nome} (estado completo),
 // 31 fxBypass (5 bytes, 0 = ligado), 48-52 modelo de cada posição, 41 alterado sem gravar, 24 versão,
 // 32 captura em uso {2 nome}, 33 cab em uso {2 nome}, 46 afinação de referência (float), 63 afinador mudo,
-// 23 contexto (1 = modo de captura), 3-7 botões da captura: Gain, Level, Bass, Mid, Treble (0-255).
+// 23 contexto (1 = modo de captura), 3-7 botões da captura: Gain, Level, Bass, Mid, Treble (0-255),
+// 55 tempo global (senão é por preset), 56 tempo em BPM (float32), 61 clock MIDI externo mandando o tempo.
 // A Nano omite campos que valem 0.
 export function parseState(payload) {
   const fs = fields(payload);
@@ -134,6 +135,7 @@ export function parseState(payload) {
     complete: fs.complete, context: 0, preset: 1, slots: [0, 0, 0, 0], dirty: false,
     fxOn: null, fxType: [0, 0, 0, 0, 0], names: null, firmware: null,
     capture: null, cab: null, tunerHz: null, tunerMuted: false, amp: [0, 0, 0, 0, 0],
+    tempo: null, tempoGlobal: false, extClock: false,
   };
   let presetIndex = 0, fxSeen = false;
   for (const f of fs) {
@@ -148,6 +150,9 @@ export function parseState(payload) {
       case 23: s.context = num(f); break;
       case 63: s.tunerMuted = num(f) !== 0; break;
       case 24: if (f.wire === 2) s.firmware = utf8.decode(f.data); break;
+      case 55: s.tempoGlobal = num(f) !== 0; break;
+      case 56: if (f.wire === 5) { const bpm = f32(f.data); if (bpm >= 20 && bpm <= 400) s.tempo = bpm; } break;
+      case 61: s.extClock = num(f) !== 0; break;
       case 46: if (f.wire === 5) { const hz = f32(f.data); if (hz >= 400 && hz <= 480) s.tunerHz = hz; } break;
       case 31:
         if (f.wire === 2 && f.data.length >= FX_SLOTS) { s.fxOn = Array.from(f.data.subarray(0, FX_SLOTS), b => b === 0); fxSeen = true; }
@@ -253,4 +258,43 @@ export function parseFxParams(payload) {
     return Array.from({ length: Math.floor(f.data.length / 4) }, (_, i) => view.getFloat32(4 * i, true));
   }
   return [];
+}
+
+// ---------- tempo (Tap) ----------
+// TempoScreenMessage (145, NanOS 2.3.0), como o Cortex Cloud 2.8.3 a preenche (referência do DrD85): 3 tela de
+// tempo aberta, 4 tempo global, 5 tempo em BPM (float32), 6 clock MIDI externo, 7 volume do metrônomo (dB, float32),
+// 8 metrônomo mudo, 9 compasso, 10 figura, 11 som. É um estado inteiro: todo campo vai sempre, e campo que falta
+// vale 0 / desligado. Fechar a tela manda só { 3: false }. Não existe mensagem de "tap": quem mede as pisadas é
+// a página, e o que vai para a Nano é o tempo pronto.
+export const TEMPO_MIN = 40, TEMPO_MAX = 240;   // faixa do aplicativo
+// Metrônomo como o aplicativo começa: desligado, 0 dB, 4/4, 1/4, Blip.
+export const METRO_DEFAULT = { muted: true, volumeDb: 0, timeSig: 2, noteLen: 0, sound: 0 };
+
+export function tempoScreen(t) {
+  if (!t.active) return [0x18, 0x00];
+  const f32le = v => { const b = new Uint8Array(4); new DataView(b.buffer).setFloat32(0, v, true); return [...b]; };
+  return [0x18, 1, 0x20, t.global ? 1 : 0, 0x2d, ...f32le(t.tempo), 0x30, t.extClock ? 1 : 0, 0x3d, ...f32le(t.volumeDb),
+    0x40, t.muted ? 1 : 0, 0x48, ...varint(t.timeSig), 0x50, ...varint(t.noteLen), 0x58, ...varint(t.sound)];
+}
+
+// A mesma mensagem vinda da Nano (a tela de tempo dela abriu ou fechou; traz o metrônomo quando ela o manda).
+export function parseTempo(payload) {
+  const t = { active: false, hasScreen: false, global: false, tempo: 0, extClock: false, volumeDb: 0, hasVolume: false,
+    muted: false, timeSig: 0, noteLen: 0, sound: 0 };
+  for (const f of fields(payload)) {
+    const n = f.wire === 0 ? num(f) : 0, v = f.wire === 5 ? f32(f.data) : 0;
+    switch (f.field) {
+      case 3: t.active = n !== 0; t.hasScreen = true; break;
+      case 4: t.global = n !== 0; break;
+      case 5: t.tempo = v; break;
+      case 6: t.extClock = n !== 0; break;
+      case 7: t.volumeDb = v; t.hasVolume = true; break;
+      case 8: t.muted = n !== 0; break;
+      case 9: t.timeSig = n; break;
+      case 10: t.noteLen = n; break;
+      case 11: t.sound = n; break;
+      default: break;
+    }
+  }
+  return t;
 }

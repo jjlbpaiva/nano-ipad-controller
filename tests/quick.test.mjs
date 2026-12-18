@@ -8,7 +8,8 @@ import { NanoDemo } from '../js/nano.js';
 import { MSG, ampKnob, fxParam, fxParamsRequest } from '../js/protocol.js';
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const TAPE = 6004, HALL = 8003, AMBIENCE = 8008, DUAL = 6012, DRIVE = 27;
+const TAPE = 6004, HALL = 8003, AMBIENCE = 8008, DUAL = 6012, DRIVE = 27, CHORUS = 7022, TREMOLO_NAME = 'Tremolo', FUZZ_NAME = 'Facial Fuzz';
+const typeOf = name => Number(Object.keys(FX_MODELS).find(t => FX_MODELS[t][0] === name));
 
 test('tabela de parâmetros: todo modelo tem os seus, e os do delay e do reverb são os da referência', () => {
   assert.deepEqual(Object.keys(FX_PARAMS).sort(), Object.keys(FX_MODELS).sort());
@@ -18,16 +19,25 @@ test('tabela de parâmetros: todo modelo tem os seus, e os do delay e do reverb 
   assert.deepEqual(FX_PARAMS[TAPE][9], ['Sync', ['Off', 'On']]);
 });
 
-test('barras: Gain e Level, depois o que há de delay e de reverb no preset', () => {
+test('barras: Gain e Level, depois overdrive, modulação, delay e reverb do preset, na ordem do sinal', () => {
   const names = st => quickList(st).map(x => `${x.group}/${x.name}${x.off ? ' (off)' : ''}`);
-  assert.deepEqual(names({ fxType: [DRIVE, 0, 0, TAPE, HALL], fxOn: [true, false, false, true, false] }),
-    ['CAPTURA/Gain', 'CAPTURA/Level', 'Tape Delay/Mix', 'Tape Delay/Feedback', 'Tape Delay/Delay Time', 'Hall/Mix (off)', 'Hall/Decay (off)']);
+  assert.deepEqual(names({ fxType: [DRIVE, 0, CHORUS, TAPE, HALL], fxOn: [true, false, true, true, false] }),
+    ['CAPTURA/Gain', 'CAPTURA/Level', 'Green 808/Overdrive', 'Green 808/Tone', 'Green 808/Level',
+      'Dream Chorus/Mix', 'Dream Chorus/Speed', 'Dream Chorus/Depth',
+      'Tape Delay/Mix', 'Tape Delay/Feedback', 'Tape Delay/Delay Time', 'Hall/Mix (off)', 'Hall/Decay (off)']);
   assert.deepEqual(names({ fxType: [0, 0, DUAL, AMBIENCE, 99999], fxOn: [false, false, true, true, true] }),
     ['CAPTURA/Gain', 'CAPTURA/Level', 'Dual Delay/Mix', 'Dual Delay/Feedback L', 'Dual Delay/Delay Time L', 'Ambience/Mix'],
     'Ambience não tem Decay; modelo desconhecido fica de fora');
   assert.deepEqual(names({ fxType: null, fxOn: null }), ['CAPTURA/Gain', 'CAPTURA/Level']);
   const time = quickList({ fxType: [0, 0, 0, TAPE, 0], fxOn: [0, 0, 0, 1, 0] })[4];
   assert.deepEqual([time.slot, time.index, time.id], [3, 5, 'fx3:5'], 'o índice é o da Nano, não a ordem na tela');
+  // Overdrive: todos os controles de girar, nunca uma lista de opções. Modulação: Mix, velocidade e profundidade, os que houver.
+  assert.deepEqual(names({ fxType: [typeOf(FUZZ_NAME), typeOf(TREMOLO_NAME), 0, 0, 0], fxOn: [1, 1, 0, 0, 0] }).slice(2),
+    ['Facial Fuzz/Fuzz', 'Facial Fuzz/Volume', 'Facial Fuzz/Pickup Level', 'Tremolo/Rate', 'Tremolo/Depth']);
+  const fuzz = quickList({ fxType: [typeOf(FUZZ_NAME), 0, 0, 0, 0], fxOn: [1, 0, 0, 0, 0] });
+  assert.equal(fuzz[4].index, 3, 'Pickup (lista) fica de fora, e o índice do Pickup Level continua sendo o da Nano');
+  assert.deepEqual(quickList({ fxType: [DRIVE, 0, CHORUS, TAPE, HALL], fxOn: [1, 0, 1, 1, 1] }).map(x => x.cat).filter((c, i, a) => a.indexOf(c) === i),
+    ['amp', 'drive', 'mod', 'delay', 'reverb'], 'um grupo de cor por tipo de efeito');
 });
 
 test('número mostrado: curva do controle (skew), passo e unidade', () => {

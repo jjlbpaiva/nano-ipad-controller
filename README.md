@@ -20,15 +20,18 @@ Projeto de Jota. Sucessor do `midi-foot-controller` (pausado), de onde vêm o pr
 
 Também dá para tocar nos botões da tela (segurar o dedo = segurar o pé) e usar as teclas 1–4 de um teclado.
 
-## Os 4 botões (proposta, a validar no pé)
+## Os 4 botões
 Cada botão tem três jeitos de pisar: **pisar** (curto), **segurar** e **segurar 2×** (o dobro do tempo de segurar).
-O que o segurar e o 2× fazem em cada botão se escolhe em *Ajustes > Segurar e segurar 2× em cada botão*. Padrão:
+Em Presets e Efeitos, o que o segurar e o 2× fazem se escolhe em *Ajustes > Segurar e segurar 2× em cada botão*.
+Padrão (Presets e Edição Rápida: mapa do Jota, 18/12/2026; Efeitos: proposta, com os botões 3 e 4 iguais aos de Presets):
 
 | Tela | Pisar | Botão 1 | Botão 2 | Botão 3 | Botão 4 |
 |---|---|---|---|---|---|
-| **Presets** (bancos de 4, 16 bancos = 64 presets) | carrega o preset do botão; no preset já carregado, alterna entre o padrão dele e as cenas | segurar: banco − · 2×: cena anterior | segurar: banco + · 2×: próxima cena | segurar: Efeitos · 2×: Edição Rápida | segurar: afinador |
-| **Efeitos** | liga/desliga o efeito do botão | — | — | segurar: Presets · 2×: Edição Rápida | segurar: afinador |
-| **Edição Rápida** | 1 e 2 escolhem o parâmetro, 3 e 4 mudam o valor | parâmetro anterior · segurar: Presets | próximo parâmetro · segurar: Efeitos | valor − · segurar: repete | valor + · segurar: repete |
+| **Presets** (bancos de 4, 16 bancos = 64 presets) | carrega o preset do botão; no preset já carregado, alterna entre o padrão dele e as cenas | segurar: banco − · 2×: lista de presets | segurar: banco + | segurar: Edição Rápida · 2×: Tap / Tempo | segurar: Efeitos · 2×: afinador |
+| **Efeitos** | liga/desliga o efeito do botão | — | — | segurar: Edição Rápida · 2×: Tap / Tempo | segurar: Presets · 2×: afinador |
+| **Edição Rápida** (fixo) | 1 e 2 escolhem o parâmetro, 3 e 4 mudam o valor | parâmetro anterior · 2×: Presets | próximo parâmetro | valor − · segurar: repete | valor + · segurar: repete |
+| **Lista de presets** (fixo) | | sobe · segurar: repete | desce · segurar: repete | cancela | confirma e carrega |
+| **Tap / Tempo** (fixo) | | tap | tap | tap | sai para Presets |
 | **Afinador** | qualquer botão sai | | | | |
 
 - Segurar = 600 ms (ajustável); 2× = sempre o dobro. Segurar nunca dispara o toque curto.
@@ -40,7 +43,9 @@ O que o segurar e o 2× fazem em cada botão se escolhe em *Ajustes > Segurar e 
   com três funções, três estágios) e o nome de cada função em cima. O estágio em que o pé está enche com o tempo e
   fica aceso: soltar ali dispara a função dele. O último estágio acende inteiro quando a função dele dispara.
   Quando uma função dispara, o botão mostra qual foi.
-- Outras funções que podem ir no segurar ou no 2×: gravar cena nova, ligar/desligar uma posição de efeito.
+- Outras funções que podem ir no segurar ou no 2×: próxima cena, cena anterior, gravar cena nova, ligar/desligar uma
+  posição de efeito. O mapa escolhido nos Ajustes fica em `fsMap2` (o da versão 17 e anteriores foi descartado na 18,
+  porque o padrão mudou).
   Tocar em PRESETS | EFEITOS | EDIÇÃO, na barra de cima, também troca de tela.
 - Banco −/+ só mostra o outro banco; o preset só muda ao pisar. Sem escolher em 6 s, volta ao banco atual.
 - Pisar no preset que já está carregado e não tem cenas não faz nada (recarregar jogaria fora o que não foi gravado).
@@ -69,23 +74,55 @@ Uma cena guarda quais efeitos do preset ficam ligados (só liga/desliga; não gu
 
 ## Edição Rápida
 Para pequenos ajustes no palco (pedido do Jota, 17/12/2026), no molde do Quick Edit do app do Mac.
-- Entrar: **segurar 2×** no botão 3 (em Presets e em Efeitos; dá para trocar nos Ajustes) ou tocar em EDIÇÃO na
-  barra de cima. Sair: segurar o botão 1 (Presets) ou o 2 (Efeitos).
-- Barras de pé com o valor no meio: **Gain** e **Level** da captura; de cada delay do preset, **Mix**, **Feedback** e
-  **Delay Time**; de cada reverb, **Mix** e **Decay**. Botões 1 e 2 andam entre as barras (tocar numa barra também
-  escolhe), 3 diminui e 4 aumenta. O valor muda já ao pisar; segurando, repete.
+- Entrar: **segurar** o botão 3 (em Presets e em Efeitos) ou tocar em EDIÇÃO na barra de cima. Sair: **segurar 2×**
+  no botão 1 (Presets).
+- Barras de pé com o valor no meio, na ordem do sinal, **uma cor por grupo**: **Gain** e **Level** da captura (âmbar);
+  de cada overdrive, todos os controles de girar (rosa); de cada modulação, **Mix**, velocidade (**Rate**/**Speed**) e
+  **Depth**, os que o modelo tiver (verde); de cada delay, **Mix**, **Feedback** e **Delay Time** (azul); de cada
+  reverb, **Mix** e **Decay** (lilás). Listas de opções (Sync, Mode, Type…) ficam de fora. Outros tipos de efeito
+  (compressor, EQ, wah, gate, pitch, filtro) ainda não aparecem.
+- Botões 1 e 2 andam entre as barras (tocar numa barra também escolhe), 3 diminui e 4 aumenta. O valor muda já ao
+  pisar; segurando, repete. O botão 1, por ter o 2×, age ao soltar.
 - Passo: Gain e Level, 5 pontos; parâmetro de efeito, 1/20 do curso (arredondado ao passo do parâmetro). Voltar ao
   valor lido manda exatamente o valor lido, e aí a Nano tira o EDITADO sozinha.
 - O valor aparece na hora e fica apagado até a Nano confirmar (a página relê meio segundo depois da última
   mudança). Se o valor mudar no próprio pedal, a página relê.
-- Efeito **desligado** mostra DESLIGADO e é pulado: a página nunca pede os valores de um efeito desligado (no
-  projeto anterior esse pedido travou a Nano). Ligue o efeito na tela Efeitos e volte.
+- Efeito **desligado** mostra OFF e é pulado: a página nunca pede os valores de um efeito desligado (no projeto
+  anterior esse pedido travou a Nano). Ligue o efeito na tela Efeitos e volte.
 - Não grava: o ajuste fica como EDITADO e se perde ao trocar de preset (a página não tem SAVE).
 - Nomes, faixas e passos dos parâmetros vêm do `fx_models.c` do DrD85 (`js/fx-params.js`, gerado). Regras de tempo
   vêm dos testes na Nano do projeto anterior (docs/09 de lá): esperar 0,9 s depois de carregar um preset e 0,4 s
   depois de ligar um efeito antes de pedir valores; resposta em até 2 s, 3 tentativas.
-- A conferir na Nano de verdade com esta página: toda a Edição Rápida (até aqui só na demonstração e nos testes de
-  bytes contra o C original); Delay Time com o Sync do delay ligado.
+- A conferir na Nano de verdade: os valores de overdrive e de modulação (entraram na versão 18, só vistos na
+  demonstração) e o Delay Time com o Sync do delay ligado.
+
+## Lista de presets
+Pedido do Jota (18/12/2026). Segurar 2× no botão 1, em Presets, abre todos os 64 presets em cascata (cada linha um
+pouco mais à direita que a de cima), com o escolhido no meio da tela; abre no preset que está carregado.
+- Botão 1 sobe, botão 2 desce (segurando, repete), botão 3 cancela, botão 4 confirma. Tocar numa linha escolhe;
+  tocar na escolhida confirma.
+- Nada vai para a Nano até confirmar. Confirmar no preset que já está carregado só fecha a lista (recarregar jogaria
+  fora o que não foi gravado). A lista não dá a volta: para no P01 e no P64.
+
+## Tap / Tempo
+Pedido do Jota (18/12/2026). Segurar 2× no botão 3 abre a tela: o BPM da Nano grande no centro, com um ponto piscando
+no tempo. Botões 1, 2 e 3 batem o tempo; o 4 sai para Presets.
+- A Nano **não tem mensagem de tap por Bluetooth** (o tap dela é o CC#42, por MIDI). A página mede as pisadas e manda
+  o tempo pronto, com a mensagem de tempo do NanOS 2.3 (TempoScreenMessage, 145), a mesma do Cortex Cloud. Origem:
+  `nano_state.c` e `main/main.c` (`metro_command`, `metro_send`) do DrD85, commit `7e19f2a`.
+- Conta como lá (`main/ui.c`, `on_metro_tap`): média dos últimos intervalos (até 6 pisadas), pausa de 2 s começa de
+  novo, só entre 40 e 240 BPM, uma casa decimal. A partir da segunda pisada cada pisada manda o tempo.
+- O número na tela é o que a Nano informou (campo 56 do estado). O que foi mandado daqui fica apagado até o estado
+  relido confirmar. Sem pisar, entrar e sair da tela não manda nada.
+- A mensagem é um estado inteiro: tempo, global ou do preset (vai como a Nano informou), clock e o metrônomo. O
+  metrônomo vai como a Nano o informou por último; se ela nunca informou, vai o padrão do aplicativo (desligado, 0 dB,
+  4/4, 1/4, Blip). Ou seja: **um Tap daqui pode desligar o metrônomo da Nano** se ele estava ligado.
+- A tela de tempo da Nano é fechada ({ 3: false }) ao sair do Tap ou 5 s depois da última pisada, como na referência.
+- Com tempo **do preset**, o Tap deixa o preset como EDITADO e o tempo se perde ao trocar de preset (não há SAVE). Com
+  tempo **global**, fica. Com clock MIDI externo mandando o tempo, a página não manda nada e avisa.
+- **Nunca testado na Nano de verdade** (nem no projeto anterior): a mensagem 145 só foi conferida byte a byte com o C
+  de referência. A conferir: se o tempo muda, se o delay com Sync acompanha, o que a Nano faz com a tela de tempo
+  aberta, e o metrônomo.
 
 ## Estados (nunca mostra SYNC sem confirmação)
 Na barra de cima, a Nano e o Chocolate são um semáforo: verde = certo (sem palavra), amarelo = a caminho, vermelho =
@@ -100,7 +137,7 @@ alteração não gravada na Nano.
 - Pedal de expressão: a página mostra a posição que o Chocolate manda, mas **não** repassa à Nano. Por Bluetooth
   não há mensagem conhecida para mover a expressão da Nano (só por MIDI, CC#1). A conferir: o que o Chocolate do
   Jota manda (CC, resolução).
-- Tap tempo (não há mensagem Bluetooth conhecida; na Nano é CC#42 por MIDI), editor completo de efeito (trocar modelo, outros parâmetros), troca de captura/cab, SAVE.
+- Editor completo de efeito (trocar modelo, outros parâmetros), troca de captura/cab, SAVE, ajustes do metrônomo.
 - Chocolate por cabo USB-C no iPad: a página precisaria de Web MIDI, que o Bluefy não anuncia (só Web Bluetooth). Por isso, Bluetooth.
 
 ## Desenvolvimento
@@ -118,6 +155,7 @@ python3 -m http.server   # http://localhost:8000/?demo
 - `js/chocolate.js` + `js/blemidi.js` — Chocolate por BLE MIDI, mapa e aprendizado dos botões.
 - `js/footswitch.js` — pisar × segurar × segurar 2×, e o botão que repete.
 - `js/quick.js` — Edição Rápida: quais barras aparecem, conversão e passo dos valores.
+- `js/tap.js` — Tap: o tempo medido pelas pisadas.
 - `js/scenes.js` — cenas por preset (localStorage).
 - `js/pedals.js` — ilustrações dos pedais (SVG gerado, por categoria).
 - `js/app.js` — telas.
