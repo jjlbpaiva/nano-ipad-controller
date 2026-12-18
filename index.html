@@ -12,13 +12,14 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/show.css">
 </head>
 <body>
 <div id="app" class="mode-presets">
 
   <header class="top">
     <div class="brand"><span class="logo"></span>NANO<b>STAGE</b></div>
-    <button class="modeTag" id="modeTag" aria-label="Trocar de tela"><span class="m-presets" data-mode="presets">PRESETS</span><span class="m-stomp" data-mode="stomp">EFEITOS</span><span class="m-edit" data-mode="edit">EDIÇÃO</span></button>
+    <button class="modeTag" id="modeTag" aria-label="Trocar de tela"><span class="m-presets" data-mode="presets">PRESETS</span><span class="m-stomp" data-mode="stomp">EFEITOS</span><span class="m-edit" data-mode="edit">EDIÇÃO</span><span class="m-show" data-mode="show">VIOLETA</span></button>
     <div class="right">
       <div class="exp" id="expMeter" hidden><span class="k">EXP</span><span class="bar"><span></span></span></div>
       <button class="chip" id="chipNano" data-open="settings"><i></i><span class="k">NANO</span><span class="v">DESCONECTADA</span></button>
@@ -59,6 +60,21 @@
     </section>
     <section class="tapbox" id="tapbox" aria-label="Tap / Tempo"><div class="tbeat" id="tbeat"></div><div class="tbpm" id="tbpm">—</div><div class="tunit">BPM</div><div class="tinfo" id="tinfo"></div></section>
     <section class="fxrow" id="fxrow"></section>
+    <section class="show" id="show" aria-label="Modo Violeta: repertório com a cifra na tela">
+      <div class="shead">
+        <button class="shpos" id="shPos" aria-label="Repertório">–/–</button>
+        <h2 class="shtitle" id="shTitle">—</h2>
+        <button class="pill shpreset" id="shPreset" hidden></button>
+        <div class="shscenes" id="shScenes"></div>
+        <span class="shnext" id="shNext"></span>
+        <div class="shfont"><button id="shSmaller" aria-label="Letra menor">A−</button><button id="shBigger" aria-label="Letra maior">A+</button></div>
+      </div>
+      <div class="shbody" id="shBody">
+        <div class="shviews" id="shViews"></div>
+        <div class="shprog" id="shProg" hidden><i></i></div>
+        <div class="shmsg" id="shMsg" hidden><p id="shMsgText"></p><div class="actions"><button class="btn primary" id="shMsgBtn">Repertório</button></div></div>
+      </div>
+    </section>
 
     <section class="welcome" id="welcome" hidden>
       <h2>Vamos ligar o palco</h2>
@@ -136,6 +152,19 @@
       <p class="hint">Uma cena guarda quais efeitos do preset ficam ligados. Deixe os efeitos como quer (tela Efeitos) e grave. No palco, pisar no preset que já está carregado vai do padrão dele para a cena 1, depois para as outras cenas, e volta ao padrão. As cenas ficam guardadas neste navegador, não na Nano.</p>
       <div class="scenelist" id="sceneList"></div>
       <div class="actions" style="justify-content:flex-start;margin-top:14px"><button class="btn primary" id="sceneNew">Gravar os efeitos de agora como cena nova</button></div>
+    </div>
+  </div>
+
+  <div class="sheet" id="setSheet" hidden>
+    <div class="panel">
+      <div class="phead"><h3>Repertório</h3><button class="btn ghost" id="closeSet">Fechar</button></div>
+      <p class="hint" id="setInfo"></p>
+      <div class="keybox" id="keyBox">
+        <input id="keyInput" placeholder="Chave das cifras" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+        <button class="btn primary" id="keySave">Guardar chave</button>
+      </div>
+      <div class="setlist" id="setList"></div>
+      <div class="actions" style="justify-content:flex-start;margin-top:14px"><button class="btn ghost" id="setReset">Voltar ao começo: todas, em ordem alfabética, presets pelo nome</button></div>
     </div>
   </div>
 

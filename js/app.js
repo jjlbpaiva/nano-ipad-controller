@@ -11,6 +11,7 @@ import { quickList, effectItems, optionIndex, optionValue, paramText, paramParts
 import { SLOT_MODELS } from './fx-params.js';
 import { fxInfo, CAT_NAMES } from './fx-info.js';
 import { TapTempo } from './tap.js';
+import { Setlist, openPack, layout, maxScroll, DEMO_PACK } from './show.js';
 
 const $ = id => document.getElementById(id);
 const app = $('app');
@@ -39,7 +40,8 @@ let nano = null;
 const choc = new Chocolate();
 const fs = new Footswitches({ holdMs: prefs.holdMs });
 // 'presets' | 'stomp' (Efeitos) | 'edit' (Edição Rápida) | 'list' (lista de presets) | 'tap' | 'fxedit' (editor de
-// um efeito) | 'fxpick' (escolha do modelo de um efeito) | 'blocks' (escolha de captura e Cab/IR)
+// um efeito) | 'fxpick' (escolha do modelo de um efeito) | 'blocks' (escolha de captura e Cab/IR) | 'show' (modo
+// Violeta: repertório com a cifra na tela)
 let mode = 'presets';
 let blockSide = 0;                  // captura e Cab/IR: a lista em que os botões 1 e 2 andam (0 = captura, 1 = cab)
 const blockSel = ['', ''];          // e a linha escolhida em cada lista ('place:3', 'lib', 'off')
@@ -156,6 +158,7 @@ const ACTIONS = {
   list: { name: 'Lista de presets', label: () => 'LISTA', run: () => openList() },
   blocks: { name: 'Captura e Cab/IR', label: () => 'CAPTURA / CAB', run: () => openBlocks() },
   tap: { name: 'Tap / Tempo', label: () => 'TAP', run: () => setMode('tap') },
+  show: { name: 'Modo Violeta (cifras)', label: () => 'VIOLETA', run: () => setMode('show') },
   fxEdit: { name: 'Editar o efeito do botão', label: () => 'EDITAR', run: i => openFxEdit(stompSlots()[i]) },
   preSwap: { name: 'Alternar PRE 1 / PRE 2', label: () => SLOT_NAMES[1 - prefs.preSlot], run: () => swapPre() },
 };
@@ -176,7 +179,13 @@ const FXEDIT_EXTRA = { [EXIT_BUTTON]: { label: () => 'EFEITOS', run: () => setMo
 // Captura e Cab/IR: 1 sobe, 2 desce, 3 troca de lista, 4 carrega; segurar 2× no 4 volta a Presets (proposta).
 const BLOCKS_EXTRA = { 3: { label: () => 'PRESETS', run: () => setMode('presets') } };
 // Na lista de presets, na escolha do modelo e no Tap os botões também são fixos, sem segurar.
+// Modo Violeta (proposta, 18/12/2026; o Jota pediu um botão para a próxima música, um para as cenas e um para rolar
+// a cifra): 1 = sobe (segurar: música anterior; segurar 2×: Presets), 2 = desce (segurar repete), 3 = cena,
+// 4 = próxima música (segurar: afinador).
+const SHOW_HOLD = { 0: { label: () => 'MÚSICA ANTERIOR', run: () => showGo(-1) }, 3: { label: () => 'AFINADOR', run: () => openTuner() } };
+const SHOW_EXTRA = { 0: { label: () => 'PRESETS', run: () => setMode('presets') } };
 const mapped = (kind, i) => {
+  if (mode === 'show') return (kind === 'extra' ? SHOW_EXTRA : SHOW_HOLD)[i] || null;
   if (mode === 'edit') return kind === 'extra' ? EDIT_EXTRA[i] || null : null;
   if (mode === 'fxedit') return kind === 'extra' ? FXEDIT_EXTRA[i] || null : null;
   if (mode === 'blocks') return kind === 'extra' ? BLOCKS_EXTRA[i] || null : null;
@@ -207,6 +216,11 @@ function actionsFor(i) {
   } else if (mode === 'edit' || mode === 'fxedit') {
     if (i < 2) { a.press = () => editMove(i ? +1 : -1); a.pressLabel = i ? 'PRÓXIMO' : 'ANTERIOR'; }
     else return { press: () => editStep(i === 2 ? -1 : +1), repeat: true }; // valor: age ao pisar, segurar repete
+  } else if (mode === 'show') {
+    if (i === 1) return { press: () => showScroll(+1), repeat: true }; // rolar: age ao pisar, segurar repete
+    if (i === 2) return { press: () => stepScene(+1) };                // cena: age ao pisar, sem espera
+    if (i === 0) { a.press = () => showScroll(-1); a.pressLabel = 'SOBE'; }
+    else { a.press = () => showGo(+1); a.pressLabel = 'PRÓXIMA'; }
   } else if (mode === 'presets') {
     const preset = shownBank() * BANK + i + 1;
     a.press = () => loadPreset(preset);
@@ -348,6 +362,9 @@ function stopBrowse() { clearTimeout(browseTimer); browseBank = null; render(); 
 function setMode(m) {
   if (mode === 'tap' && m !== 'tap') nano?.closeTempo(); // a tela de tempo da Nano, se foi aberta daqui, fecha junto
   if (m === 'tap') tapper.reset();
+  if (m === 'show' && mode !== 'show') showEnter();
+  // Recarregar a página no meio do show volta para o modo Violeta.
+  if (m === 'show') localStorage.setItem('mode.last', 'show'); else if (mode === 'show') localStorage.removeItem('mode.last');
   mode = m; stopBrowse(); fitName();
 }
 
@@ -491,7 +508,8 @@ function cancelEdits() {
 function renderSave(has) {
   const st = nanoState(), bar = $('savebar');
   // Fora das telas de escolha (lista de presets e de efeitos), onde os botões 3 e 4 já são cancelar e confirmar.
-  const show = !!(has && (st.dirty || st.saving) && mode !== 'list' && mode !== 'fxpick' && $('tuner').hidden);
+  // No modo Violeta também não: trocar de cena deixa o preset como EDITADO o show inteiro, e ali não se salva nada.
+  const show = !!(has && (st.dirty || st.saving) && mode !== 'list' && mode !== 'fxpick' && mode !== 'show' && $('tuner').hidden);
   bar.hidden = !show;
   if (!show) return;
   bar.classList.toggle('saving', !!st.saving);
@@ -674,6 +692,272 @@ function renderFxHead(has) {
   if ($('fxhInfo').dataset.html !== html) $('fxhInfo').innerHTML = $('fxhInfo').dataset.html = html;
 }
 
+// ---------- modo Violeta: repertório com a cifra na tela ----------
+// Pedido do Jota (18/12/2026) para a banda dele: um preset por música, então um botão passa para a próxima música
+// e a página troca o preset e a cifra juntos; um botão troca de cena e um rola a cifra. A lógica que não depende
+// da tela (ler a cifra, casar música e preset, ordem, pacote cifrado) está em show.js.
+// A cifra aparece mesmo sem a Nano: se o Bluetooth cair no meio do show, a letra continua na tela.
+const PACK_URL = 'cifras/violeta.bin';
+const setlist = new Setlist(localStorage);
+let pack = null;                    // as cifras abertas: { songs: [{ id, title, cols, lines, blocks }] }
+// 'none' ainda não tentou · 'loading' · 'nokey' sem chave neste navegador · 'badkey' a chave não abre o pacote ·
+// 'missing' não deu para baixar (sem internet e sem cópia guardada) · 'ready'
+let packState = 'none', packNote = '';
+let showId = '';                    // a música na tela
+let showTop = 0, showMax = 0;       // rolagem da cifra, em pontos da tela (sempre em linhas inteiras)
+let showLay = null;                 // como a música coube na tela (colunas, letra, altura da linha)
+let showSeen = 0, showSent = 0;     // o último preset visto na Nano e o último pedido daqui
+let showFont = Number(localStorage.getItem('show.font')) || 22;
+const fromB64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+const toB64 = bytes => { let t = ''; for (let i = 0; i < bytes.length; i += 0x8000) t += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(t); };
+
+// O link que o Jota recebe termina em "#chave=…": a chave fica guardada neste navegador e sai do endereço.
+function showKeyFromLink() {
+  const m = /[#&]chave=([\w-]{43})(?:&|$)/.exec(location.hash);
+  if (!m) return false;
+  localStorage.setItem('show.key', m[1]);
+  history.replaceState(null, '', location.pathname + location.search);
+  packState = 'none';
+  toast('Chave das cifras guardada neste navegador', 5000);
+  return true;
+}
+addEventListener('hashchange', () => { if (showKeyFromLink()) setMode('show'); });
+
+// Baixa o pacote e abre com a chave. Sem internet, usa a cópia guardada da última vez (ainda cifrada).
+async function loadPack() {
+  const key = localStorage.getItem('show.key');
+  if (!key) { packState = 'nokey'; return render(); }
+  packState = 'loading'; render();
+  let bytes = null, fresh = false;
+  try {
+    const r = await fetch(PACK_URL, { cache: 'no-cache' });
+    if (r.ok) { bytes = new Uint8Array(await r.arrayBuffer()); fresh = true; } else packNote = `o servidor respondeu ${r.status}`;
+  } catch (e) { packNote = explain(e); }
+  if (!bytes) { try { const kept = localStorage.getItem('show.pack'); if (kept) bytes = fromB64(kept); } catch { /* sem cópia */ } }
+  if (!bytes) { packState = 'missing'; return render(); }
+  try {
+    pack = await openPack(bytes, key);
+    packState = 'ready';
+    if (fresh) { try { localStorage.setItem('show.pack', toB64(bytes)); } catch { /* sem espaço: fica sem a cópia */ } }
+    diag(`cifras: ${pack.songs.length} músicas${fresh ? '' : ' (cópia guardada)'}`);
+  } catch (e) { pack = null; packState = 'badkey'; packNote = explain(e); diag('cifras: ' + packNote); }
+  showEnter();
+  render();
+}
+// As cifras em uso: as da banda; na demonstração sem chave, músicas de mentira marcadas DEMO.
+const showPack = () => pack || (nano?.demo && packState !== 'loading' ? DEMO_PACK : null);
+const showSongs = () => { const p = showPack(); return p ? setlist.list(p.songs) : []; };
+const showSong = (songs = showSongs()) => songs.find(s => s.id === showId) || songs.find(s => s.id === setlist.at) || songs[0] || null;
+const showLink = song => (song ? setlist.presetOf(song, hasPreset() ? nanoState().names : null) : 0);
+
+// Ao entrar no modo: se o preset da Nano é o de uma música do repertório, é ela; senão, a música em que parou.
+// Entrar não manda nada para a Nano.
+function showEnter() {
+  const songs = showSongs(), st = nanoState();
+  const cur = showSong(songs), own = hasPreset() ? songs.find(s => showLink(s) === st.preset) : null;
+  const song = own && showLink(cur) !== st.preset ? own : cur;
+  if (song && song.id !== showId) { showId = song.id; showTop = 0; }
+  showSeen = hasPreset() ? st.preset : 0; showSent = 0;
+}
+function showOpen(song, send) {
+  if (song.id !== showId) showTop = 0;
+  showId = song.id; setlist.setAt(song.id);
+  if (send) showLoad(song);
+  render();
+}
+// Carrega na Nano o preset da música (se ela tem um e não é o que já está lá).
+function showLoad(song) {
+  if (!nanoReady() || !hasPreset()) return;
+  const link = showLink(song);
+  if (!link || link === nanoState().preset) return;
+  showSent = link;
+  nano.setPreset(link);
+}
+function showGo(dir) {
+  const songs = showSongs();
+  if (!songs.length) return toast('Sem cifras: toque em REPERTÓRIO');
+  const j = songs.indexOf(showSong(songs)) + dir;
+  if (j < 0) return toast('É a primeira música do repertório');
+  if (j >= songs.length) return toast('É a última música do repertório');
+  showOpen(songs[j], true);
+}
+function showScroll(dir) {
+  if (!showLay) return;
+  showTop = Math.max(0, Math.min(showMax, showTop + dir * showLay.step));
+  showPlace();
+}
+// Põe as colunas no lugar: a segunda mostra a continuação da primeira.
+function showPlace() {
+  const views = $('shViews').children;
+  for (let k = 0; k < views.length; k++) views[k].firstChild.style.transform = `translateY(${-(showTop + k * showLay.viewH)}px)`;
+  const prog = $('shProg'), total = showMax + showLay.views * showLay.viewH;
+  prog.hidden = showMax <= 0;
+  prog.firstChild.style.top = (showTop / total * 100) + '%';
+  prog.firstChild.style.height = (showLay.views * showLay.viewH / total * 100) + '%';
+  $('show').classList.toggle('atend', showMax > 0 && showTop >= showMax);
+}
+let monoRatio = 0; // largura de uma letra da fonte da cifra, em relação ao tamanho
+function showRatio() {
+  if (monoRatio) return monoRatio;
+  const probe = document.createElement('span');
+  probe.className = 'shprobe'; probe.textContent = 'M'.repeat(40);
+  $('shBody').appendChild(probe);
+  const w = probe.getBoundingClientRect().width / 40 / 100;
+  probe.remove();
+  if (w > 0.3 && w < 0.9 && document.fonts?.status !== 'loading') monoRatio = w;
+  return w > 0.3 && w < 0.9 ? w : 0.602;
+}
+const SHOW_MSG = {
+  loading: 'Abrindo as cifras…',
+  nokey: 'As cifras estão protegidas por chave. Abra neste navegador o link com a chave, ou cole a chave no Repertório.',
+  badkey: 'A chave guardada neste navegador não abre as cifras. Confira a chave no Repertório.',
+  missing: 'Não consegui baixar as cifras (sem internet?). Elas ficam guardadas depois da primeira vez que abrem.',
+  empty: 'Nenhuma música no repertório. Marque as músicas do show no Repertório.',
+};
+function renderShow(has) {
+  if (mode !== 'show') return;
+  if (packState === 'none') { loadPack(); return; }
+  const st = nanoState(), songs = showSongs();
+  // A Nano mudou de preset sem ser por aqui (no pedal, por exemplo): a cifra acompanha, se o preset é de uma música.
+  if (has && st.preset !== showSeen) {
+    showSeen = st.preset;
+    if (st.preset !== showSent) {
+      showSent = 0;
+      const own = songs.find(s => showLink(s) === st.preset);
+      if (own && showLink(showSong(songs)) !== st.preset) { showId = own.id; showTop = 0; setlist.setAt(own.id); }
+    }
+  }
+  const song = showSong(songs), at = songs.indexOf(song), link = showLink(song);
+  $('shPos').textContent = song ? `${at + 1}/${songs.length}` : '–/–';
+  const title = song ? song.title : 'Violeta';
+  if ($('shTitle').textContent !== title) $('shTitle').textContent = title;
+  $('show').classList.toggle('demo', !!showPack()?.demo);
+  $('shNext').textContent = songs[at + 1] ? `A SEGUIR · ${songs[at + 1].title}` : song ? 'ÚLTIMA DO REPERTÓRIO' : '';
+
+  // O preset da música: nada a dizer quando é o que a Nano está tocando.
+  const pill = $('shPreset'), pn = n => 'P' + String(n).padStart(2, '0');
+  let ptext = '', pcls = '';
+  if (song && has && nanoReady()) {
+    if (!link) { ptext = 'SEM PRESET'; pcls = 'none'; }
+    else if (st.preset !== link) { ptext = `NANO NO ${pn(st.preset)} · TOQUE PARA O ${pn(link)}`; pcls = 'warn'; }
+    else if (nano.status === 'syncing') { ptext = `${pn(link)} …`; pcls = 'sync'; }
+    else if (nano.status === 'error') { ptext = `${pn(link)} SEM RESPOSTA`; pcls = 'warn'; }
+  }
+  pill.hidden = !ptext; pill.className = 'pill shpreset ' + pcls;
+  if (pill.textContent !== ptext) pill.textContent = ptext;
+
+  // Cenas do preset da música, quando é ele que está na Nano.
+  const list = has && link && st.preset === link ? sceneList() : [], cur = list.length ? scenePosNow() : -1;
+  const chips = (list.length ? `<button class="scene${cur === 0 ? ' on' : ''}" data-scene="0">PADRÃO</button>` : '')
+    + list.map((sc, i) => `<button class="scene${i + 1 === cur ? ' on' : ''}" data-scene="${i + 1}"><small>${i + 1}</small>${esc(sc.name)}</button>`).join('');
+  if ($('shScenes').dataset.html !== chips) $('shScenes').innerHTML = $('shScenes').dataset.html = chips;
+
+  // A cifra. Só monta de novo quando muda a música, a letra ou o tamanho da tela.
+  const body = $('shBody'), box = $('shViews'), msg = $('shMsg');
+  const why = !showPack() ? (SHOW_MSG[packState] ? packState : 'loading') : !song ? 'empty' : '';
+  msg.hidden = !why; box.hidden = !!why;
+  if (why) {
+    $('shMsgText').textContent = SHOW_MSG[why];
+    $('shMsgBtn').hidden = why === 'loading';
+    $('shMsgBtn').textContent = why === 'missing' ? 'Tentar de novo' : 'Repertório';
+    $('shProg').hidden = true; box.dataset.key = ''; showLay = null;
+    return;
+  }
+  const style = getComputedStyle(body);
+  const width = body.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight), height = body.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+  const key = `${song.id}|${showFont}|${width}|${height}|${showRatio()}`;
+  if (box.dataset.key !== key) {
+    box.dataset.key = key;
+    showLay = layout({ width, height, cols: song.cols, font: showFont, ratio: showRatio() });
+    box.style.setProperty('--fs', showLay.size + 'px'); box.style.setProperty('--lh', showLay.lineH + 'px'); box.style.setProperty('--vh', showLay.viewH + 'px');
+    const html = song.blocks.map(b => `<div class="cblock${b.intro ? ' intro' : ''}">${b.html}</div>`).join('') + '<div class="cend">■ FIM</div>';
+    box.innerHTML = Array.from({ length: showLay.views }, () => `<div class="shview"><div class="shinner">${html}</div></div>`).join('');
+    box.classList.toggle('two', showLay.views === 2);
+    showMax = maxScroll(box.firstChild.firstChild.offsetHeight, showLay);
+    showTop = Math.min(showMax, Math.round(showTop / showLay.lineH) * showLay.lineH);
+  }
+  showPlace();
+}
+
+// Repertório: quais músicas entram, em que ordem, e o preset de cada uma (pelo nome, ou escolhido à mão).
+function openSet() { $('setSheet').hidden = false; $('setSheet').dataset.html = ''; renderSetSheet(); }
+function renderSetSheet() {
+  const sheet = $('setSheet');
+  if (sheet.hidden) return;
+  const p = showPack(), has = hasPreset(), st = nanoState();
+  $('keyBox').hidden = !!pack;
+  $('setInfo').textContent = !p ? SHOW_MSG[packState] || 'Abrindo as cifras…'
+    : `${p.demo ? 'DEMO: músicas de mentira. ' : `${p.songs.length} cifras${p.made ? ' (pacote de ' + p.made.split('-').reverse().join('/') + ')' : ''}. `}`
+    + 'Marque as músicas do show e ponha na ordem. O preset de cada música é o que tem o mesmo nome na Nano; se o nome for outro, escolha na lista. Fica guardado neste navegador.';
+  const all = p ? setlist.all(p.songs) : [], cur = showSong()?.id;
+  const pn = n => 'P' + String(n).padStart(2, '0'), names = has ? st.names : null;
+  let n = 0;
+  const html = all.map((s, i) => {
+    const on = !setlist.off.has(s.id), auto = setlist.presetOf({ ...s, id: '' }, names), mine = setlist.chosen(s.id) ? setlist.preset[s.id] : -1;
+    const opts = `<option value="auto"${mine < 0 ? ' selected' : ''}>Pelo nome: ${auto ? `${pn(auto)} ${esc(names?.[auto - 1] || '')}` : has ? 'nenhum igual' : 'conecte a Nano'}</option>`
+      + `<option value="0"${mine === 0 ? ' selected' : ''}>Sem preset</option>`
+      + Array.from({ length: PRESETS }, (_, k) => `<option value="${k + 1}"${mine === k + 1 ? ' selected' : ''}>${pn(k + 1)} ${esc((names?.[k] || '').trim())}</option>`).join('');
+    return `<div class="srow setrow${on ? '' : ' out'}${s.id === cur ? ' on' : ''}" data-id="${esc(s.id)}"><button class="btn tick" data-act="in" aria-label="Entra no show">${on ? '✓' : ''}</button><span class="n">${on ? ++n : ''}</span>`
+      + `<span class="stt">${esc(s.title)}</span><select data-act="preset" class="${mine < 0 && !auto && has ? 'nolink' : ''}">${opts}</select>`
+      + `<span class="sbtns"><button class="btn ghost" data-act="up"${i ? '' : ' disabled'}>↑</button><button class="btn ghost" data-act="down"${i < all.length - 1 ? '' : ' disabled'}>↓</button><button class="btn" data-act="open"${on ? '' : ' disabled'}>Abrir</button></span></div>`;
+  }).join('');
+  if (sheet.dataset.html !== html && document.activeElement?.tagName !== 'SELECT') { $('setList').innerHTML = html; sheet.dataset.html = html; }
+}
+function showWire() {
+  $('shPos').onclick = $('shTitle').onclick = openSet;
+  $('shMsgBtn').onclick = () => { if (packState === 'missing') { packState = 'none'; render(); } else openSet(); };
+  $('shPreset').onclick = () => { const song = showSong(); if (!song) return; if (showLink(song)) showLoad(song); else openSet(); };
+  $('shScenes').addEventListener('click', e => { const b = e.target.closest('[data-scene]'); if (b) goScene(Number(b.dataset.scene)); });
+  const font = d => { showFont = Math.max(14, Math.min(44, showFont + d)); localStorage.setItem('show.font', String(showFont)); render(); toast(`Letra ${showFont}`, 900); };
+  $('shSmaller').onclick = () => font(-2); $('shBigger').onclick = () => font(+2);
+  // Arrastar a cifra com o dedo; ao soltar, encosta na linha inteira mais próxima.
+  const body = $('shBody');
+  let drag = null;
+  body.addEventListener('pointerdown', e => { if (showLay && !e.target.closest('button')) { drag = { y: e.clientY, top: showTop }; body.setPointerCapture?.(e.pointerId); } });
+  body.addEventListener('pointermove', e => {
+    if (!drag || !showLay) return;
+    $('shViews').classList.add('drag');
+    showTop = Math.max(0, Math.min(showMax, drag.top + drag.y - e.clientY));
+    showPlace();
+  });
+  const drop = () => {
+    if (!drag) return;
+    drag = null; $('shViews').classList.remove('drag');
+    if (showLay) { showTop = Math.min(showMax, Math.round(showTop / showLay.lineH) * showLay.lineH); showPlace(); }
+  };
+  body.addEventListener('pointerup', drop); body.addEventListener('pointercancel', drop);
+  $('closeSet').onclick = () => { $('setSheet').hidden = true; };
+  $('setSheet').addEventListener('pointerdown', e => { if (e.target.id === 'setSheet') $('setSheet').hidden = true; });
+  $('setReset').onclick = e => {
+    const b = e.currentTarget;
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.dataset.text = b.textContent; b.textContent = 'Voltar mesmo ao começo?'; return; } // dois toques
+    b.dataset.sure = ''; b.textContent = b.dataset.text;
+    setlist.reset(); $('setSheet').dataset.html = ''; render();
+  };
+  $('keySave').onclick = () => {
+    const key = $('keyInput').value.trim().replace(/^.*chave=/, '');
+    if (!/^[\w-]{43}$/.test(key)) return toast('A chave tem 43 letras e números. Cole a chave ou o link inteiro');
+    localStorage.setItem('show.key', key); $('keyInput').value = ''; $('keyInput').blur();
+    packState = 'none'; render();
+  };
+  $('setList').addEventListener('click', e => {
+    const b = e.target.closest('button[data-act]'), id = e.target.closest('.setrow')?.dataset.id, p = showPack();
+    if (!b || !id || !p) return;
+    const act = b.dataset.act, song = p.songs.find(s => s.id === id);
+    if (act === 'in') setlist.setIn(id, setlist.off.has(id));
+    else if (act === 'up' || act === 'down') setlist.move(p.songs, id, act === 'up' ? -1 : +1);
+    else if (act === 'open' && song) { $('setSheet').hidden = true; if (mode !== 'show') setMode('show'); return showOpen(song, true); }
+    render();
+  });
+  $('setList').addEventListener('change', e => {
+    const id = e.target.closest('.setrow')?.dataset.id;
+    if (!id || e.target.dataset.act !== 'preset') return;
+    setlist.setPreset(id, e.target.value === 'auto' ? null : Number(e.target.value));
+    e.target.blur();
+    render();
+  });
+}
+
 // ---------- afinador ----------
 function openTuner() {
   if (!nanoReady()) return toast('Nano não conectada');
@@ -723,7 +1007,7 @@ function render() {
   app.className = 'mode-' + mode + (browseBank !== null ? ' browsing-bank' : '');
 
   // boas-vindas enquanto não há Nano
-  const showWelcome = !nano || status === 'disconnected';
+  const showWelcome = (!nano || status === 'disconnected') && mode !== 'show'; // as cifras aparecem mesmo sem a Nano
   $('welcome').hidden = !showWelcome;
   $('hero').style.visibility = showWelcome ? 'hidden' : '';
   for (const id of ['fxrow', 'pedals', 'qbars', 'plist', 'mlist', 'fxhead', 'tapbox', 'blocks']) $(id).style.visibility = showWelcome ? 'hidden' : '';
@@ -772,10 +1056,12 @@ function render() {
   renderFxHead(has);
   renderTap(has);
   renderBlocks(has);
+  renderShow(has);
   renderSave(has);
   renderSwitches(has);
   renderSettings();
   renderSceneSheet();
+  renderSetSheet();
 }
 
 // Cenas do preset, embaixo do nome: toque numa cena para usá-la. Na tela Efeitos há também "＋ CENA" (grava os
@@ -887,6 +1173,13 @@ function renderSwitches(has) {
       label = ['▲ SOBE', '▼ DESCE', blockSide ? '◂ CAPTURA' : 'CAB / IR ▸', near(0)?.current ? 'EM USO' : 'CARREGAR'][i];
       sub = i === 0 ? text(near(-1)) : i === 1 ? text(near(+1)) : i === 2 ? 'TROCA DE LISTA' : text(near(0));
       active = i === 3 && !!near(0) && !near(0).current;
+    } else if (mode === 'show') {
+      const songs = showSongs(), at = songs.indexOf(showSong(songs)), count = has ? sceneList().length : 0, cur = count ? scenePosNow() : -1;
+      label = ['▲ SOBE', '▼ DESCE', 'CENA', 'PRÓXIMA ▸'][i];
+      sub = i === 2 ? (!count ? 'SEM CENAS' : cur > 0 ? `${sceneList()[cur - 1].name} · ${cur}/${count}`.toUpperCase() : cur === 0 ? `PADRÃO · ${count} CENA${count > 1 ? 'S' : ''}` : `${count} CENA${count > 1 ? 'S' : ''}`)
+        : i === 3 ? (songs[at + 1]?.title || 'FIM DO REPERTÓRIO').toUpperCase() : '';
+      active = i === 2 && cur > 0;
+      blank = (i === 2 && !count) || (i === 3 && !songs[at + 1]);
     } else if (mode === 'tap') {
       label = ['− 1', '+ 1', 'TAP', 'SAIR'][i]; sub = ['BPM', 'BPM', 'PISE NO TEMPO', 'PRESETS'][i];
     } else if (mode === 'edit' || mode === 'fxedit') {
@@ -917,7 +1210,7 @@ function renderSwitches(has) {
     el.querySelector('.label').textContent = label;
     el.querySelector('.sub').textContent = sub;
     const h = mapped('hold', i), x = mapped('extra', i);
-    el.querySelector('.hold').innerHTML = (h ? `<span><small>SEGURAR</small> ${h.label()}</span>` : ((mode === 'edit' || mode === 'fxedit') && i > 1 && !['model', 'power'].includes(editCurrent()?.kind)) || ((mode === 'list' || mode === 'fxpick' || mode === 'tap' || mode === 'blocks') && i < 2) ? '<span><small>SEGURAR</small> REPETE</span>' : '')
+    el.querySelector('.hold').innerHTML = (h ? `<span><small>SEGURAR</small> ${h.label()}</span>` : ((mode === 'edit' || mode === 'fxedit') && i > 1 && !['model', 'power'].includes(editCurrent()?.kind)) || ((mode === 'list' || mode === 'fxpick' || mode === 'tap' || mode === 'blocks') && i < 2) || (mode === 'show' && i === 1) ? '<span><small>SEGURAR</small> REPETE</span>' : '')
       + (x ? `<span class="x2"><small>SEGURAR 2×</small> ${x.label()}</span>` : '');
     el.classList.toggle('active', !!active);
     el.classList.toggle('off', !!off);
@@ -939,6 +1232,7 @@ function fitName() {
   if (span.offsetWidth > room) { size = Math.max(32, size * room / span.offsetWidth); el.style.fontSize = size + 'px'; }
 }
 addEventListener('resize', fitName);
+addEventListener('resize', () => { if (mode === 'show') render(); });
 document.fonts?.ready.then(fitName);
 
 // ---------- ajustes ----------
@@ -981,7 +1275,8 @@ function mapHelp() {
     + '<b>Edição Rápida</b> · botões 1 e 2: valor anterior e próximo · botão 3: − · botão 4: + (segurar repete) · segurar 2× no botão 1: Presets<br>'
     + '<b>Captura e Cab/IR</b> · botão 1: sobe · botão 2: desce (segurar repete) · botão 3: troca de lista · botão 4: carrega o escolhido · segurar 2× no botão 4: Presets<br>'
     + '<b>Lista de presets</b> · botão 1: sobe · botão 2: desce (segurar repete) · botão 3: cancela · botão 4: confirma e carrega<br>'
-    + '<b>Tap / Tempo</b> · botão 1: −1 BPM · botão 2: +1 BPM (segurar repete) · botão 3: pisar no tempo da música · botão 4: sai para Presets';
+    + '<b>Tap / Tempo</b> · botão 1: −1 BPM · botão 2: +1 BPM (segurar repete) · botão 3: pisar no tempo da música · botão 4: sai para Presets<br>'
+    + '<b>Violeta</b> · botão 1: cifra sobe (segurar: música anterior; segurar 2×: Presets) · botão 2: cifra desce (segurar repete) · botão 3: cena · botão 4: próxima música (segurar: afinador)';
 }
 function showSettings() { $('settings').hidden = false; renderSettings(); checkVersion(); }
 
@@ -1025,7 +1320,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 21; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 22; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;
@@ -1034,7 +1329,9 @@ function toast(msg, ms = 2600) {
 
 // ---------- teclado (testes no Mac; teclado Bluetooth no iPad) ----------
 const KEYS = { 1: 0, 2: 1, 3: 2, 4: 3, a: 0, s: 1, d: 2, f: 3 };
-addEventListener('keydown', e => { const i = KEYS[e.key?.toLowerCase()]; if (i !== undefined && !e.repeat) fs.press(i); });
+// Escrevendo num campo (nome de cena, chave das cifras), as teclas são letras, não botões.
+const typing = e => !!e.target?.closest?.('input, select, textarea');
+addEventListener('keydown', e => { const i = KEYS[e.key?.toLowerCase()]; if (i !== undefined && !e.repeat && !typing(e)) fs.press(i); });
 addEventListener('keyup', e => { const i = KEYS[e.key?.toLowerCase()]; if (i !== undefined) fs.release(i); });
 
 // ---------- palco: tela sempre acesa, relógio, aviso de pareamento ----------
@@ -1060,6 +1357,7 @@ setInterval(tick, 1000); tick();
 // ---------- botões ----------
 $('gear').onclick = showSettings;
 $('modeTag').onclick = e => { const m = e.target.closest('[data-mode]')?.dataset.mode; if (m) setMode(m); };
+showWire();
 $('qbars').addEventListener('click', e => {
   const el = e.target.closest('.qbar'), it = el && editItems().find(x => x.id === el.dataset.id);
   if (!it) return;
@@ -1186,6 +1484,7 @@ if (demoAsked) startDemo();
 addEventListener('pagehide', () => { for (const d of [nano?.device, choc.device]) try { d?.gatt?.disconnect(); } catch { /* já caiu */ } });
 
 buildSettings();
+if (showKeyFromLink() || localStorage.getItem('mode.last') === 'show') setMode('show');
 render();
 checkVersion();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
