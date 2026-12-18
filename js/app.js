@@ -54,6 +54,7 @@ let listSel = 1;                    // lista de presets: o preset escolhido (fic
 // Tela Efeitos: o botão 1 é o PRE escolhido (PRE 1 ou PRE 2); os botões 2, 3 e 4 são POST 1, 2 e 3 (pedido do Jota).
 const stompSlots = () => [prefs.preSlot, 2, 3, 4];
 let fxSlot = 0, fxSel = null;       // editor de efeito: a posição aberta e o item escolhido
+let topKey = '';                    // barra de cima: o conteúdo da última vez em que se mediu se cabe (fitTop)
 let barDrag = null;                 // dedo numa barra da Edição ou do editor (ver "toque na tela")
 let pickSel = 0;                    // escolha do modelo: índice na lista de modelos que a posição aceita
 const tapper = new TapTempo();
@@ -757,7 +758,7 @@ function renderPick(has) {
     box.dataset.slot = fxSlot;
     box.innerHTML = models.map((type, k) => {
       const [name, cat] = FX_MODELS[type], info = fxInfo(name);
-      return `<button class="prow" data-k="${k}"><span class="pn">${CAT_NAMES[cat] || ''}</span><span class="pbody"><span class="pt">${esc(name)}</span>`
+      return `<button class="prow c-${cat}" data-k="${k}"><span class="pn">${CAT_NAMES[cat] || ''}</span><span class="pbody"><span class="pt">${esc(name)}</span>`
         + `<span class="pdesc">${esc(info.text)}${info.based ? ` Baseado no <b>${esc(info.based)}</b>.` : ''}</span></span><span class="pcur">ATUAL</span></button>`;
     }).join('');
   }
@@ -1126,6 +1127,13 @@ function render() {
   $('capture').textContent = has ? blockLabel(st, 0) : '—';
   $('cab').textContent = has ? blockLabel(st, 1) : '—';
   renderScenes(has);
+  // tempo, sempre na barra de cima: o que a Nano informou (inteiro, como no Tap)
+  const bpm = has ? st.tempo : 0, dot = $('bpmChip').firstElementChild, beat = bpm ? (60 / bpm).toFixed(3) + 's' : '';
+  if ($('bpmNow').textContent !== (bpm ? String(Math.round(bpm)) : '—')) $('bpmNow').textContent = bpm ? String(Math.round(bpm)) : '—';
+  $('bpmChip').classList.toggle('pending', !!st?.tempoPending);
+  dot.classList.toggle('run', !!bpm);
+  if (dot.style.animationDuration !== beat) dot.style.animationDuration = beat;
+  fitTop();
 
   renderSig(has);
   renderPedals(has);
@@ -1399,6 +1407,19 @@ function renderSwitches(has) {
   });
 }
 
+// Barra de cima: se o que há para mostrar não cabe (aviso por extenso numa tela estreita), some o nome da página; se
+// ainda assim não couber, somem os rótulos NANO, CHOCOLATE e BPM. Só mede de novo quando o conteúdo muda.
+function fitTop(force) {
+  const top = document.querySelector('.top'), key = [prefs.theme, innerWidth, $('bpmNow').textContent, ...['chipNano', 'chipChoc'].map(id => $(id).className + $(id).querySelector('.v').textContent), $('expMeter').hidden].join('|');
+  if (key === topKey && !force) return;
+  topKey = key;
+  const over = () => { const r = top.querySelector('.right'); return r.scrollWidth > r.clientWidth + 1 || top.scrollWidth > top.clientWidth + 1 || r.getBoundingClientRect().right > top.getBoundingClientRect().right + 1; };
+  top.classList.remove('tight', 'tight2');
+  if (over()) { top.classList.add('tight'); if (over()) top.classList.add('tight2'); }
+}
+addEventListener('resize', () => fitTop());
+document.fonts?.addEventListener?.('loadingdone', () => fitTop(true));
+
 // Nome do preset o maior possível sem cortar.
 function fitName() {
   const el = $('pname'), span = el.firstChild;
@@ -1422,6 +1443,7 @@ function applyTheme() {
   const t = THEMES.find(x => x[0] === prefs.theme) || THEMES[0];
   if (t[0] === 'ambar') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t[0];
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t[2]);
+  fitTop(true);
   $('themePick')?.querySelectorAll('.theme').forEach(b => b.classList.toggle('on', b.dataset.pick === t[0]));
   fitName();
   if (mode === 'show') render(); // a cifra é medida de novo: cada visual tem as suas margens
@@ -1525,7 +1547,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 32; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 33; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;
@@ -1561,6 +1583,7 @@ setInterval(tick, 1000); tick();
 
 // ---------- botões ----------
 $('gear').onclick = showSettings;
+$('bpmChip').onclick = () => { if (!nanoReady() || !hasPreset()) return toast('Nano não conectada'); setMode('tap'); };
 $('modeTag').onclick = e => { const m = e.target.closest('[data-mode]')?.dataset.mode; if (m) setMode(m); };
 showWire();
 // ---------- toque na tela ----------

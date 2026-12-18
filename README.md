@@ -40,6 +40,16 @@ Pedido do Jota (18/12/2026): além dos botões do pé, dá para mexer direto na 
 - No arrasto a página manda no máximo uma mensagem a cada 80 ms (o pé segurado manda a cada 120 ms). Conferido só
   na demonstração, com toque simulado; falta o iPad e a Nano de verdade.
 
+## Barra de cima
+Pedidos do Jota (17 e 18/12/2026): à esquerda o nome da página e PRESETS | EFEITOS | EDIÇÃO | VIOLETA (tocar troca
+de tela); à direita o **BPM**, o semáforo da Nano e do Chocolate (palavra só quando há algo a fazer), a hora e a
+engrenagem.
+- **BPM sempre à vista** (18/12/2026): o tempo que a Nano informou, em número inteiro, como no Tap. A luz ao lado
+  pisca nesse andamento (proposta); é só o andamento, a página não sabe em que instante cai o tempo 1 da Nano.
+  Tocar no BPM abre o Tap (proposta). Sem Nano, ou antes de ela informar o tempo, aparece "—".
+- Se faltar espaço (tela estreita com um aviso por extenso), o nome da página some enquanto o aviso estiver lá, para
+  a engrenagem nunca sair da tela; se ainda faltar, somem os rótulos NANO, CHOCOLATE e BPM.
+
 ## Cadeia de sinal (tela de Presets)
 Pedido do Jota (18/12/2026): em vez da fileira de nomes, o caminho do som desenhado, da entrada à saída:
 **PRE 1 → PRE 2 → captura → Cab/IR → POST 1 → POST 2 → POST 3**. A ordem vem dos nomes das posições na Nano (PRE
@@ -115,6 +125,8 @@ mudam). Segurar 2× no botão 1 volta a Efeitos (proposta).
   do `fx_models.c`: PRE 1 e PRE 2, 31 modelos; POST 1, 16; POST 2, 13; POST 3, 15). A lista é uma cascata em roda,
   como a de presets: 1 sobe, 2 desce, 3 cancela, 4 confirma. O modelo escolhido mostra uma descrição curta e, em
   destaque, o **aparelho de verdade** em que ele se baseia.
+  Cada grupo (DRIVE, MOD, DELAY, REVERB, EQ…) tem a sua cor, a mesma das barras e da cadeia de sinal, num
+  quadradinho antes do nome do grupo (pedido do Jota, 18/12/2026).
 - De onde vêm os textos (`js/fx-info.js`): o "baseado no" é só o que está na lista oficial da Neural DSP
   (neuraldsp.com/nano-cortex-device-list, coluna "based on", lida em 16/12/2026); modelo sem produto nessa lista
   fica sem referência. A descrição foi escrita aqui e não vem da Neural.
@@ -224,7 +236,8 @@ cascata, lado a lado: os 25 lugares de captura (5 bancos de 5, "B2 · 3" = banco
 com o microfone. A lista acesa é a que os botões 1 e 2 percorrem (em roda); o botão 3 passa para a outra; o botão 4
 carrega o escolhido e a tela continua aberta, para ouvir e escolher de novo; segurar 2× no botão 4 volta a Presets
 (os botões 3 e 4 são proposta). Tocar numa linha escolhe; tocar na escolhida carrega;
-arrastar o dedo rola a lista.
+arrastar o dedo rola a lista. No título de cada lista vai o ícone dela (os mesmos da cadeia de sinal; pedido do
+Jota, 18/12/2026).
 - Cada lista tem também **OFF** (desliga a captura ou o cab) e, quando o preset usa um item que veio da Library e
   não ocupa nenhum lugar, a linha **LIBRARY**, para voltar a ele depois de escolher um lugar ou desligar.
 - Só escolhe entre o que já está carregado na Nano (não traz nada da biblioteca) e não muda volume, EQ ou filtros.

@@ -506,7 +506,8 @@
 [data-theme=terminal] .tbpm { font-weight: 400; font-size: clamp(110px, 32vh, 290px); line-height: .7; text-shadow: 0 0 14px rgb(77 255 122 / .7), 0 0 40px rgb(77 255 122 / .35); }
 [data-theme=terminal] .tunit { font-weight: 400; font-size: clamp(22px, 3.8vh, 36px); }
 [data-theme=terminal] .tinfo { font-size: clamp(19px, 2.9vh, 27px); letter-spacing: .06em; }
-[data-theme=terminal] .tbeat { border-radius: 0; }
+[data-theme=terminal] .tbeat, [data-theme=terminal] .bpm i { border-radius: 0; }
+[data-theme=terminal] .bpm b { font-weight: 400; font-size: 30px; }
 [data-theme=terminal] .bcol { border-radius: 0; border-width: 2px; }
 [data-theme=terminal] .bcol.act { border-color: var(--text); background: none; }
 [data-theme=terminal] .bcol h3 { font-weight: 400; font-size: clamp(20px, 2.9vh, 28px); letter-spacing: .08em; }
@@ -634,6 +635,8 @@
 [data-theme=blocos] .prow .pcur { border-radius: 0; }
 [data-theme=blocos] .tbpm { font-family: var(--display); font-weight: 400; color: var(--cream); line-height: 1; }
 [data-theme=blocos] .tunit { font-family: var(--display); font-weight: 400; color: var(--yellow); }
+[data-theme=blocos] .bpm i { border-radius: 0; background: var(--red); }
+[data-theme=blocos] .bpm b { font-family: var(--display); font-weight: 400; }
 [data-theme=blocos] .tbeat { width: clamp(26px, 4.4vh, 40px); height: clamp(26px, 4.4vh, 40px); background: var(--red); }
 [data-theme=blocos] .bcol { border-radius: 0; border: 0; }
 [data-theme=blocos] .bcol.act { background: var(--card); box-shadow: inset 0 10px 0 var(--red); }
@@ -946,6 +949,8 @@
 [data-theme=minimo] .tbpm { font-weight: 500; }
 [data-theme=minimo] .tunit { font-weight: 500; color: var(--faint); }
 [data-theme=minimo] .tbeat.run { animation-name: mbeat; }
+[data-theme=minimo] .bpm i.run { animation-name: mbeat; }
+[data-theme=minimo] .bpm b { font-weight: 500; }
 [data-theme=minimo] .tbeat.hit { animation-name: mbeat2; }
 [data-theme=minimo] .bcol, [data-theme=minimo] .bcol.act { border: 0; border-radius: 0; background: none; }
 [data-theme=minimo] .bcol + .bcol { border-left: 1px solid var(--line); }
@@ -989,3 +994,29 @@
 [data-theme=minimo] .qfocus { --veil: rgb(0 0 0 / .8); }
 [data-theme=minimo] #qfocus .qtrack { box-shadow: none; border: 0; }
 [data-theme=minimo] #qfocus .qfill { width: 14px; margin-left: -7px; }
+
+/* lista de efeitos: a cor de cada grupo em cada visual (css/app.css, .mlist .prow). O quadradinho de cor aparece em
+   todos; onde a linha escolhida é invertida, o texto fica na cor do visual */
+[data-theme=rack] .mlist .prow:not(.sel) .pn { color: var(--lcd-ink); }
+[data-theme=rack] .mlist .prow.sel { color: #d6f1f8; background: #0b171d; box-shadow: inset 6px 0 0 var(--c); }
+[data-theme=papel] .mlist .prow.c-drive { --c: #d42a55; } [data-theme=papel] .mlist .prow.c-mod { --c: #4c8a00; } [data-theme=papel] .mlist .prow.c-delay { --c: #0a6fc2; }
+[data-theme=papel] .mlist .prow.c-reverb { --c: #6a3fd4; } [data-theme=papel] .mlist .prow.c-comp { --c: #008f80; } [data-theme=papel] .mlist .prow.c-filter { --c: #a07c00; }
+[data-theme=papel] .mlist .prow.c-wah { --c: #b3541a; } [data-theme=papel] .mlist .prow.c-pitch { --c: #c0379a; } [data-theme=papel] .mlist .prow { --c: #4a5560; }
+[data-theme=papel] .mlist .prow.sel { color: #f1ecdf; background: #141310; box-shadow: 7px 7px 0 var(--c); }
+[data-theme=papel] .mlist .prow.sel .pn { color: #f1ecdf; }
+[data-theme=papel] .mlist .prow.sel .pn::before { box-shadow: 0 0 0 1.5px #f1ecdf; }
+[data-theme=neon] .mlist .prow .pn::before { box-shadow: 0 0 8px var(--c); }
+[data-theme=neon] .mlist .prow.sel { color: #fff; background: rgb(14 5 38 / .6); box-shadow: 0 0 0 2px var(--c), 0 0 22px var(--c); text-shadow: 0 0 10px var(--c); }
+[data-theme=neon] .mlist .prow.sel .pn { color: var(--c); text-shadow: 0 0 8px var(--c); }
+[data-theme=terminal] .mlist .prow .pn { width: 6.6em; }
+[data-theme=terminal] .mlist .prow .pn::before { border-radius: 0; }
+[data-theme=terminal] .mlist .prow.sel { color: #020804; background: #4dff7a; box-shadow: 0 0 22px rgb(77 255 122 / .45); }
+[data-theme=terminal] .mlist .prow.sel .pn { color: #020804; }
+[data-theme=terminal] .mlist .prow.sel .pn::before { box-shadow: 0 0 0 2px #020804; }
+[data-theme=blocos] .mlist .prow.c-drive { --c: #e8402a; } [data-theme=blocos] .mlist .prow.c-mod { --c: #35b86b; } [data-theme=blocos] .mlist .prow.c-delay { --c: #3d7dff; } [data-theme=blocos] .mlist .prow.c-reverb { --c: #f2ead8; }
+[data-theme=blocos] .mlist .prow .pn::before { border-radius: 0; }
+[data-theme=blocos] .mlist .prow.sel { color: #101010; background: var(--c); box-shadow: none; }
+[data-theme=blocos] .mlist .prow.sel .pn { color: #101010; }
+[data-theme=blocos] .mlist .prow.sel .pn::before { background: #101010; }
+[data-theme=minimo] .mlist .prow.sel { color: #fff; background: none; box-shadow: none; }
+[data-theme=minimo] .mlist .prow.sel .pn { color: var(--dim); }

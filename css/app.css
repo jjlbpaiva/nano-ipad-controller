@@ -84,6 +84,14 @@ button:focus-visible { outline: none; }
 .modeTag span { padding: 4px 14px; border-radius: 8px; color: var(--faint); transition: background .15s, color .15s; }
 .mode-presets .m-presets, .mode-list .m-presets, .mode-tap .m-presets, .mode-stomp .m-stomp, .mode-edit .m-edit { background: var(--amber); color: var(--on-acc); }
 .mode-list .m-presets, .mode-tap .m-presets, .mode-blocks .m-presets, .mode-fxedit .m-stomp, .mode-fxpick .m-stomp { background: rgb(var(--acc) / .22); color: var(--amber); }
+/* Tempo do preset sempre à vista (pedido do Jota, 18/12/2026): o número que a Nano informou e uma luz que pisca nesse
+   andamento (só o andamento: a página não sabe em que instante cai o tempo 1 da Nano). Tocar abre o Tap. */
+.bpm { display: flex; align-items: baseline; gap: 7px; height: 40px; padding: 0 4px; white-space: nowrap; }
+.bpm i { align-self: center; width: 10px; height: 10px; border-radius: 50%; background: var(--amber); opacity: .15; }
+.bpm i.run { animation: beat .5s linear infinite; }
+.bpm b { font-size: 24px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; letter-spacing: .02em; min-width: 1.5em; text-align: right; }
+.bpm span { font-size: 13px; letter-spacing: .18em; color: var(--dim); }
+.bpm.pending b { opacity: .55; }
 .clock { font-size: 22px; color: var(--dim); font-variant-numeric: tabular-nums; letter-spacing: .06em; }
 .gear { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; }
 .gear svg { width: 24px; height: 24px; fill: var(--dim); }
@@ -217,7 +225,14 @@ button:focus-visible { outline: none; }
 .prow .pdesc { display: none; white-space: normal; font-size: clamp(15px, 2.5vh, 23px); font-weight: 500; line-height: 1.2; color: var(--text); opacity: .85; padding-bottom: .5vh; }
 .mlist { --rowh: 6.4vh; }
 .mlist .prow { align-items: center; transform: translate(calc(var(--d) * var(--indent)), calc(-50% + var(--d) * var(--rowh) + var(--s) * 5.4vh)); font-size: clamp(20px, 3.8vh, 34px); }
-.mlist .prow .pn { width: 4.6em; flex: none; }
+/* cada grupo (DRIVE, MOD, EQ…) na sua cor, as mesmas das barras e da cadeia de sinal (pedido do Jota, 18/12/2026) */
+.mlist .prow { --c: #a9b7c6; }
+.mlist .prow.c-drive { --c: #ff6b8b; } .mlist .prow.c-mod { --c: #a4d94a; } .mlist .prow.c-delay { --c: #45b9ff; } .mlist .prow.c-reverb { --c: #b091ff; }
+.mlist .prow.c-comp { --c: #3fd0c0; } .mlist .prow.c-filter { --c: #e3c04a; } .mlist .prow.c-wah { --c: #e08a4a; } .mlist .prow.c-pitch { --c: #f08fd0; }
+.mlist .prow .pn { width: 5.8em; flex: none; color: var(--c); white-space: nowrap; }
+.mlist .prow .pn::before { content: ""; display: inline-block; width: .72em; height: .72em; margin-right: .5em; border-radius: .2em; background: var(--c); vertical-align: -.04em; }
+.mlist .prow.sel { color: var(--c); background: linear-gradient(90deg, rgb(var(--ink) / .09), rgb(var(--ink) / 0) 85%); box-shadow: inset 5px 0 0 var(--c); }
+.mlist .prow.sel .pn { color: var(--c); }
 .mlist .prow.sel { font-size: clamp(30px, 6.4vh, 60px); align-items: flex-start; }
 .mlist .prow.sel .pn { padding-top: .55em; }
 .mlist .prow.sel .pdesc { display: block; }
@@ -435,6 +450,12 @@ button:focus-visible { outline: none; }
 @keyframes grow { from { width: 0; } to { width: 100%; } }
 @keyframes land { from { transform: translateY(8px); opacity: .3; } to { transform: none; opacity: 1; } }
 
+/* Barra de cima sem espaço (tela estreita com um aviso por extenso: RECONECTAR, DESCONECTADO…): a engrenagem não pode
+   sair da tela. O nome da página some enquanto faltar espaço (js/app.js, fitTop). */
+@media (max-width: 1260px) { .top { gap: 14px; } }
+.top.tight .brand { display: none; }
+.top.tight2 .chip .k, .top.tight2 .bpm span { display: none; }
+
 /* iPad em pé: funciona, mas o palco é deitado */
 @media (orientation: portrait) {
   .pname { font-size: 11vh; }
@@ -445,6 +466,7 @@ button:focus-visible { outline: none; }
   .pedals { gap: 8px; }
   .grid, .mappick { grid-template-columns: 1fr; }
   .brand { display: none; }
+  .bpm span { display: none; }
 }
 
 .report { margin-top: 12px; color: var(--dim); font-size: 15px; }
@@ -471,6 +493,9 @@ button:focus-visible { outline: none; }
 .bcol.act { opacity: 1; border-color: rgb(var(--acc) / .28); background: rgb(var(--acc) / .035); }
 .bcol h3 { margin: 0; padding: 1vh 0 0; text-align: center; font-size: clamp(15px, 2.1vh, 22px); letter-spacing: .28em; font-weight: 600; color: var(--faint); }
 .bcol.act h3 { color: var(--amber); }
+/* o ícone de cada lista, o mesmo da linha de captura e cab e da cadeia de sinal (pedido do Jota, 18/12/2026) */
+.bcol h3 { display: flex; justify-content: center; align-items: center; gap: .6em; }
+.bcol h3 .ico { width: 1.5em; height: 1.5em; flex: none; fill: currentColor; }
 .blist { --rowh: 7.2vh; --indent: .9vw; }
 .blist .prow { left: 5%; width: 88%; align-items: center; gap: 1.2vw; font-size: clamp(17px, 3.1vh, 28px);
   transform: translate(calc(var(--d) * var(--indent)), calc(-50% + var(--d) * var(--rowh) + var(--s) * 2.4vh)); opacity: calc(1 - var(--ad) * .3); }
