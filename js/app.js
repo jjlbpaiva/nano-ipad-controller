@@ -12,6 +12,7 @@ import { SLOT_MODELS } from './fx-params.js';
 import { fxInfo, CAT_NAMES } from './fx-info.js';
 import { TapTempo } from './tap.js';
 import { Setlist, openPack, layout, maxScroll, DEMO_PACK, AutoScroll } from './show.js';
+import { GLIDES, glideName, glideMs, glideCode, glidePlan, glideAt } from './morph.js';
 
 const $ = id => document.getElementById(id);
 const app = $('app');
@@ -38,6 +39,7 @@ const prefs = {
   theme: THEMES.some(t => t[0] === localStorage.getItem('theme')) ? localStorage.getItem('theme') : 'ambar',
   holdMs: Number(localStorage.getItem('holdMs')) || 600,
   preSlot: localStorage.getItem('preSlot') === '1' ? 1 : 0, // qual dos dois PRE fica no botão 1 da tela Efeitos
+  expMorph: localStorage.getItem('expMorph') === '1',        // pedal de expressão: do padrão (calcanhar) à cena 1 (ponta)
   map: JSON.parse(JSON.stringify(DEFAULT_MAP)),
 };
 
@@ -138,6 +140,7 @@ choc.on('release', i => fs.release(i));
 choc.on('lost', () => fs.cancelAll());
 choc.on('midi', ev => { $('sMidi').textContent = `Último MIDI: ${ev.kind.toUpperCase()} ${ev.num} = ${ev.value} (canal ${ev.ch + 1})`; });
 choc.on('exp', v => { $('expMeter').hidden = false; $('expMeter').querySelector('.bar span').style.width = (v / 127 * 100) + '%'; });
+choc.on('exp', v => pedalMove(v));
 choc.on('learned', () => renderLearn());
 
 async function connectChoc() {
@@ -289,7 +292,7 @@ fs.onVisual = (i, s) => {
 function loadPreset(n) {
   if (!nanoReady()) return toast('Nano não conectada');
   stopBrowse();
-  if (n !== nanoState().preset) return nano.setPreset(n);
+  if (n !== nanoState().preset) { handsOn(); return nano.setPreset(n); }
   // No preset que já está carregado: com cenas, anda na volta padrão → cena 1 → … → padrão (pedido do Jota);
   // sem cenas, nada (carregar de novo jogaria fora o que não foi gravado).
   if (sceneList().length) stepScene(+1); else render();
@@ -313,6 +316,8 @@ function scenePosNow() {
   const st = nanoState(), list = sceneList();
   if (!list.length || !st.fxOn || nano.fxStale) return -1;
   if (scenePreset !== st.preset) { scenePreset = st.preset; scenePos = -1; }
+  if (morph && morph.preset === st.preset) return morph.to;       // em passagem: vale a cena de chegada
+  if (pedal?.mid && pedal.preset === st.preset) return -1;         // pedal no meio do curso: entre o padrão e a cena
   const base = baseFx(), target = p => (p === 0 ? base : list[p - 1]?.on);
   if (scenePos >= 0 && sameScene(target(scenePos), st.fxOn, st.fxType)) return scenePos;
   // Entre as que batem nos efeitos, primeiro a que bate também na captura, no cab e nos botões da captura.
@@ -378,45 +383,153 @@ function sceneWith(count, extra) {
   if (c.cab) parts.push('Cab/IR');
   return parts.length ? ' com ' + (parts.length > 1 ? parts.slice(0, -1).join(', ') + ' e ' : '') + parts[parts.length - 1] : '';
 }
-// Vai para o padrão do preset (0) ou para uma cena (1..N).
-function goScene(pos) {
-  if (!nanoReady()) return toast('Nano não conectada');
+// O que mandar à Nano para ficar numa posição da volta (0 = padrão, 1..N = cena): { on, targets, extra }, como
+// applyScene (nano.js) espera. null = o padrão não é conhecido por inteiro (só recarregando o preset).
+// A captura e o cab vão primeiro, depois os botões da captura, depois os efeitos.
+function sceneJob(pos, quiet = false) {
   const list = sceneList(), st = nanoState();
-  if (!st.fxOn || nano.fxStale) return;
   const values = scenes.baseValues(st.preset, presetName(st.preset)), bx = baseExtra();
-  // A captura e o cab vão primeiro, depois os botões da captura, depois os efeitos (applyScene em nano.js).
   const extra = scene => {
     const t = extraTargets(list, bx, scene);
     ['cap', 'cab'].forEach((key, which) => {
-      if (t[key] === -1 && !nano.canPlace(which, -1)) { delete t[key]; toast(`${which ? 'O Cab/IR' : 'A captura'} da Library não está mais neste preset: ${which ? 'o cab' : 'a captura'} ficou como estava`, 5000); }
+      if (t[key] === -1 && !nano.canPlace(which, -1)) { delete t[key]; if (!quiet) toast(`${which ? 'O Cab/IR' : 'A captura'} da Library não está mais neste preset: ${which ? 'o cab' : 'a captura'} ficou como estava`, 5000); }
       const was = scene?.[key + 'n'], is = t[key] > 0 && scene?.[key] === t[key] ? placeName(which, t[key]) : '';
-      if (was && is && was !== is) toast(`Atenção: ${which ? 'o cab do' : 'a captura do lugar'} ${placeTag(which, t[key])} agora é "${is}" (a cena foi gravada com "${was}")`, 6000);
+      if (was && is && was !== is && !quiet) toast(`Atenção: ${which ? 'o cab do' : 'a captura do lugar'} ${placeTag(which, t[key])} agora é "${is}" (a cena foi gravada com "${was}")`, 6000);
     });
     return { blocks: [t.cap, t.cab], amp: t.amp };
   };
   if (pos === 0) {
     const base = baseFx();
     // Só com mensagens se a página sabe o padrão inteiro: os efeitos ligados e o gravado de tudo o que as cenas mexem.
-    if (base && baseComplete(list, values, st.fxType) && extraComplete(list, bx)) { scenePos = 0; nano.applyScene(base, sceneTargets(list, values, null, st.fxType), extra(null)); }
-    else { // senão o padrão é o que a Nano tem gravado: recarrega o preset
-      scenePos = -1; nano.reloadPreset();
-      toast('Preset recarregado: voltou ao que está gravado na Nano');
-    }
-  } else if (list[pos - 1]) { scenePos = pos; nano.applyScene(list[pos - 1].on, sceneTargets(list, values, list[pos - 1].fx, st.fxType), extra(list[pos - 1])); }
-  else return;
+    return base && baseComplete(list, values, st.fxType) && extraComplete(list, bx) ? { on: base, targets: sceneTargets(list, values, null, st.fxType), extra: extra(null) } : null;
+  }
+  const sc = list[pos - 1];
+  return sc ? { on: sc.on, targets: sceneTargets(list, values, sc.fx, st.fxType), extra: extra(sc) } : null;
+}
+// Vai para o padrão do preset (0) ou para uma cena (1..N). Se a cena tem tempo de passagem, os valores deslizam
+// até lá (Morph, abaixo); senão entra de uma vez.
+function goScene(pos) {
+  if (!nanoReady()) return toast('Nano não conectada');
+  const list = sceneList(), st = nanoState();
+  if (!st.fxOn || nano.fxStale) return;
+  if (pos !== 0 && !list[pos - 1]) return;
+  // Em passagem: escolher de novo a cena de chegada faz chegar já; outra escolha parte de onde a passagem estava.
+  const from = morph ? morph.to : scenePosNow();
+  if (morph) { const same = morph.to === pos; morphStop(same); if (same) return render(); }
+  pedal = null;
+  const job = sceneJob(pos);
+  if (job) { scenePos = pos; if (!morphStart(from, pos, job)) nano.applyScene(job.on, job.targets, job.extra); }
+  else { // o padrão é o que a Nano tem gravado: recarrega o preset
+    scenePos = -1; nano.reloadPreset();
+    toast('Preset recarregado: voltou ao que está gravado na Nano');
+  }
   scenePreset = st.preset;
   render();
 }
+
+// ---------- Morph: passagem gradual entre cenas ----------
+// Proposta desta página (a "função surpresa", 18/12/2026). Cada cena pode ter um tempo para chegar e outro para
+// sair (segundos ou compassos no BPM da Nano): pisou, e os valores que a cena guarda deslizam até os dela, em vez de
+// pular. Com o pedal de expressão do Chocolate (Ajustes), o pé faz a passagem: calcanhar = padrão, ponta = cena 1.
+// A conta e as regras estão em js/morph.js; aqui, o relógio e as mensagens. Nada novo vai para a Nano: são os
+// mesmos valores das cenas, aos poucos, e a chegada é a cena aplicada como sempre (applyScene confirma tudo).
+const MORPH_TICK = 50;  // de quanto em quanto tempo a passagem olha o relógio (só manda com a fila de escrita livre)
+let morph = null;       // passagem em curso: { preset, to, plan, last, t0, ms, job, x, timer }
+function morphStart(from, to, job) {
+  const st = nanoState(), ms = glideMs(glideCode(sceneList(), from, to), st.tempo);
+  if (!ms) return false;
+  const cap = job.extra.blocks?.[0];
+  const plan = glidePlan({ nowOn: st.fxOn, targetOn: job.on, types: st.fxType, targets: job.targets, fromOf: (slot, index) => nano.knownValue(slot, index),
+    amp: st.amp, ampTargets: job.extra.amp, blocksChange: Number.isInteger(cap) && cap !== nano.blockPlaces()[0] });
+  if (!plan.lanes.length) return false; // nada que deslize nesta troca: entra de uma vez
+  nano.setFx(plan.first);               // liga já o que a cena liga; o que ela desliga fica para a chegada
+  morph = { preset: st.preset, to, plan, last: [], t0: performance.now(), ms, job, x: 0, timer: setInterval(morphTick, MORPH_TICK) };
+  renderMorph();
+  return true;
+}
+function morphTick() {
+  const m = morph, st = nanoState();
+  if (!m) return;
+  if (!nanoReady() || !st?.fxOn || nano.fxStale || st.preset !== m.preset) { morphStop(false); return render(); }
+  m.x = Math.min(1, (performance.now() - m.t0) / m.ms);
+  if (m.x >= 1) { morphStop(true); return render(); }
+  if (nano.backlog <= 1) { const out = glideAt(m.plan, m.x, m.last); nano.glideStep(out.fx, out.amp); }
+  renderMorph();
+}
+// Acaba a passagem: chegando (a cena inteira é aplicada, com o que troca de uma vez) ou parando onde está.
+function morphStop(arrive) {
+  const m = morph;
+  if (!m) return;
+  morph = null; clearInterval(m.timer);
+  if (arrive && nanoReady() && nanoState()?.preset === m.preset && !nano.fxStale) nano.applyScene(m.job.on, m.job.targets, m.job.extra);
+  renderMorph();
+}
+// Pedal de expressão: a posição do pedal é o ponto da passagem entre o padrão (calcanhar) e a cena 1 (ponta).
+// Nas pontas vale a posição inteira (o padrão ou a cena, com captura e cab); no meio, só o que desliza.
+const PEDAL_END = 0.03, PEDAL_MS = 60; // folga nas pontas do curso; intervalo mínimo entre dois pontos mandados
+let pedal = null;       // { preset, key, plan, last, jobs, x, mid, sent, timer }
+function pedalMove(v) {
+  if (!prefs.expMorph) { if (!pedalMove.told && !localStorage.getItem('expHint')) { pedalMove.told = true; localStorage.setItem('expHint', '1'); toast('Pedal de expressão chegando. Nos Ajustes, em Chocolate, ele pode fazer a passagem do padrão à cena 1', 7000); } return; }
+  const st = nanoState();
+  if (!nanoReady() || !hasPreset() || !st.fxOn || nano.fxStale || !sceneList().length) return;
+  const jobs = [sceneJob(0, true), sceneJob(1, true)];
+  if (!jobs[0] || !jobs[1]) { if (pedalMove.why !== st.preset) { pedalMove.why = st.preset; toast('Pedal: a página ainda não conhece o padrão deste preset. Carregue o preset de novo, sem alterações', 6000); } return; }
+  const from = new Map(jobs[0].targets.map(it => [it.slot + ':' + it.index, it.value]));
+  const amp = st.amp ? st.amp.map((raw, k) => jobs[0].extra.amp[k] ?? raw) : null, caps = [jobs[0].extra.blocks[0], jobs[1].extra.blocks[0]];
+  const plan = glidePlan({ nowOn: jobs[0].on, targetOn: jobs[1].on, types: st.fxType, targets: jobs[1].targets, fromOf: (slot, index) => from.get(slot + ':' + index),
+    amp, ampTargets: jobs[1].extra.amp, blocksChange: Number.isInteger(caps[1]) && caps[0] !== caps[1] });
+  const key = st.preset + JSON.stringify(plan);
+  if (!pedal || pedal.key !== key) { clearTimeout(pedal?.timer); pedal = { preset: st.preset, key, plan, last: [], jobs, x: 0, mid: false, sent: 0, timer: null }; }
+  pedal.jobs = jobs; pedal.x = v / 127;
+  if (morph) morphStop(false); // o pé no pedal manda
+  pedalPump();
+}
+function pedalPump() {
+  const p = pedal, st = nanoState();
+  if (!p || p.timer) return;
+  if (!nanoReady() || !st?.fxOn || nano.fxStale || st.preset !== p.preset) { pedal = null; return renderMorph(); }
+  const wait = p.sent + PEDAL_MS - performance.now();
+  if (wait > 0 || nano.backlog > 1) { p.timer = setTimeout(() => { p.timer = null; pedalPump(); }, Math.max(wait, 30)); return; }
+  p.sent = performance.now();
+  const end = p.x <= PEDAL_END ? 0 : p.x >= 1 - PEDAL_END ? 1 : -1;
+  if (end >= 0) { // ponta do curso: a posição inteira
+    const job = p.jobs[end];
+    if (p.mid || scenePosNow() !== end) nano.applyScene(job.on, job.targets, job.extra);
+    p.mid = false; p.last = []; scenePos = end; scenePreset = st.preset;
+  } else {
+    p.mid = true;
+    nano.setFx(p.plan.first); // no meio do curso ficam ligados os efeitos das duas pontas
+    const out = glideAt(p.plan, p.x, p.last, true);
+    nano.glideStep(out.fx, out.amp);
+  }
+  render();
+}
+// A passagem na tela: um fio que cresce no alto da tela e, ao lado do EDITADO, para onde ela vai.
+function renderMorph() {
+  const st = nanoState(), list = hasPreset() ? sceneList() : [];
+  const mid = !!pedal?.mid && pedal.preset === st?.preset, x = morph ? morph.x : mid ? pedal.x : 0;
+  const bar = $('morphBar'), pill = $('morphPill');
+  bar.hidden = !morph && !mid;
+  bar.firstElementChild.style.width = (x * 100).toFixed(1) + '%';
+  const name = pos => (pos > 0 ? list[pos - 1]?.name || `Cena ${pos}` : 'Padrão');
+  const text = morph ? `→ ${name(morph.to)} · ${Math.max(0, (1 - morph.x) * morph.ms / 1000).toFixed(1).replace('.', ',')} s`.toUpperCase()
+    : mid ? `PEDAL ${Math.round(x * 100)}% → ${name(1)}`.toUpperCase() : '';
+  pill.hidden = !text;
+  if (pill.textContent !== text) pill.textContent = text;
+}
+
 // A volta: padrão → cena 1 → … → última cena → padrão.
 function stepScene(dir) {
   if (!nanoReady()) return toast('Nano não conectada');
   const list = sceneList();
   if (!list.length) return toast('Este preset não tem cenas. Para criar: tela Efeitos, ＋ CENA');
+  if (morph) { morphStop(true); return render(); } // em passagem: pisar de novo chega já à cena
   const cur = scenePosNow(), n = list.length + 1;
   goScene(cur < 0 ? (dir > 0 ? 1 : 0) : (cur + dir + n) % n);
 }
 function saveScene() {
   if (!nanoReady() || !hasPreset() || !nanoState().fxOn || nano.fxStale) return toast('Nano não conectada');
+  handsOn(); // grava o preset como está neste instante
   const st = nanoState(), list = sceneList(), name = presetName(st.preset), base = baseFx();
   const now = sceneValuesNow(), count = countFx(now.fx), bx = baseExtra(), extra = sceneExtraNow();
   if (sameScene(base, st.fxOn, st.fxType) && !count && !countExtra(extra).any) return toast('O preset está como no padrão dele. Ligue ou desligue um efeito, mude um valor, a captura ou o cab, e grave a cena');
@@ -430,9 +543,12 @@ function saveScene() {
   toast(`${sceneList()[i].name} gravada em P${String(st.preset).padStart(2, '0')}${sceneWith(count, extra)}`);
   render();
 }
+// Mexer à mão no preset (efeito, valor, captura, salvar, outro preset) para a passagem onde ela está.
+const handsOn = () => { morphStop(false); pedal = null; };
 function toggleFx(slot) {
   if (!nanoReady()) return toast('Nano não conectada');
   if (!nanoState().fxType?.[slot]) return toast(`${SLOT_NAMES[slot]} vazio neste preset`);
+  handsOn();
   nano.toggleFx(slot);
 }
 function browse(dir) {
@@ -474,7 +590,7 @@ function listConfirm() {
   if (!nanoReady()) return toast('Nano não conectada');
   const n = listSel;
   setMode('presets');
-  if (n !== nanoState().preset) nano.setPreset(n); // o que já está carregado fica como está (não joga fora o que não foi gravado)
+  if (n !== nanoState().preset) { handsOn(); nano.setPreset(n); } // o que já está carregado fica como está (não joga fora o que não foi gravado)
 }
 function renderList(has) {
   if (mode !== 'list') return;
@@ -535,6 +651,7 @@ function blockConfirm() {
   if (!row) return;
   if (row.current) return toast(`${BLOCK_NAMES[blockSide]}: já é o que está em uso`);
   if (row.kind === 'place' && !row.name) return toast('Lugar vazio');
+  handsOn();
   const ok = row.kind === 'lib' ? nano.blockLibrary(blockSide) : row.kind === 'off' ? nano.selectBlock(blockSide, 0) : row.kind === 'place' && nano.selectBlock(blockSide, row.place);
   if (!ok) toast('Não deu para trocar agora. Espere a Nano sincronizar');
 }
@@ -578,6 +695,7 @@ const SAVE_WHY = { sync: 'Espere a Nano sincronizar e tente de novo', clean: 'Na
 let saveHold = null;
 function saveNow() {
   if (!nanoReady()) return toast('Nano não conectada');
+  if (morph) morphStop(true); // salvar no meio de uma passagem grava a cena de chegada, não um ponto do caminho
   const why = nano.savePreset();
   if (why && why !== 'busy') toast(SAVE_WHY[why], 4000);
   render();
@@ -596,6 +714,7 @@ function saveResult(ok) {
 }
 function cancelEdits() {
   if (!nanoReady() || !nanoState().dirty) return;
+  handsOn();
   if (nano.reloadPreset()) toast('Alterações descartadas: preset recarregado');
 }
 function renderSave(has) {
@@ -693,6 +812,7 @@ function editStep(dir) {
   if (!nanoReady()) return toast('Nano não conectada');
   const it = editCurrent(), st = nanoState();
   if (!it) return;
+  handsOn();
   if (it.kind === 'model') return openPick();
   if (it.kind === 'power') { if (!!st.fxOn?.[it.slot] !== dir > 0) toggleFx(it.slot); return; }
   if (it.kind === 'amp') {
@@ -748,6 +868,7 @@ function pickConfirm() {
   const type = SLOT_MODELS[fxSlot][pickSel];
   setMode('fxedit');
   if (type === nanoState().fxType?.[fxSlot]) return; // o mesmo: nada a trocar
+  handsOn();
   if (nano.setFxModel(fxSlot, type)) fxSel = null; // os parâmetros são outros: volta ao primeiro
   else toast('A Nano não está pronta para trocar o efeito');
   render();
@@ -864,6 +985,7 @@ function showLoad(song) {
   if (!nanoReady() || !hasPreset()) return;
   const link = showLink(song);
   if (!link || link === nanoState().preset) return;
+  handsOn();
   showSent = link;
   nano.setPreset(link);
 }
@@ -998,8 +1120,9 @@ function renderShow(has) {
 
   // Cenas do preset da música, quando é ele que está na Nano.
   const list = has && link && st.preset === link ? sceneList() : [], cur = list.length ? scenePosNow() : -1;
-  const chips = (list.length ? `<button class="scene${cur === 0 ? ' on' : ''}" data-scene="0">PADRÃO</button>` : '')
-    + list.map((sc, i) => `<button class="scene${i + 1 === cur ? ' on' : ''}" data-scene="${i + 1}"><small>${i + 1}</small>${esc(sc.name)}</button>`).join('');
+  const go = morph ? ' go' : '';
+  const chips = (list.length ? `<button class="scene${cur === 0 ? ' on' + go : ''}" data-scene="0">PADRÃO</button>` : '')
+    + list.map((sc, i) => `<button class="scene${i + 1 === cur ? ' on' + go : ''}" data-scene="${i + 1}"><small>${i + 1}</small>${esc(sc.name)}</button>`).join('');
   if ($('shScenes').dataset.html !== chips) $('shScenes').innerHTML = $('shScenes').dataset.html = chips;
 
   // A cifra. Só monta de novo quando muda a música, a letra ou o tamanho da tela.
@@ -1199,6 +1322,7 @@ function render() {
   $('capture').textContent = has ? blockLabel(st, 0) : '—';
   $('cab').textContent = has ? blockLabel(st, 1) : '—';
   renderScenes(has);
+  renderMorph();
   // tempo, sempre na barra de cima: o que a Nano informou (inteiro, como no Tap)
   const bpm = has ? st.tempo : 0, dot = $('bpmChip').firstElementChild, beat = bpm ? (60 / bpm).toFixed(3) + 's' : '';
   if ($('bpmNow').textContent !== (bpm ? String(Math.round(bpm)) : '—')) $('bpmNow').textContent = bpm ? String(Math.round(bpm)) : '—';
@@ -1231,8 +1355,9 @@ function renderScenes(has) {
   const show = has && (mode === 'stomp' || (mode === 'presets' && list.length > 0));
   if (strip.hidden === show) { strip.hidden = !show; fitName(); }
   if (!show) return;
-  const html = (list.length ? `<button class="scene${cur === 0 ? ' on' : ''}" data-scene="0">PADRÃO</button>` : '')
-    + list.map((sc, i) => `<button class="scene${i + 1 === cur ? ' on' : ''}" data-scene="${i + 1}"><small>${i + 1}</small>${esc(sc.name)}</button>`).join('')
+  const go = morph ? ' go' : ''; // em passagem: a cena de chegada pisca
+  const html = (list.length ? `<button class="scene${cur === 0 ? ' on' + go : ''}" data-scene="0">PADRÃO</button>` : '')
+    + list.map((sc, i) => `<button class="scene${i + 1 === cur ? ' on' + go : ''}" data-scene="${i + 1}"><small>${i + 1}</small>${esc(sc.name)}</button>`).join('')
     + (mode === 'stomp' && list.length < MAX_SCENES ? '<button class="scene tool" data-scene="new">＋ CENA</button>' : '')
     + (list.length ? '<button class="scene tool" data-scene="edit">EDITAR</button>' : '');
   if (strip.dataset.html !== html) { strip.innerHTML = strip.dataset.html = html; }
@@ -1319,7 +1444,7 @@ function renderPedals(has) {
 // Um quadradinho por cena no botão do preset (pedido do Jota, 18/12/2026), na ordem em que a pisada anda: o
 // primeiro é o preset como gravado (P), depois as cenas 1, 2, 3… O aceso é onde o preset está agora; nenhum aceso
 // = preset que não é o carregado, ou mexido de um jeito que não bate com nenhuma cena.
-const sceneSquares = (count, cur) => '<span class="scs">' + Array.from({ length: count + 1 }, (_, k) => `<i class="${k ? '' : 'base'}${k === cur ? ' on' : ''}">${k || 'P'}</i>`).join('') + '</span>';
+const sceneSquares = (count, cur) => '<span class="scs">' + Array.from({ length: count + 1 }, (_, k) => `<i class="${k ? '' : 'base'}${k === cur ? ' on' + (morph ? ' go' : '') : ''}">${k || 'P'}</i>`).join('') + '</span>';
 
 // Toque e segurar com o dedo num elemento da tela (pedal, bloco da cadeia de sinal), como num botão do pé: o toque
 // vale ao tirar o dedo; ficando o tempo de "segurar", vale o segurar e o toque não acontece. Por eventos de
@@ -1355,6 +1480,7 @@ function toggleBlock(which) {
   if (!nanoReady()) return toast('Nano não conectada');
   const st = nanoState(), b = st.blocks?.[which], name = BLOCK_NAMES[which];
   if (!b || !st.blocksLoaded) return toast('A Nano ainda não mandou as listas de captura e de cab');
+  handsOn();
   if (b.outside || b.slot) { // em uso: desliga, se der para religar depois
     if (b.outside && !(b.fromLibrary && b.library)) return toast(`${name}: não sei de onde veio, então não saberia religar. Segure o dedo para escolher outro`, 5000);
     if (!nano.selectBlock(which, 0)) toast('Não deu para desligar agora. Espere a Nano sincronizar');
@@ -1433,7 +1559,7 @@ function renderSwitches(has) {
     } else if (mode === 'show') {
       const songs = showSongs(), at = songs.indexOf(showSong(songs)), count = has ? sceneList().length : 0, cur = count ? scenePosNow() : -1;
       label = ['▲ SOBE', '▼ DESCE', 'CENA', 'PRÓXIMA ▸'][i];
-      sub = i === 2 ? (!count ? 'SEM CENAS' : cur > 0 ? sceneList()[cur - 1].name.toUpperCase() : cur === 0 ? 'PADRÃO' : '')
+      sub = i === 2 ? (!count ? 'SEM CENAS' : (morph ? '→ ' : '') + (cur > 0 ? sceneList()[cur - 1].name.toUpperCase() : cur === 0 ? 'PADRÃO' : ''))
         : i === 3 ? (songs[at + 1]?.title || 'FIM DO REPERTÓRIO').toUpperCase() : i === 1 && showAuto.running ? 'ROLANDO SOZINHA' : '';
       if (i === 2 && count) squares = sceneSquares(count, cur);
       active = (i === 2 && cur > 0) || (i === 1 && showAuto.running);
@@ -1541,6 +1667,9 @@ function buildSettings() {
   const hold = $('holdMs');
   const showHold = () => { $('holdMsV').textContent = `${prefs.holdMs} ms · 2× = ${prefs.holdMs * 2} ms`; };
   hold.value = prefs.holdMs; showHold();
+  const exp = $('sExp');
+  exp.value = prefs.expMorph ? '1' : '0';
+  exp.addEventListener('change', () => { prefs.expMorph = exp.value === '1'; localStorage.setItem('expMorph', exp.value); pedal = null; exp.blur(); render(); });
   hold.addEventListener('input', () => { prefs.holdMs = fs.holdMs = Number(hold.value); showHold(); localStorage.setItem('holdMs', hold.value); render(); });
   buildMap();
   buildThemes();
@@ -1570,6 +1699,7 @@ function mapHelp() {
     + '<b>Captura e Cab/IR</b> · botão 1: sobe · botão 2: desce (segurar repete) · botão 3: troca de lista · botão 4: carrega o escolhido · segurar 2× no botão 4: Presets<br>'
     + '<b>Lista de presets</b> · botão 1: sobe · botão 2: desce (segurar repete) · botão 3: cancela · botão 4: confirma e carrega<br>'
     + '<b>Tap / Tempo</b> · botão 1: −1 BPM · botão 2: +1 BPM (segurar repete) · botão 3: pisar no tempo da música · botão 4: sai para Presets<br>'
+    + '<b>Morph</b> · na tela das cenas (EDITAR), cada cena pode ter um tempo para chegar e outro para sair: os valores deslizam até lá · pisar de novo durante a passagem chega na hora<br>'
     + '<b>Violeta</b> · botão 1: cifra sobe (segurar: música anterior; segurar 2×: Presets) · botão 2: cifra desce (três pisadas no ritmo ligam a rolagem automática; segurar: liga ou pausa) · botão 3: cena · botão 4: próxima música (segurar: afinador)';
 }
 function showSettings() { $('settings').hidden = false; renderSettings(); checkVersion(); }
@@ -1594,6 +1724,7 @@ function extraTags(sc) {
     ...['cap', 'cab'].map((key, which) => (c[key] ? `${which ? 'Cab' : 'Captura'} ${placeTag(which, sc[key])}${sc[key + 'n'] ? ' · ' + sc[key + 'n'] : ''}` : ''))]
     .filter(Boolean).map(t => `<i class="on">${esc(t)}</i>`).join('');
 }
+const glideOptions = code => GLIDES.map(([id, , text]) => `<option value="${id}"${id === (code || '') ? ' selected' : ''}>${text}</option>`).join('');
 function openScenes() { $('sceneSheet').hidden = false; $('sceneSheet').dataset.html = ''; renderSceneSheet(); }
 // Tela das cenas (refeita a pedido do Jota, 18/12/2026: "uma lista horizontal", "limitar a 3 cenas"): quatro cartões
 // lado a lado, na ordem em que a pisada anda: o padrão do preset e os três lugares de cena. Cada cartão mostra a
@@ -1620,6 +1751,7 @@ function renderSceneSheet() {
     return `<div class="scard${i + 1 === cur ? ' on' : ''}" data-i="${i}"><div class="sc-h"><span class="sc-n">${i + 1}</span><input value="${esc(sc.name)}" maxlength="24" aria-label="Nome da cena" enterkeyhint="done"></div>`
       + mini(sc.on, blocks) + `<p class="sc-fx">${esc(names(sc.on))}</p>`
       + `<span class="tags">${vals}${extraTags(sc)}</span>`
+      + `<div class="sc-g"><label>CHEGA<select data-act="gin" aria-label="Em quanto tempo a cena chega">${glideOptions(sc.gin)}</select></label><label>SAI<select data-act="gout" aria-label="Em quanto tempo a cena sai, de volta ao padrão">${glideOptions(sc.gout)}</select></label></div>`
       + `<div class="sc-b"><button class="btn" data-act="update">REGRAVAR COM O DE AGORA</button>`
       + `<div class="sc-row"><button class="btn ghost" data-act="up"${i ? '' : ' disabled'} aria-label="Mais cedo na ordem">◂</button><button class="btn ghost" data-act="down"${i < list.length - 1 ? '' : ' disabled'} aria-label="Mais tarde na ordem">▸</button><button class="btn ghost" data-act="del">APAGAR</button></div>`
       + `${i + 1 === cur ? '<span class="sc-use">EM USO</span>' : '<button class="btn primary" data-act="apply">USAR</button>'}</div></div>`;
@@ -1632,7 +1764,7 @@ function renderSceneSheet() {
       + list.map(card).join('') + Array.from({ length: Math.max(0, MAX_SCENES - list.length) }, (_, k) => free(list.length + k)).join('');
   const now = !has ? '' : `<span class="k">AGORA</span>${mini(st.fxOn, st.blocks?.map(b => (b ? b.outside || b.slot > 0 : null)) || [null, null])}<span class="v">${cur === 0 ? 'igual ao <b>Padrão</b>' : cur > 0 ? `igual à <b>${esc(list[cur - 1].name)}</b>` : 'diferente do padrão e das cenas: <b>ainda não gravado</b>'}</span>`;
   // Não redesenha com o teclado aberto num nome: o campo perderia o que está sendo escrito.
-  if (sheet.dataset.html !== html + now && !sheet.contains(document.activeElement?.tagName === 'INPUT' ? document.activeElement : null)) {
+  if (sheet.dataset.html !== html + now && !sheet.contains(['INPUT', 'SELECT'].includes(document.activeElement?.tagName) ? document.activeElement : null)) {
     const box = $('sceneList');
     box.innerHTML = html; box.classList.toggle('many', list.length > MAX_SCENES); $('sceneNow').innerHTML = now; sheet.dataset.html = html + now;
   }
@@ -1646,7 +1778,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 39; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 40; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;
@@ -1704,6 +1836,7 @@ function barStart(it) { // de onde o arrasto parte; null = ainda não dá para m
 function barApply(d) { // d.dy = quanto o dedo subiu desde o começo do arrasto. Devolve false se a barra já não existe.
   const it = editItems().find(x => x.id === d.it.id), st = nanoState();
   if (!it || it.off || it.kind !== d.it.kind || it.param !== d.it.param || mode !== d.mode || !nanoReady()) return false;
+  handsOn();
   const frac = d.dy / d.h;
   if (it.kind === 'power') { // para cima liga, para baixo desliga
     const on = frac > .15 ? true : frac < -.15 ? false : null;
@@ -1897,8 +2030,17 @@ $('sceneList').addEventListener('click', e => {
 });
 $('sceneList').addEventListener('change', e => {
   const row = e.target.closest('.scard');
-  if (!row || e.target.tagName !== 'INPUT' || !hasPreset()) return;
+  if (!row || !hasPreset()) return;
   const st = nanoState();
+  if (e.target.tagName === 'SELECT') { // tempo de passagem da cena (Morph)
+    const which = e.target.dataset.act === 'gout' ? 'out' : 'in', i = Number(row.dataset.i);
+    if (scenes.setGlide(st.preset, presetName(st.preset), i, which, e.target.value) && e.target.value) {
+      toast(which === 'in' ? `${sceneList()[i].name} passa a chegar em ${glideName(e.target.value)}: os valores deslizam até os dela` : `Sair da ${sceneList()[i].name} para o padrão leva ${glideName(e.target.value)}`, 4200);
+    }
+    e.target.blur(); $('sceneSheet').dataset.html = '';
+    return render();
+  }
+  if (e.target.tagName !== 'INPUT') return;
   if (!scenes.rename(st.preset, presetName(st.preset), Number(row.dataset.i), e.target.value)) e.target.value = sceneList()[row.dataset.i]?.name || '';
   e.target.blur();
   render();
@@ -1947,6 +2089,9 @@ if (demoAsked) startDemo();
 
 // Ao recarregar ou fechar, solta os aparelhos: sem isso o navegador do iPad pode ficar com a conexão da página velha.
 addEventListener('pagehide', () => { for (const d of [nano?.device, choc.device]) try { d?.gatt?.disconnect(); } catch { /* já caiu */ } });
+
+// Só no computador de quem desenvolve (python3 -m http.server): acesso aos aparelhos para os roteiros de conferência.
+if (location.hostname === 'localhost') globalThis.nanoStageDev = { choc, fs, get nano() { return nano; } };
 
 buildSettings();
 if (showKeyFromLink() || localStorage.getItem('mode.last') === 'show') setMode('show');

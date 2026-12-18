@@ -235,6 +235,14 @@ export class Scenes {
     this.save();
     return true;
   }
+  // Passagem gradual (js/morph.js): em quanto tempo a cena chega (`gin`) e sai para o padrão (`gout`). '' = na hora.
+  setGlide(preset, name, i, which, code) {
+    const s = this.list(preset, name)[i], key = which === 'out' ? 'gout' : 'gin';
+    if (!s || typeof code !== 'string' || !/^(|\d{1,2}[sc])$/.test(code)) return false;
+    if (code) s[key] = code; else delete s[key];
+    this.save();
+    return true;
+  }
   rename(preset, name, i, label) {
     const s = this.list(preset, name)[i];
     if (!s || !label.trim()) return false;

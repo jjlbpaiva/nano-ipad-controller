@@ -200,6 +200,33 @@ da captura (abaixo).
 - Trocar de cena deixa o preset como EDITADO na Nano (é o que ela faz quando um efeito é ligado ou desligado).
 - A conferir na Nano de verdade: vários liga/desliga seguidos (um por posição que muda) e o tempo que a troca leva.
 
+## Morph (passagem gradual entre cenas)
+
+Proposta desta página (a "função surpresa" que o Jota pediu em 18/12/2026; a Nano não tem isso). Em vez de a cena
+entrar de uma vez, os valores que ela guarda **deslizam** até os dela: o Mix e o Feedback do delay crescendo num
+compasso antes do refrão, o Gain subindo para o solo, o reverb abrindo aos poucos.
+
+- Na tela das cenas (EDITAR), cada cena tem **CHEGA** (em quanto tempo ela entra) e **SAI** (em quanto tempo volta
+  ao padrão): na hora, 1, 2, 4 ou 8 s, ou 1, 2 ou 4 compassos. O compasso é de 4 tempos, no BPM que a Nano informa
+  (sem o tempo dela, 120 BPM). De uma cena para outra vale o CHEGA da cena de destino.
+- Durante a passagem: um fio cresce no alto da tela, ao lado do EDITADO aparece para onde ela vai e quanto falta, e
+  a cena de chegada pisca. **Pisar de novo chega na hora.** Escolher outra cena parte de onde a passagem estava.
+  Mexer à mão (efeito, valor, captura, outro preset) para a passagem onde ela está.
+- **O que desliza**: parâmetros de girar dos efeitos e os botões da captura (Gain, Level, Bass, Mid, Treble).
+  **O que troca de uma vez**: efeito que a cena liga entra no começo, partindo do valor gravado dele; efeito que a
+  cena desliga volta ao valor gravado e sai na chegada; lista de opções (Sync, Mode…), captura e Cab/IR trocam na
+  chegada. Se a passagem troca a captura, os botões dela não deslizam. Valor de partida que a página não conhece
+  entra na chegada.
+- **Pedal de expressão** (Ajustes > Chocolate, desligado de fábrica): com um pedal ligado no Chocolate, o pé faz a
+  passagem. Calcanhar = padrão do preset, ponta = cena 1; no meio, os valores acompanham o pedal. Nas pontas vale a
+  posição inteira (com captura e cab). Por Bluetooth a Nano não tem mensagem de expressão; aqui é a página que
+  manda os valores, vários de uma vez.
+- Nenhuma mensagem nova para a Nano: são os mesmos valores das cenas (mensagens 99 e 26), mandados aos poucos, uma
+  escrita por vez; a chegada é a cena aplicada como sempre, com a releitura que confirma. O ponto seguinte só sai
+  com a fila de escrita livre, então quanto mais valores deslizam juntos, maiores os degraus.
+- Regras em `js/morph.js`, com testes. **Não testado na Nano nem no iPad**: a conferir se a passagem soa lisa ou em
+  degraus, quantas mensagens por segundo o Bluetooth do iPad leva, e o que o pedal de expressão do Chocolate manda.
+
 ## Edição Rápida
 Para pequenos ajustes no palco (pedido do Jota, 17/12/2026), no molde do Quick Edit do app do Mac.
 - Entrar: **segurar** o botão 3 em Presets ou tocar em EDIÇÃO na barra de cima. Sair: **segurar 2×** no botão 1
@@ -392,9 +419,9 @@ está na tela veio da Nano) · `ERRO` (sem resposta depois de 3 tentativas) · `
 alteração não gravada na Nano.
 
 ## O que ainda não faz
-- Pedal de expressão: a página mostra a posição que o Chocolate manda, mas **não** repassa à Nano. Por Bluetooth
-  não há mensagem conhecida para mover a expressão da Nano (só por MIDI, CC#1). A conferir: o que o Chocolate do
-  Jota manda (CC, resolução).
+- Pedal de expressão: a página **não** repassa a posição à expressão da Nano. Por Bluetooth não há mensagem
+  conhecida para isso (só por MIDI, CC#1). O que ela faz com o pedal é o Morph (acima), se ligado nos Ajustes.
+  A conferir: o que o Chocolate do Jota manda (CC, resolução).
 - Trazer captura ou IR da biblioteca, volume e EQ da captura, filtros do cab, criar ou renomear preset, ajustes do
   metrônomo.
 - Chocolate por cabo USB-C no iPad: a página precisaria de Web MIDI, que o Bluefy não anuncia (só Web Bluetooth). Por isso, Bluetooth.
@@ -419,6 +446,7 @@ python3 -m http.server   # http://localhost:8000/?demo
 - `js/fx-info.js` — descrição de cada efeito e o aparelho de verdade em que se baseia (lista oficial da Neural).
 - `js/tap.js` — Tap: o tempo medido pelas pisadas.
 - `js/scenes.js` — cenas por preset (localStorage).
+- `js/morph.js` — Morph: tempos, plano da passagem entre cenas e o valor de cada ponto.
 - `js/show.js` + `css/show.css` — modo Violeta: leitura da cifra, música × preset, repertório, pacote cifrado e
   como a cifra cabe na tela. `tools/cifras.mjs` monta o pacote.
 - `js/pedals.js` — ilustrações dos pedais (SVG gerado, por categoria).

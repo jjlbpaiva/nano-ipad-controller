@@ -341,6 +341,44 @@ class NanoBase extends Emitter {
     }
     return out;
   }
+  // O valor de um parâmetro até onde se sabe: o de agora ou, sem ele, o gravado (se o preset foi visto como gravado
+  // nesta ligação e esse valor não foi mexido daqui).
+  knownValue(slot, index) {
+    const cur = this.liveValue(slot, index);
+    return cur === undefined && this.storedKnown && !this.written[slot].has(index) ? this.state.storedParams[slot]?.[index] : cur;
+  }
+  // Escreve um valor (0-1) num efeito LIGADO, sem pedir confirmação (quem chama pede o estado no fim). Só manda se
+  // difere do que a Nano tem, até onde se sabe. Devolve true se mandou.
+  writeParam(slot, index, value) {
+    const st = this.state;
+    if (value === undefined || !(value >= 0 && value <= 1) || !st.fxOn?.[slot] || !st.fxType?.[slot] || this.noStore[slot]) return false;
+    const cur = this.knownValue(slot, index);
+    if (cur !== undefined && Math.abs(cur - value) < 1e-6) return false;
+    if (st.params[slot] && index < st.params[slot].length) st.params[slot][index] = value;
+    this.written[slot].add(index); this.live[slot].set(index, value);
+    this.send(MSG.FxValue, fxParam(slot, index, value));
+    this.lastOwn = Date.now(); st.dirty = true; this.anyTouched = true;
+    return true;
+  }
+  // Um ponto de uma passagem gradual entre cenas (js/morph.js): os valores do instante, sem pedir o estado a cada
+  // um (a chegada, por applyScene, confirma tudo). fx = [{ slot, index, value }], amp = [[botão, 0-255]].
+  // Devolve quantas mensagens saíram.
+  glideStep(fx = [], amp = []) {
+    const st = this.state;
+    if (!this.canEdit || !st.fxOn) return 0;
+    let n = 0;
+    for (const [knob, raw] of amp) {
+      if (!st.amp || !Number.isInteger(raw) || raw < 0 || raw > 255 || st.amp[knob] === raw) continue;
+      st.amp[knob] = raw; st.dirty = true; this.anyTouched = true;
+      this.send(MSG.Value, ampKnob(knob, raw)); n++;
+    }
+    for (const it of fx) if (this.writeParam(it.slot, it.index, it.value)) n++;
+    if (n) { this.lastOwn = Date.now(); this.emit('change'); }
+    return n;
+  }
+  // Quantas escritas ainda esperam a vez (a passagem gradual só manda o ponto seguinte com a fila livre).
+  get backlog() { return 0; }
+
   // Cena com valores: liga/desliga como em `on` e deixa os valores de `list` ([{ slot, index, value, base }]).
   // Nunca escreve em efeito desligado (não testado na Nano; ler de efeito desligado a travou). Por isso a ordem:
   // 1) nos efeitos que vão ser desligados, o valor gravado (base) volta antes de desligar, e assim um efeito
@@ -361,16 +399,7 @@ class NanoBase extends Emitter {
     // Com a captura trocada, os botões vão todos (não se sabe o que a Nano fez com eles) e são conferidos depois.
     for (const [k, raw] of amp) if ((capChanged || st.amp[k] !== raw) && this.setAmp(Number(k), raw)) n++;
     this.wantAmp = capChanged && amp.length ? Object.fromEntries(amp) : null;
-    const write = (slot, index, value) => {
-      if (value === undefined || !(value >= 0 && value <= 1) || !st.fxOn[slot] || !st.fxType?.[slot] || this.noStore[slot]) return;
-      let cur = this.liveValue(slot, index);
-      if (cur === undefined && this.storedKnown && !this.written[slot].has(index)) cur = st.storedParams[slot]?.[index];
-      if (cur !== undefined && Math.abs(cur - value) < 1e-6) return;
-      if (st.params[slot] && index < st.params[slot].length) st.params[slot][index] = value;
-      this.written[slot].add(index); this.live[slot].set(index, value);
-      this.send(MSG.FxValue, fxParam(slot, index, value));
-      this.lastOwn = Date.now(); st.dirty = true; this.anyTouched = true; n++;
-    };
+    const write = (slot, index, value) => { if (this.writeParam(slot, index, value)) n++; };
     for (const it of list) if (st.fxOn[it.slot] && !on[it.slot]) write(it.slot, it.index, it.base);
     n += this.setFx(on); // esquece os valores LIDOS do que acabou de ligar; o que foi mandado daqui (live) continua valendo
     for (const it of list) if (on[it.slot]) write(it.slot, it.index, it.value);
@@ -657,6 +686,7 @@ export class NanoBle extends NanoBase {
     super();
     this.settleMs = settle; this.connectMs = connect; this.writeMs = write;
     this.link = 0; // conta as ligações: cada escrita sabe de qual é
+    this.waiting = 0; // escritas na fila, contando a que está no ar
     this.needsTap = false; // o navegador esqueceu a Nano: só volta escolhendo na lista
     this.device = null; this.char = null; this.rx = new Reassembler();
     this.queue = Promise.resolve(); this.wanted = false; this.searchSince = 0;
@@ -758,6 +788,7 @@ export class NanoBle extends NanoBase {
   }
   send(type, payload) { // uma escrita por vez (a Nano aceita uma por vez)
     const f = frame(type, payload), link = this.link;
+    this.waiting++;
     this.queue = this.queue.then(async () => {
       const c = this.char;
       // Pedido feito numa ligação que já caiu não vai para a seguinte: o estado lido de novo é que vale.
@@ -765,8 +796,9 @@ export class NanoBle extends NanoBase {
       // Com limite de tempo: uma escrita que o navegador nunca responde não pode prender as seguintes para sempre.
       try { await within(c.writeValueWithResponse ? c.writeValueWithResponse(f) : c.writeValue(f), this.writeMs); } // writeValue: Bluefy antigo
       catch (e) { if (e?.timeout) this.emit('note', `escrita do tipo ${type} ${explain(e)}`); /* a queda é tratada em dropped() */ }
-    });
+    }).finally(() => { this.waiting--; });
   }
+  get backlog() { return this.waiting; }
 }
 
 // ---------- Nano simulada (DEMO): dados de mentira, marcados como tal ----------

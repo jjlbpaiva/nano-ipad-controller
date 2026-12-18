@@ -18,6 +18,7 @@
 </head>
 <body>
 <div id="app" class="mode-presets">
+  <div class="morphbar" id="morphBar" hidden><i></i></div>
 
   <header class="top">
     <div class="brand"><span class="logo"></span>NANO<b>STAGE</b></div>
@@ -43,6 +44,7 @@
         <span class="bank" id="bankTag">BANCO --</span>
         <span class="pill edited" id="edited" hidden>EDITADO</span>
         <span class="pill sync" id="syncPill" hidden>SINCRONIZANDO</span>
+        <span class="pill glide" id="morphPill" hidden></span>
       </div>
       <h1 class="pname" id="pname"><span>—</span></h1>
       <div class="scenes" id="sceneStrip" hidden></div>
@@ -128,6 +130,7 @@
             <button class="btn ghost" id="sMapReset">Mapa padrão</button>
           </div>
           <p class="line mono" id="sMidi">Último MIDI: —</p>
+          <label class="pick">Pedal de expressão ligado no Chocolate<select id="sExp"><option value="0">Sem função</option><option value="1">Morph: do padrão (calcanhar) à cena 1 (ponta)</option></select></label>
           <p class="hint">Na lista, escolha <b>FootCtrlPlus</b>. No iPad aparecem todos os aparelhos; se ele não estiver na lista ou não voltar sozinho, <b>desligue e ligue o pedal</b>. Melhor: abra a página e só depois ligue o pedal. Padrão: CC 20 a 23 (modo Manufacturer Control).</p>
         </div>
         <div class="card">
@@ -162,6 +165,7 @@
       <p class="hint">Deixe o preset como você quer e grave num lugar livre. No palco, pisar no preset que já está carregado anda da esquerda para a direita e volta ao começo.</p>
       <div class="scards" id="sceneList"></div>
       <div class="scnow" id="sceneNow"></div>
+      <p class="hint"><b>Morph (passagem gradual):</b> em CHEGA, escolha em quanto tempo a cena entra; em SAI, em quanto tempo ela volta ao padrão. Os valores que a cena guarda deslizam até lá, em segundos ou em compassos no BPM da Nano. Pisar de novo durante a passagem chega na hora. Efeito ligado ou desligado, lista de opções, captura e Cab/IR trocam de uma vez.</p>
       <p class="hint">A cena guarda quais efeitos ficam ligados, os valores que você mudou neles, os botões da captura (Gain, Level…), a captura e o Cab/IR. Fica guardada neste navegador, não na Nano.</p>
     </div>
   </div>
