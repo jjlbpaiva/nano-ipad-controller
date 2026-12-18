@@ -22,7 +22,7 @@ Também dá para tocar nos botões da tela (segurar o dedo = segurar o pé) e us
 
 ### Com o dedo na tela
 Pedido do Jota (18/12/2026): além dos botões do pé, dá para mexer direto na tela.
-- **Barras** (Edição Rápida e editor de efeito): tocar escolhe a barra; **arrastar para cima ou para baixo muda o
+- **Barras** (Param e editor de efeito): tocar escolhe a barra; **arrastar para cima ou para baixo muda o
   valor**. O valor anda com o dedo a partir de onde estava (a altura da barra = o curso inteiro; Gain e Level de um
   em um ponto). Um toque sozinho nunca muda valor (proposta: um esbarrão no palco não vira um salto de volume).
   Lista de opções: uma opção a cada pedaço da barra. "Ligado": para cima liga, para baixo desliga.
@@ -41,7 +41,7 @@ Pedido do Jota (18/12/2026): além dos botões do pé, dá para mexer direto na 
   na demonstração, com toque simulado; falta o iPad e a Nano de verdade.
 
 ## Barra de cima
-Pedidos do Jota (17 e 18/12/2026): à esquerda o nome da página e HOME | EFEITOS | EDIÇÃO | VIOLETA (tocar troca
+Pedidos do Jota (17 e 18/12/2026): à esquerda o nome da página e HOME | EFEITOS | PARAM | VIOLETA (tocar troca
 de tela); à direita o **BPM**, o semáforo da Nano e do Chocolate (palavra só quando há algo a fazer), a hora e a
 engrenagem.
 - A primeira tela chama-se **Home** (pedido do Jota, 18/12/2026; até a versão 40 era "Presets"). No código ela
@@ -57,7 +57,7 @@ Pedido do Jota (18/12/2026): em vez da fileira de nomes, o caminho do som desenh
 **PRE 1 → PRE 2 → captura → Cab/IR → POST 1 → POST 2 → POST 3**. A ordem vem dos nomes das posições na Nano (PRE
 antes da captura, POST depois do cab); a página não lê a ordem da Nano.
 - Bloco aceso = ligado; apagado = o som passa direto por ele; tracejado = posição vazia. As cores são as dos grupos
-  da Edição Rápida (overdrive rosa, modulação verde, delay azul, reverb lilás, captura e cab na cor do visual).
+  do Param (overdrive rosa, modulação verde, delay azul, reverb lilás, captura e cab na cor do visual).
   Cada visual desenha a sua (`css/themes.css`, "CADEIA DE SINAL").
 - Os ícones são desenhos próprios por categoria (`js/pedals.js`), não ícones de produto. A captura é um
   amplificador de guitarra (pedido do Jota, 18/12/2026) e o cab um alto-falante.
@@ -75,11 +75,11 @@ Padrão (mapas do Jota, 18/12/2026):
 
 | Tela | Pisar | Botão 1 | Botão 2 | Botão 3 | Botão 4 |
 |---|---|---|---|---|---|
-| **Home** (bancos de 4, 16 bancos = 64 presets) | carrega o preset do botão; no preset já carregado, alterna entre o padrão dele e as cenas | segurar: banco − · 2×: lista de presets | segurar: banco + · 2×: captura e Cab/IR | segurar: Edição Rápida · 2×: Tap / Tempo | segurar: Efeitos · 2×: afinador |
+| **Home** (bancos de 4, 16 bancos = 64 presets) | carrega o preset do botão; no preset já carregado, alterna entre o padrão dele e as cenas | segurar: banco − · 2×: lista de presets | segurar: banco + · 2×: captura e Cab/IR | segurar: Param · 2×: Tap / Tempo | segurar: afinador · 2×: Efeitos |
 | **Efeitos** | liga/desliga o efeito do botão | segurar: edita o efeito · 2×: alterna PRE 1 / PRE 2 | segurar: edita o efeito | segurar: edita o efeito | segurar: edita o efeito · 2×: Home |
 | **Editor de efeito** (fixo) | 1 e 2 escolhem o item, 3 e 4 mudam | item anterior · 2×: Efeitos | próximo item | valor − · segurar: repete | valor + · segurar: repete |
 | **Troca de efeito** (fixo) | | sobe · segurar: repete | desce · segurar: repete | cancela | confirma e troca |
-| **Edição Rápida** (fixo) | 1 e 2 escolhem o parâmetro, 3 e 4 mudam o valor | parâmetro anterior · 2×: Home | próximo parâmetro | valor − · segurar: repete | valor + · segurar: repete |
+| **Param** (fixo) | 1 e 2 escolhem o parâmetro, 3 e 4 mudam o valor | parâmetro anterior · 2×: Home | próximo parâmetro | valor − · segurar: repete | valor + · segurar: repete |
 | **Captura e Cab/IR** (fixo) | | sobe · segurar: repete | desce · segurar: repete | troca de lista (captura ↔ Cab/IR) | carrega o escolhido · 2×: Home |
 | **Lista de presets** (fixo) | | sobe · segurar: repete | desce · segurar: repete | cancela | confirma e carrega |
 | **Tap / Tempo** (fixo) | | −1 BPM · segurar: repete | +1 BPM · segurar: repete | tap | sai para a Home |
@@ -96,9 +96,12 @@ Padrão (mapas do Jota, 18/12/2026):
   fica aceso: soltar ali dispara a função dele. O último estágio acende inteiro quando a função dele dispara.
   Quando uma função dispara, o botão mostra qual foi.
 - Outras funções que podem ir no segurar ou no 2×: próxima cena, cena anterior, gravar cena nova, ligar/desligar uma
-  posição de efeito, Edição Rápida, Tap, afinador. O mapa escolhido nos Ajustes fica em `fsMap3` (os das versões
+  posição de efeito, Param, Tap, afinador. O mapa escolhido nos Ajustes fica em `fsMap3` (os das versões
   anteriores foram descartados na 18 e na 19, porque o padrão mudou).
-  Tocar em HOME | EFEITOS | EDIÇÃO, na barra de cima, também troca de tela.
+- Botão 4 da Home (pedido do Jota, 18/12/2026, versão 44): **segurar = afinador, segurar 2× = Efeitos** (era o
+  contrário). Um mapa guardado que ainda tinha o botão 4 no padrão antigo passa sozinho ao novo; outra escolha feita
+  nos Ajustes fica como está.
+  Tocar em HOME | EFEITOS | PARAM, na barra de cima, também troca de tela.
 - Banco −/+ só mostra o outro banco; o preset só muda ao pisar. Sem escolher em 6 s, volta ao banco atual.
 - Pisar no preset que já está carregado e não tem cenas não faz nada (recarregar jogaria fora o que não foi gravado).
 
@@ -110,12 +113,12 @@ POST 2 e POST 3.
 - Pisar liga/desliga, **segurar** abre o editor daquele efeito, **segurar 2×** no botão 4 volta à Home. Tocar num
   pedal também liga/desliga, e segurar o dedo nele abre o editor.
 - Os pedais são ilustrações genéricas por categoria, feitas em `js/pedals.js`; não são réplicas de pedais de verdade.
-- Da tela Efeitos não se vai direto à Edição Rápida, ao Tap nem ao afinador com o pé (só pela Home, ou tocando em
-  EDIÇÃO na barra de cima), a não ser que se mude o mapa nos Ajustes.
+- Da tela Efeitos não se vai direto ao Param, ao Tap nem ao afinador com o pé (só pela Home, ou tocando em
+  PARAM na barra de cima), a não ser que se mude o mapa nos Ajustes.
 
 ## Editor de efeito
 Pedido do Jota (18/12/2026): "a edição do efeito deve permitir tudo: trocar o efeito, trocar todos os parâmetros".
-Abre ao segurar o botão de um efeito na tela Efeitos; no molde da Edição Rápida (barras de pé, 1 e 2 andam, 3 e 4
+Abre ao segurar o botão de um efeito na tela Efeitos; no molde do Param (barras de pé, 1 e 2 andam, 3 e 4
 mudam). Segurar 2× no botão 1 volta a Efeitos (proposta).
 - Itens, na ordem: **Trocar efeito** (o pedal), **Ligado**, e depois **todos** os parâmetros do modelo, na ordem em
   que o editor da Nano os mostra (`FX_ORDER`, das tabelas `ORD_*` do `fx_models.c`). Mais de 12 parâmetros: duas
@@ -144,7 +147,7 @@ mudam). Segurar 2× no botão 1 volta a Efeitos (proposta).
   que a tabela não conhece e que já esteja num preset aparece como "Efeito novo" com o número do modelo e um pedal
   cinza: liga e desliga normalmente (também nas cenas), pode ser trocado por outro e o preset pode ser salvo; os
   parâmetros dele não aparecem (a página nunca pede os valores de um modelo que não conhece) e ele fica fora da
-  Edição Rápida. Para ver: `?demo=novo` (número de modelo inventado, só na demonstração).
+  Param. Para ver: `?demo=novo` (número de modelo inventado, só na demonstração).
 
 ## Cenas
 Uma cena guarda quais efeitos do preset ficam ligados, os valores mudados neles, a captura, o Cab/IR e os botões
@@ -168,7 +171,7 @@ da captura (abaixo).
   bate com nenhuma cena. No modo Violeta os quadradinhos ficam no botão CENA, antes do nome da cena. Cada visual
   desenha os seus (`css/themes.css`, "QUADRADINHOS DAS CENAS").
 - **Valores na cena** (pedido do Jota, 18/12/2026): além do liga/desliga, a cena guarda os valores dos efeitos
-  **ligados** que estavam diferentes do preset gravado na hora de gravar a cena (mudados pela Edição Rápida ou pelo
+  **ligados** que estavam diferentes do preset gravado na hora de gravar a cena (mudados pelo Param ou pelo
   editor de efeito; o que não foi mexido fica como no preset). Junto fica o valor gravado de cada um desses
   parâmetros, para o padrão e as outras cenas poderem devolvê-lo. Ao trocar de posição a página manda só o que
   difere do que a Nano tem. Nunca escreve valor em efeito desligado (não foi testado na Nano; ler de efeito desligado
@@ -230,9 +233,12 @@ compasso antes do refrão, o Gain subindo para o solo, o reverb abrindo aos pouc
 - Regras em `js/morph.js`, com testes. **Não testado na Nano nem no iPad**: a conferir se a passagem soa lisa ou em
   degraus, quantas mensagens por segundo o Bluetooth do iPad leva, e o que o pedal de expressão do Chocolate manda.
 
-## Edição Rápida
+## Param (edição rápida)
+A tela chamava-se "Edição" até a versão 43; o Jota achou o nome confuso e pediu **Param** (18/12/2026). No código
+continua sendo o modo `edit`.
+
 Para pequenos ajustes no palco (pedido do Jota, 17/12/2026), no molde do Quick Edit do app do Mac.
-- Entrar: **segurar** o botão 3 na Home ou tocar em EDIÇÃO na barra de cima. Sair: **segurar 2×** no botão 1
+- Entrar: **segurar** o botão 3 na Home ou tocar em PARAM na barra de cima. Sair: **segurar 2×** no botão 1
   (Home). O Jota pensou em passar a saída para o botão 4, mas um botão não consegue repetir ao segurar e ter o
   segurar 2×; ele preferiu deixar no botão 1 (18/12/2026).
 - A tela **lembra a última barra escolhida** (pedido do Jota, 18/12/2026), mesmo depois de trocar de preset ou de
@@ -479,7 +485,7 @@ python3 -m http.server   # http://localhost:8000/?demo
 - `js/chocolate.js` + `js/blemidi.js` — Chocolate por BLE MIDI, mapa e aprendizado dos botões.
 - `js/footswitch.js` — pisar × segurar × segurar 2×, e o botão que repete. Ao soltar, vale a função que o botão
   tinha quando foi pisado, mesmo que a tela tenha mudado com o pé nele.
-- `js/quick.js` — Edição Rápida e editor de efeito: quais barras aparecem, conversão e passo dos valores, opções.
+- `js/quick.js` — Param (edição rápida) e editor de efeito: quais barras aparecem, conversão e passo dos valores, opções.
 - `js/fx-info.js` — descrição de cada efeito e o aparelho de verdade em que se baseia (lista oficial da Neural).
 - `js/tap.js` — Tap: o tempo medido pelas pisadas.
 - `js/scenes.js` — cenas por preset (localStorage).

@@ -24,9 +24,10 @@ const BROWSE_MS = 6000;               // navegando bancos: volta ao banco atual 
 // Presets e Efeitos: mapas do Jota (18/12/2026). Em Efeitos, segurar edita o efeito do botão; 2× no botão 1
 // alterna PRE 1 / PRE 2 e 2× no botão 4 volta a Presets.
 // Segurar 2× no botão 2 de Presets: escolha de captura e Cab/IR (pedido do Jota, 18/12/2026; estava livre).
+// Botão 4 da Home (pedido do Jota, 18/12/2026, versão 44): segurar = afinador, segurar 2× = Efeitos (era o contrário).
 const DEFAULT_MAP = {
-  v: 2,
-  presets: { hold: ['bankDown', 'bankUp', 'edit', 'mode'], extra: ['list', 'blocks', 'tap', 'tuner'] },
+  v: 3,
+  presets: { hold: ['bankDown', 'bankUp', 'edit', 'tuner'], extra: ['list', 'blocks', 'tap', 'mode'] },
   stomp: { hold: ['fxEdit', 'fxEdit', 'fxEdit', 'fxEdit'], extra: ['preSwap', 'none', 'none', 'mode'] },
 };
 const MAP_KEY = 'fsMap3'; // o mapa escolhido nos Ajustes. Número novo: o padrão mudou e escolhas antigas deixam de valer
@@ -174,7 +175,7 @@ const ACTIONS = {
   sceneNext: { name: 'Próxima cena', label: () => 'CENA +', run: () => stepScene(+1) },
   scenePrev: { name: 'Cena anterior', label: () => 'CENA −', run: () => stepScene(-1) },
   sceneSave: { name: 'Gravar cena nova', label: () => 'GRAVAR CENA', run: () => saveScene() },
-  edit: { name: 'Edição Rápida', label: () => 'EDIÇÃO', run: () => setMode('edit') },
+  edit: { name: 'Param', label: () => 'PARAM', run: () => setMode('edit') }, // a Edição Rápida: na tela chama-se Param (pedido do Jota, 18/12/2026)
   list: { name: 'Lista de presets', label: () => 'LISTA', run: () => openList() },
   blocks: { name: 'Captura e Cab/IR', label: () => 'CAPTURA / CAB', run: () => openBlocks() },
   tap: { name: 'Tap / Tempo', label: () => 'TAP', run: () => setMode('tap') },
@@ -187,7 +188,9 @@ try { // o que foi escolhido nos Ajustes; qualquer coisa desconhecida volta ao p
   const saved = JSON.parse(localStorage.getItem(MAP_KEY) || 'null');
   for (const m of ['presets', 'stomp']) for (const k of ['hold', 'extra']) for (let i = 0; i < 4; i++) if (ACTIONS[saved?.[m]?.[k]?.[i]]) prefs.map[m][k][i] = saved[m][k][i];
   // Mapa guardado antes de existir a escolha de captura e cab: o 2× do botão 2 de Presets estava vazio e ganha a função nova.
-  if (saved && saved.v !== 2 && saved.presets?.extra?.[1] === 'none') prefs.map.presets.extra[1] = 'blocks';
+  if (saved && !(saved.v >= 2) && saved.presets?.extra?.[1] === 'none') prefs.map.presets.extra[1] = 'blocks';
+  // Mapa guardado com o botão 4 da Home ainda no padrão antigo (segurar = Efeitos, 2× = afinador): passa ao novo.
+  if (saved && !(saved.v >= 3) && saved.presets?.hold?.[3] === 'mode' && saved.presets?.extra?.[3] === 'tuner') { prefs.map.presets.hold[3] = 'tuner'; prefs.map.presets.extra[3] = 'mode'; }
 } catch { /* fica o padrão */ }
 // Na Edição Rápida os botões são fixos (mapa do Jota, 18/12/2026): 1 = anterior (segurar 2× volta a Presets),
 // 2 = próximo, 3 = diminui, 4 = aumenta (segurar repete). Ele pensou em passar a saída para o botão 4, mas um botão
@@ -1750,7 +1753,7 @@ function mapHelp() {
   $('mapHelp').innerHTML = `<b>Home</b> · pisar: carrega o preset; no preset já carregado, alterna entre o padrão dele e as cenas · ${line('presets')}<br>`
     + `<b>Efeitos</b> · botão 1: PRE 1 ou PRE 2 · botões 2, 3 e 4: POST 1, 2 e 3 · pisar: liga/desliga · ${line('stomp')}<br>`
     + '<b>Editor de efeito</b> · botões 1 e 2: item anterior e próximo · botão 3: − · botão 4: + (segurar repete) · no item do efeito, 3 ou 4 abrem a lista para trocar · segurar 2× no botão 1: Efeitos<br>'
-    + '<b>Edição Rápida</b> · botões 1 e 2: valor anterior e próximo · botão 3: − · botão 4: + (segurar repete) · segurar 2× no botão 1: Home<br>'
+    + '<b>Param</b> · botões 1 e 2: valor anterior e próximo · botão 3: − · botão 4: + (segurar repete) · segurar 2× no botão 1: Home<br>'
     + '<b>Captura e Cab/IR</b> · botão 1: sobe · botão 2: desce (segurar repete) · botão 3: troca de lista · botão 4: carrega o escolhido · segurar 2× no botão 4: Home<br>'
     + '<b>Lista de presets</b> · botão 1: sobe · botão 2: desce (segurar repete) · botão 3: cancela · botão 4: confirma e carrega<br>'
     + '<b>Tap / Tempo</b> · botão 1: −1 BPM · botão 2: +1 BPM (segurar repete) · botão 3: pisar no tempo da música · botão 4: sai para Home<br>'
@@ -1833,7 +1836,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 43; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 44; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;
