@@ -203,7 +203,7 @@ Pedido do Jota (18/12/2026). Segurar 2× no botão 3, em Presets, abre a tela: o
   metrônomo vai como a Nano o informou por último; se ela nunca informou, vai o padrão do aplicativo (desligado, 0 dB,
   4/4, 1/4, Blip). Ou seja: **um Tap daqui pode desligar o metrônomo da Nano** se ele estava ligado.
 - A tela de tempo da Nano é fechada ({ 3: false }) ao sair do Tap ou 5 s depois da última pisada, como na referência.
-- Com tempo **do preset**, o Tap deixa o preset como EDITADO e o tempo se perde ao trocar de preset (não há SAVE). Com
+- Com tempo **do preset**, o Tap deixa o preset como EDITADO e o tempo se perde ao trocar de preset, a não ser que seja salvo. Com
   tempo **global**, fica. Com clock MIDI externo mandando o tempo, a página não manda nada e avisa.
 - **Nunca testado na Nano de verdade** (nem no projeto anterior): a mensagem 145 só foi conferida byte a byte com o C
   de referência. A conferir: se o tempo muda, se o delay com Sync acompanha, o que a Nano faz com a tela de tempo
