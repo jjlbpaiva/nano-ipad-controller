@@ -87,6 +87,13 @@ mudam). Segurar 2× no botão 1 volta a Efeitos (proposta).
   modelo novo entra com os valores padrão dele; voltar ao modelo anterior **não** traz de volta os valores do preset.
 - Fica como EDITADO até salvar ou cancelar (botões da tela, ver "Salvar e cancelar"); trocar de preset joga fora.
 - **Não testado na Nano de verdade por esta página** (só na demonstração e, nos bytes, contra o C de referência).
+- **Atualização da Nano com efeitos novos:** a lista de efeitos é uma tabela fixa da página (a Nano não manda pelo
+  Bluetooth a lista do que ela tem), então um efeito novo só entra na lista com uma versão nova da página
+  (`tools/gen_models.py` a partir da referência atualizada, mais a descrição em `js/fx-info.js`). Até lá, um efeito
+  que a tabela não conhece e que já esteja num preset aparece como "Efeito novo" com o número do modelo e um pedal
+  cinza: liga e desliga normalmente (também nas cenas), pode ser trocado por outro e o preset pode ser salvo; os
+  parâmetros dele não aparecem (a página nunca pede os valores de um modelo que não conhece) e ele fica fora da
+  Edição Rápida. Para ver: `?demo=novo` (número de modelo inventado, só na demonstração).
 
 ## Cenas
 Uma cena guarda quais efeitos do preset ficam ligados (só liga/desliga; não guarda valores dos botões do efeito).

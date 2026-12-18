@@ -641,18 +641,23 @@ const DEMO_CAPTURES = Array.from({ length: CAPTURE_SLOTS }, (_, i) => `DEMO ${['
 const DEMO_CABS = [['DEMO Cab 412', 'Dyn 57/2'], ['DEMO Cab 412', 'Ribbon 121'], ['DEMO Cab 212', 'Cond 414'], ['DEMO Cab 112', 'Dyn 421'], ['DEMO Cab 810', 'Dyn 57/1']];
 const DEMO_LIBRARY = ['DEMO Library Capture', 'DEMO Library IR', 'Ribbon 160'];
 // O preset como "gravado": o que foi salvo na demonstração, ou o de fábrica (inventado a partir do número).
-const demoStored = preset => ({ fxOn: demoFx(preset), fxType: [...DEMO_TYPES], amp: demoAmp(preset), params: demoParams(preset),
+// Um número de modelo que não está na tabela (nem na referência): só na demonstração "?demo=novo", para mostrar
+// como a página trata um efeito que chegou numa atualização da Nano.
+const DEMO_UNKNOWN = 99001;
+const demoStored = (preset, unknown = false) => ({ fxOn: demoFx(preset), fxType: unknown ? DEMO_TYPES.map((t, i) => (i === 2 ? DEMO_UNKNOWN : t)) : [...DEMO_TYPES], amp: demoAmp(preset),
+  params: demoParams(preset).map((v, i) => (unknown && i === 2 ? [] : v)),
   cap: (preset - 1) % CAPTURE_SLOTS + 1, cab: preset === 2 ? LIBRARY_POSITION : (preset - 1) % CAB_SLOTS + 1 });
 const copyStored = x => ({ fxOn: [...x.fxOn], fxType: [...x.fxType], amp: [...x.amp], params: x.params.map(v => [...v]), cap: x.cap, cab: x.cab });
 export class NanoDemo extends NanoBase {
-  constructor() {
+  constructor({ unknown = false } = {}) {
     super();
     this.demo = true;
+    this.unknown = unknown;
     this.saved = new Map(); // presets gravados durante a demonstração (somem ao recarregar a página)
     this.fake = { preset: 1, dirty: false, tempo: 120, ...this.stored(1) };
     this.tunerTimer = null;
   }
-  stored(preset) { return copyStored(this.saved.get(preset) || demoStored(preset)); }
+  stored(preset) { return copyStored(this.saved.get(preset) || demoStored(preset, this.unknown)); }
   start() { this.setStatus('connecting'); setTimeout(() => this.request(true), 300); }
   forget() { clearInterval(this.tunerTimer); clearTimeout(this.replyTimer); this.valuesLost(); this.tempoLost(); this.setStatus('disconnected'); }
   reply(type, payload) { setTimeout(() => this.onMessage(type, Uint8Array.from(payload)), 120 + Math.random() * 120); }
@@ -685,7 +690,7 @@ export class NanoDemo extends NanoBase {
       f.params[slot] = (FX_PARAMS[model] || []).map((x, i) => ((model + i * 23) % 60 + 20) / 100);
       this.touched();
     } else if (type === MSG.FxParamsRequest) {
-      const values = f.params[payload[3]], b = new Uint8Array(values.length * 4);
+      const values = f.params[payload[3]] || [], b = new Uint8Array(values.length * 4);
       values.forEach((v, i) => new DataView(b.buffer).setFloat32(4 * i, v, true));
       this.reply(MSG.FxParamsResponse, [0x08, 6, 0x22, b.length, ...b]);
     }

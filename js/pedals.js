@@ -14,6 +14,7 @@ const CATS = {
   filter: { hue: 52, sat: 70, tag: 'FILTER' },
   pitch: { hue: 322, sat: 55, tag: 'PITCH' },
   util: { hue: 200, sat: 14, tag: 'UTIL' },
+  novo: { hue: 0, sat: 0, tag: 'NOVO' }, // modelo que a tabela desta versão não conhece: pedal neutro
 };
 
 // type: número do modelo; cat: categoria (fx-models.js). Sem modelo (type 0): lugar vazio, tracejado.
@@ -23,12 +24,12 @@ export function pedalSvg(type, cat, prefix = 'p') {
   if (!type) {
     return `<svg viewBox="0 0 120 170" aria-hidden="true"><rect x="12" y="8" width="96" height="154" rx="14" fill="none" stroke="#3a3a40" stroke-width="2" stroke-dasharray="7 7"/></svg>`;
   }
-  const c = CATS[cat] || CATS.util;
+  const c = CATS[cat] || CATS.novo;
   const hue = c.hue + (c.sat ? (type * 37) % 25 - 12 : 0);
   const id = prefix + type;
-  const light = cat === 'wah' ? 24 : 46;
+  const light = cat === 'wah' ? 24 : c === CATS.novo ? 34 : 46;
   const body = `hsl(${hue} ${c.sat}% ${light}%)`, top = `hsl(${hue} ${c.sat}% ${light + 12}%)`, low = `hsl(${hue} ${c.sat}% ${light - 14}%)`;
-  const ink = cat === 'wah' ? '#d8d8d8' : `hsl(${hue} ${c.sat}% 12%)`;
+  const ink = cat === 'wah' || c === CATS.novo ? '#d8d8d8' : `hsl(${hue} ${c.sat}% 12%)`;
   let face = '';
   if (cat === 'wah') { // pedal de balanço: sola de borracha no lugar dos botões
     face = `<rect x="24" y="20" width="72" height="104" rx="8" fill="#0c0c0d" stroke="#3b3b3f" stroke-width="1.5"/>`

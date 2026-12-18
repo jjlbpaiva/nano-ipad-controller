@@ -7,7 +7,7 @@ import { FX_MODELS } from './fx-models.js';
 import { SLOT_NAMES, PRESETS, TEMPO_MIN, TEMPO_MAX } from './protocol.js';
 import { Scenes, MAX_SCENES, sameScene, matchScene } from './scenes.js';
 import { pedalSvg } from './pedals.js';
-import { quickList, effectItems, optionIndex, optionValue, paramText, paramParts, shownValue, stepped, ampPercent, ampStepped } from './quick.js';
+import { quickList, effectItems, optionIndex, optionValue, paramText, paramParts, shownValue, stepped, ampPercent, ampStepped, modelName } from './quick.js';
 import { SLOT_MODELS } from './fx-params.js';
 import { fxInfo, CAT_NAMES } from './fx-info.js';
 import { TapTempo } from './tap.js';
@@ -104,7 +104,8 @@ async function connectNano() {
   } catch (e) { pickFailed('Nano', e); }
 }
 function startDemo() {
-  const d = new NanoDemo();
+  // "?demo=novo": a Nano simulada vem com um efeito que a página não conhece, para ver como a tela se comporta.
+  const d = new NanoDemo({ unknown: new URLSearchParams(location.search).get('demo') === 'novo' });
   attachNano(d);
   d.start();
   hideSettings();
@@ -666,8 +667,9 @@ function renderFxHead(has) {
   $('fxhSlot').textContent = `${SLOT_NAMES[fxSlot]}${has ? ` · P${String(st.preset).padStart(2, '0')} ${presetName(st.preset)}` : ''}`;
   $('fxhEdited').hidden = !(has && st.dirty);
   $('fxhName').textContent = mode === 'fxpick' ? `Trocar ${name}` : name;
-  const html = mode === 'fxpick' ? 'Escolha o efeito desta posição. O botão 4 confirma e o 3 cancela.'
+  const html = mode === 'fxpick' ? (type && !FX_MODELS[type] ? 'O efeito atual não está nesta lista: depois de trocar, só dá para voltar a ele com CANCELAR (antes de salvar) ou pela Nano.' : 'Escolha o efeito desta posição. O botão 4 confirma e o 3 cancela.')
     : !type ? 'Posição vazia. Escolha um efeito com os botões 3 ou 4.'
+    : !FX_MODELS[type] ? 'Efeito que esta versão da página ainda não conhece (deve ter chegado numa atualização da Nano). Dá para ligar, desligar e trocar por outro; os parâmetros dele não aparecem aqui.'
     : `${esc(info.text)}${info.based ? ` Baseado no <b>${esc(info.based)}</b>.` : ''}`;
   if ($('fxhInfo').dataset.html !== html) $('fxhInfo').innerHTML = $('fxhInfo').dataset.html = html;
 }
@@ -697,7 +699,6 @@ function tunerReading(r) {
 // ---------- desenho ----------
 const NANO_LABEL = { disconnected: 'DESCONECTADA', searching: 'PROCURANDO', connecting: 'CONECTANDO', syncing: 'SINCRONIZANDO', synced: 'SYNC', error: 'ERRO' };
 const CHOC_LABEL = { disconnected: 'DESCONECTADO', searching: 'PROCURANDO', connected: 'CONECTADO' };
-const modelName = t => (t ? FX_MODELS[t]?.[0] ?? `Modelo ${t}` : '');
 const presetName = n => (nanoState()?.names[n - 1] || '').trim();
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -1024,7 +1025,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 20; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 21; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;

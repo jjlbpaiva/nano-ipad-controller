@@ -16,6 +16,10 @@ const PICK = {
   reverb: [['Mix'], ['Decay']],
 };
 const isRange = p => p && typeof p[1] === 'number';
+// Nome de um modelo. Um número que a tabela não tem (efeito que chegou numa atualização da Nano, depois desta
+// versão da página) aparece como "Efeito novo" com o número: dá para ligar, desligar e trocar, mas não há nome
+// nem parâmetros para mostrar. Nada é inventado sobre ele.
+export const modelName = type => (type ? FX_MODELS[type]?.[0] ?? `Efeito novo ${type}` : '');
 
 // As barras do preset, na ordem do sinal: Gain e Level da captura, depois cada efeito na posição dele.
 // Cada item: { id, kind: 'amp' | 'fx', cat (grupo de cor: amp, drive, mod, delay, reverb), group, name,
@@ -41,12 +45,12 @@ export function quickList(state) {
 // Editor de efeito: tudo de uma posição, na ordem em que o editor da Nano mostra. Primeiro o próprio efeito
 // (kind 'model': trocar o modelo) e o liga/desliga (kind 'power'); depois todos os parâmetros: de girar (kind 'fx')
 // e listas de opções (kind 'opt'). Posição vazia: só o item do efeito. Com o efeito desligado os parâmetros vêm
-// com off (não dá para ler nem mexer).
+// com off (não dá para ler nem mexer). Modelo que a tabela não conhece: o efeito e o liga/desliga, sem parâmetros.
 export function effectItems(state, slot) {
   const type = state?.fxType?.[slot] || 0, model = FX_MODELS[type], params = FX_PARAMS[type] || [];
-  const cat = model?.[1] || 'none', group = model?.[0] || (type ? `Modelo ${type}` : 'vazio'), off = !state?.fxOn?.[slot];
-  const list = [{ id: `fx${slot}:model`, kind: 'model', cat, slot, type, group, name: 'Efeito' }];
-  if (!model) return list;
+  const cat = model?.[1] || 'none', group = type ? modelName(type) : 'vazio', off = !state?.fxOn?.[slot];
+  const list = [{ id: `fx${slot}:model`, kind: 'model', cat, slot, type, group, name: 'Efeito', unknown: !!type && !model }];
+  if (!type) return list;
   list.push({ id: `fx${slot}:power`, kind: 'power', cat, slot, group, name: 'Ligado' });
   for (const index of FX_ORDER[type] || params.map((_, i) => i)) {
     const p = params[index];

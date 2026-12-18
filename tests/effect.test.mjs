@@ -1,7 +1,7 @@
 // Editor de efeito: os itens de uma posição, as listas de opções, a troca de modelo e os textos dos efeitos.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { effectItems, optionIndex, optionValue } from '../js/quick.js';
+import { effectItems, optionIndex, optionValue, modelName, quickList } from '../js/quick.js';
 import { FX_PARAMS, FX_ORDER, SLOT_MODELS } from '../js/fx-params.js';
 import { FX_MODELS } from '../js/fx-models.js';
 import { fxInfo, infoKey, FX_INFO_KEYS, CAT_NAMES } from '../js/fx-info.js';
@@ -29,6 +29,33 @@ test('itens do editor: o efeito, o liga/desliga e todos os parâmetros, na ordem
   assert.ok(!effectItems(st, 4)[0].off && !effectItems(st, 4)[1].off, 'mas dá para trocar e para ligar');
   const tape = effectItems(st, 3);
   assert.deepEqual([tape[0].type, tape[0].cat, tape[2].index, tape[7].index], [TAPE, 'delay', 0, 9]);
+});
+
+test('modelo que a tabela não conhece (atualização da Nano): liga, desliga e troca; sem nome nem parâmetros inventados', () => {
+  const NEW = 99001, st = { fxType: [DRIVE, 0, NEW, TAPE, HALL], fxOn: [true, false, true, true, true] };
+  assert.equal(FX_MODELS[NEW], undefined);
+  assert.equal(modelName(NEW), 'Efeito novo 99001');
+  assert.equal(modelName(TAPE), 'Tape Delay');
+  assert.equal(modelName(0), '');
+  const items = effectItems(st, 2);
+  assert.deepEqual(items.map(x => `${x.kind}:${x.name}`), ['model:Efeito', 'power:Ligado']);
+  assert.deepEqual([items[0].unknown, items[0].cat, items[0].group, items[1].off], [true, 'none', 'Efeito novo 99001', undefined]);
+  assert.equal(effectItems(st, 3)[0].unknown, false);
+  assert.ok(quickList(st).every(x => x.slot !== 2), 'fora da Edição Rápida');
+  assert.deepEqual(fxInfo(modelName(NEW)), { text: '', based: null });
+});
+
+test('Nano: nunca pede os valores de um modelo desconhecido, e o liga/desliga dele funciona', () => {
+  const { n, sent, stop } = rig();
+  n.state.fxType[2] = 99001; n.state.fxOn[2] = false;
+  n.watchParams([2]);
+  assert.equal(n.toggleFx(2), true);
+  assert.deepEqual(sent.map(m => m[0]), [MSG.Bypass, MSG.StateRequest]);
+  n.status = 'synced'; n.quietUntil = 0;
+  n.readParams();
+  assert.equal(sent.filter(m => m[0] === MSG.FxParamsRequest).length, 0);
+  assert.equal(n.setFxModel(2, 99001), false, 'e não dá para escolher daqui um modelo fora da tabela');
+  stop();
 });
 
 test('ordem de exibição: cada tabela é uma permutação dos parâmetros do modelo', () => {
