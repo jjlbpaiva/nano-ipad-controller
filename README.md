@@ -310,7 +310,8 @@ quer a cifra sempre na tela, um botão para passar para a próxima música (o pr
 trocar de cena e um para rolar a cifra. Entra tocando em **VIOLETA**, na barra de cima; "Modo Violeta (cifras)"
 também pode ir no segurar ou no 2× de um botão, nos Ajustes. Recarregar a página no meio do show volta para ele.
 - **Botões** (o Jota pediu as três funções; em que botão cada uma fica, e o resto, é proposta): 1 = cifra sobe
-  (segurar: música anterior; segurar 2×: Presets), 2 = cifra desce (segurar repete), 3 = cena (a mesma volta
+  (segurar: música anterior; segurar 2×: Presets), 2 = cifra desce (segurar: liga ou pausa a rolagem automática;
+  por ter o segurar, age ao soltar), 3 = cena (a mesma volta
   padrão → cena 1 → … das outras telas; age ao pisar), 4 = próxima música (segurar: afinador). Não dá a volta: na
   última música, "próxima" só avisa.
 - **Música × preset**: cada música usa o preset da Nano que tem o mesmo nome (acento, maiúscula e pontuação não
@@ -321,11 +322,21 @@ também pode ir no segurar ou no 2× de um botão, nos Ajustes. Recarregar a pá
 - **A cifra acompanha a Nano**: se o preset mudar por fora (no pedal, na tela Presets) para o de uma música do
   repertório, a cifra dela aparece. Entrar no modo não manda nada para a Nano; se o preset dela não é o da música
   na tela, um aviso amarelo mostra isso e um toque nele carrega o preset certo.
-- **Tela**: a letra tem largura fixa, como nos arquivos da banda (acordes em cima da sílaba). Música estreita aparece
-  em **duas colunas**, a da direita continuando a da esquerda; música larga, em uma, com a letra encolhida até a
-  linha mais comprida caber. Tudo anda em linhas inteiras: com duas colunas a pisada rola uma coluna menos uma
-  linha (a da direita vai para a esquerda); com uma, a tela menos duas linhas. **A−** e **A+** mudam a letra
-  (`show.font`, padrão 22); com letra maior, menos músicas cabem em duas colunas. Arrastar com o dedo também rola.
+- **Tela**: a letra tem largura fixa, como nos arquivos da banda (acordes em cima da sílaba). **Duas colunas só
+  quando a música cabe inteira nelas**, sem rolar (a da direita continua a da esquerda). Música mais comprida
+  aparece em **uma coluna**, no meio da tela, e rola como um texto corrido (pedido do Jota, 18/12/2026: com as
+  duas colunas rolando juntas ele se perdia). Música larga tem a letra encolhida até a linha mais comprida caber.
+  A pisada rola a tela menos duas linhas, em linhas inteiras. **A−** e **A+** mudam a letra (`show.font`, padrão
+  22). Arrastar com o dedo também rola.
+- **Rolagem automática que aprende o ritmo** (ideia do Jota, 18/12/2026; as regras são proposta, em
+  `js/show.js`, `AutoScroll`): pise **▼ DESCE** três vezes, cada vez que chegar ao fim da tela. Se os intervalos
+  forem parecidos (4 s a 4 min, um até 1,6× o outro), a terceira pisada vira a tela e a cifra **continua rolando
+  sozinha** nesse ritmo, devagar e sem saltos. Rolando: **▼** adianta 4 linhas e **▲** volta 4 linhas, e o ritmo é
+  refeito com essa diferença (no máximo 30% de cada vez). **Segurar o botão 2** pausa e continua; tocar na cifra
+  ou no botão **AUTO** da linha da música também. O dedo na tela segura a cifra enquanto arrasta. No fim da música
+  ela para. O ritmo fica guardado por música neste navegador (`show.auto`, em linhas por segundo): na próxima vez,
+  o AUTO mostra "pise ▼" e a **primeira** pisada já vira a tela e liga a rolagem. Pausada, três pisadas no ritmo
+  aprendem de novo. O AUTO mostra o estado: "pise ▼ 3×", "ritmo 1/3", "▶ 38 s por tela", "‖ pausada".
 - **Sem a Nano** a cifra continua na tela (se o Bluetooth cair no meio do show, a letra não some). SALVAR e
   CANCELAR não aparecem neste modo: trocar de cena deixa o preset como EDITADO, e ali não se salva nada.
 - Trocar de música troca de preset, e isso joga fora alterações não salvas, como em Presets.

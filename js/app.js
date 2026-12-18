@@ -11,7 +11,7 @@ import { quickList, effectItems, optionIndex, optionValue, paramText, paramParts
 import { SLOT_MODELS } from './fx-params.js';
 import { fxInfo, CAT_NAMES } from './fx-info.js';
 import { TapTempo } from './tap.js';
-import { Setlist, openPack, layout, maxScroll, DEMO_PACK } from './show.js';
+import { Setlist, openPack, layout, maxScroll, DEMO_PACK, AutoScroll } from './show.js';
 
 const $ = id => document.getElementById(id);
 const app = $('app');
@@ -190,9 +190,10 @@ const FXEDIT_EXTRA = { [EXIT_BUTTON]: { label: () => 'EFEITOS', run: () => setMo
 const BLOCKS_EXTRA = { 3: { label: () => 'PRESETS', run: () => setMode('presets') } };
 // Na lista de presets, na escolha do modelo e no Tap os botões também são fixos, sem segurar.
 // Modo Violeta (proposta, 18/12/2026; o Jota pediu um botão para a próxima música, um para as cenas e um para rolar
-// a cifra): 1 = sobe (segurar: música anterior; segurar 2×: Presets), 2 = desce (segurar repete), 3 = cena,
-// 4 = próxima música (segurar: afinador).
-const SHOW_HOLD = { 0: { label: () => 'MÚSICA ANTERIOR', run: () => showGo(-1) }, 3: { label: () => 'AFINADOR', run: () => openTuner() } };
+// a cifra): 1 = sobe (segurar: música anterior; segurar 2×: Presets), 2 = desce (segurar: pausa ou continua a
+// rolagem automática; antes repetia), 3 = cena, 4 = próxima música (segurar: afinador).
+const SHOW_HOLD = { 0: { label: () => 'MÚSICA ANTERIOR', run: () => showGo(-1) }, 1: { label: () => (showAuto.running ? 'PAUSAR' : 'AUTO'), run: () => showAutoToggle() },
+  3: { label: () => 'AFINADOR', run: () => openTuner() } };
 const SHOW_EXTRA = { 0: { label: () => 'PRESETS', run: () => setMode('presets') } };
 const mapped = (kind, i) => {
   if (mode === 'show') return (kind === 'extra' ? SHOW_EXTRA : SHOW_HOLD)[i] || null;
@@ -227,9 +228,9 @@ function actionsFor(i) {
     if (i < 2) { a.press = () => editMove(i ? +1 : -1); a.pressLabel = i ? 'PRÓXIMO' : 'ANTERIOR'; }
     else return { press: () => editStep(i === 2 ? -1 : +1), repeat: true }; // valor: age ao pisar, segurar repete
   } else if (mode === 'show') {
-    if (i === 1) return { press: () => showScroll(+1), repeat: true }; // rolar: age ao pisar, segurar repete
     if (i === 2) return { press: () => stepScene(+1) };                // cena: age ao pisar, sem espera
     if (i === 0) { a.press = () => showScroll(-1); a.pressLabel = 'SOBE'; }
+    else if (i === 1) { a.press = () => showScroll(+1); a.pressLabel = 'DESCE'; }
     else { a.press = () => showGo(+1); a.pressLabel = 'PRÓXIMA'; }
   } else if (mode === 'presets') {
     const preset = shownBank() * BANK + i + 1;
@@ -798,6 +799,7 @@ let packState = 'none', packNote = '';
 let showId = '';                    // a música na tela
 let showTop = 0, showMax = 0;       // rolagem da cifra, em pontos da tela (sempre em linhas inteiras)
 let showLay = null;                 // como a música coube na tela (colunas, letra, altura da linha)
+let showAuto = new AutoScroll(), showAutoId = '', showRaf = 0, showOwed = 0, showDragging = false; // rolagem automática (abaixo)
 let showSeen = 0, showSent = 0;     // o último preset visto na Nano e o último pedido daqui
 let showFont = Number(localStorage.getItem('show.font')) || 22;
 const fromB64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
@@ -873,10 +875,66 @@ function showGo(dir) {
   if (j >= songs.length) return toast('É a última música do repertório');
   showOpen(songs[j], true);
 }
+// Rolagem automática (pedido do Jota, 18/12/2026: aprender o ritmo das pisadas de descer e continuar sozinha; a
+// pisada para cima ou para baixo corrige). As regras estão em js/show.js (AutoScroll). O ritmo aprendido fica
+// guardado por música, em linhas por segundo: na próxima vez, a primeira pisada de DESCE já liga a rolagem.
+const autoSpeeds = (() => { try { const d = JSON.parse(localStorage.getItem('show.auto') || '{}'); return d && typeof d === 'object' ? d : {}; } catch { return {}; } })();
+function showAutoKeep() {
+  if (!showAutoId || !(showAuto.speed > 0) || autoSpeeds[showAutoId] === showAuto.speed) return;
+  autoSpeeds[showAutoId] = showAuto.speed;
+  try { localStorage.setItem('show.auto', JSON.stringify(autoSpeeds)); } catch { /* sem espaço: vale só nesta vez */ }
+}
 function showScroll(dir) {
   if (!showLay) return;
-  showTop = Math.max(0, Math.min(showMax, showTop + dir * showLay.step));
-  showPlace();
+  const was = showAuto.running, lines = showAuto.step(dir, performance.now(), showLay.step / showLay.lineH);
+  if (showAuto.running && was) showOwed += lines * showLay.lineH; // rolando: a correção desliza, sem tranco
+  else showTop = Math.max(0, Math.min(showMax, Math.round((showTop + lines * showLay.lineH) / showLay.lineH) * showLay.lineH));
+  // (sem aviso por cima da cifra quando a rolagem liga: o botão AUTO e o botão 2 acendem)
+  showAutoKeep(); showPlace(); showAutoRun(); renderShowAuto();
+  if (was !== showAuto.running) render();
+}
+function showAutoToggle() {
+  if (!showLay) return;
+  const r = showAuto.toggle(performance.now());
+  if (r === 'unknown') return toast('Pise ▼ DESCE três vezes, no ritmo da música: na terceira a cifra continua rolando sozinha', 4200);
+  if (r === 'running' && showTop >= showMax) { showAuto.stop(); return toast('A cifra já está no fim'); }
+  showOwed = 0;
+  if (r === 'paused') { showTop = Math.min(showMax, Math.round(showTop / showLay.lineH) * showLay.lineH); showPlace(); }
+  showAutoRun(); renderShowAuto(); render();
+}
+// Anda a cifra a cada quadro enquanto a rolagem está ligada. Para sozinha no fim da música e ao sair do modo.
+function showAutoRun() {
+  $('shViews').classList.toggle('auto', showAuto.running);
+  if (showRaf || !showAuto.running) return;
+  let last = performance.now();
+  const frame = now => {
+    showRaf = 0;
+    if (mode !== 'show' || !showLay) showAuto.stop();
+    if (!showAuto.running) { $('shViews').classList.remove('auto'); showOwed = 0; renderShowAuto(); if (mode === 'show') render(); return; }
+    const dt = Math.min(250, now - last); last = now; // aba parada ou tela travada: não dá um salto na volta
+    if (!showDragging) {
+      const slide = showOwed * Math.min(1, dt / 140); // a correção da pisada entra em uns décimos de segundo
+      showOwed -= slide;
+      showTop = Math.max(0, Math.min(showMax, showTop + showAuto.advance(dt) * showLay.lineH + slide));
+      if (showTop >= showMax) { showAuto.stop(); showAutoKeep(); }
+      showPlace();
+    }
+    showRaf = requestAnimationFrame(frame);
+  };
+  showRaf = requestAnimationFrame(frame);
+}
+// O botão AUTO na linha da música: o que a rolagem está fazendo e, aprendendo, quantas pisadas já valem.
+function renderShowAuto() {
+  const b = $('shAuto');
+  if (!b) return;
+  const n = showAuto.learned(performance.now()), page = showLay ? showLay.step / showLay.lineH : 0;
+  const state = showAuto.running ? 'run' : showAuto.armed ? 'armed' : showAuto.speed ? 'paused' : n ? 'learn' : 'idle';
+  const secs = showAuto.speed && page ? Math.round(page / showAuto.speed) : 0;
+  const html = state === 'run' ? `<b>AUTO ▶</b><small>${secs} s por tela</small>` : state === 'paused' ? `<b>AUTO ‖</b><small>${showLay && showTop >= showMax ? 'fim da música' : 'pausada'}</small>`
+    : state === 'armed' ? `<b>AUTO</b><small>pise ▼ · ${secs} s por tela</small>` : `<b>AUTO</b><small>${n ? `ritmo ${n}/3` : 'pise ▼ 3×'}</small>`;
+  b.hidden = !showLay || (showMax <= 0 && !showAuto.running); // música que cabe inteira na tela: nada a rolar
+  b.className = 'shauto ' + state;
+  if (b.dataset.html !== html) b.innerHTML = b.dataset.html = html;
 }
 // Põe as colunas no lugar: a segunda mostra a continuação da primeira.
 function showPlace() {
@@ -957,18 +1015,25 @@ function renderShow(has) {
   }
   const style = getComputedStyle(body);
   const width = body.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight), height = body.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+  if (showAutoId !== song.id) { showAutoId = song.id; showAuto = new AutoScroll(autoSpeeds[song.id]); showOwed = 0; } // cada música com o seu ritmo
   const key = `${song.id}|${showFont}|${width}|${height}|${showRatio()}`;
   if (box.dataset.key !== key) {
     box.dataset.key = key;
-    showLay = layout({ width, height, cols: song.cols, font: showFont, ratio: showRatio() });
-    box.style.setProperty('--fs', showLay.size + 'px'); box.style.setProperty('--lh', showLay.lineH + 'px'); box.style.setProperty('--vh', showLay.viewH + 'px');
     const html = song.blocks.map(b => `<div class="cblock${b.intro ? ' intro' : ''}">${b.html}</div>`).join('') + '<div class="cend">■ FIM</div>';
-    box.innerHTML = Array.from({ length: showLay.views }, () => `<div class="shview"><div class="shinner">${html}</div></div>`).join('');
-    box.classList.toggle('two', showLay.views === 2);
-    showMax = maxScroll(box.firstChild.firstChild.offsetHeight, showLay);
-    showTop = Math.min(showMax, Math.round(showTop / showLay.lineH) * showLay.lineH);
+    // Duas colunas só quando a música cabe inteira nelas, sem rolar (pedido do Jota, 18/12/2026: com duas colunas
+    // rolando juntas ele se perdia). Passou disso, uma coluna só, que rola como um texto corrido.
+    for (const one of [false, true]) {
+      showLay = layout({ width, height, cols: song.cols, font: showFont, ratio: showRatio(), one });
+      box.style.setProperty('--fs', showLay.size + 'px'); box.style.setProperty('--lh', showLay.lineH + 'px'); box.style.setProperty('--vh', showLay.viewH + 'px');
+      box.innerHTML = Array.from({ length: showLay.views }, () => `<div class="shview"><div class="shinner">${html}</div></div>`).join('');
+      box.classList.toggle('two', showLay.views === 2);
+      showMax = maxScroll(box.firstChild.firstChild.offsetHeight, showLay);
+      if (showLay.views === 1 || showMax <= 0) break;
+    }
+    if (!showAuto.running) showTop = Math.round(showTop / showLay.lineH) * showLay.lineH;
+    showTop = Math.max(0, Math.min(showMax, showTop));
   }
-  showPlace();
+  showPlace(); renderShowAuto(); showAutoRun();
 }
 
 // Repertório: quais músicas entram, em que ordem, e o preset de cada uma (pelo nome, ou escolhido à mão).
@@ -1005,19 +1070,26 @@ function showWire() {
   // Arrastar a cifra com o dedo; ao soltar, encosta na linha inteira mais próxima.
   const body = $('shBody');
   let drag = null;
-  body.addEventListener('pointerdown', e => { if (showLay && !e.target.closest('button')) { drag = { y: e.clientY, top: showTop }; body.setPointerCapture?.(e.pointerId); } });
+  // Com a rolagem automática ligada: o dedo na tela segura a cifra, soltar continua de onde ficou; um toque sem
+  // arrastar pausa ou continua.
+  body.addEventListener('pointerdown', e => { if (showLay && !e.target.closest('button')) { drag = { y: e.clientY, top: showTop, moved: false }; showDragging = true; showOwed = 0; body.setPointerCapture?.(e.pointerId); } });
   body.addEventListener('pointermove', e => {
     if (!drag || !showLay) return;
+    if (!drag.moved && Math.abs(e.clientY - drag.y) < DRAG_PX) return;
+    drag.moved = true;
     $('shViews').classList.add('drag');
     showTop = Math.max(0, Math.min(showMax, drag.top + drag.y - e.clientY));
     showPlace();
   });
-  const drop = () => {
+  const drop = e => {
     if (!drag) return;
-    drag = null; $('shViews').classList.remove('drag');
-    if (showLay) { showTop = Math.min(showMax, Math.round(showTop / showLay.lineH) * showLay.lineH); showPlace(); }
+    const tap = !drag.moved && e.type === 'pointerup';
+    drag = null; showDragging = false; $('shViews').classList.remove('drag');
+    if (tap && (showAuto.running || showAuto.speed)) return showAutoToggle();
+    if (showLay && !showAuto.running) { showTop = Math.min(showMax, Math.round(showTop / showLay.lineH) * showLay.lineH); showPlace(); }
   };
   body.addEventListener('pointerup', drop); body.addEventListener('pointercancel', drop);
+  $('shAuto').onclick = showAutoToggle;
   $('closeSet').onclick = () => { $('setSheet').hidden = true; };
   $('setSheet').addEventListener('pointerdown', e => { if (e.target.id === 'setSheet') $('setSheet').hidden = true; });
   $('setReset').onclick = e => {
@@ -1362,9 +1434,9 @@ function renderSwitches(has) {
       const songs = showSongs(), at = songs.indexOf(showSong(songs)), count = has ? sceneList().length : 0, cur = count ? scenePosNow() : -1;
       label = ['▲ SOBE', '▼ DESCE', 'CENA', 'PRÓXIMA ▸'][i];
       sub = i === 2 ? (!count ? 'SEM CENAS' : cur > 0 ? sceneList()[cur - 1].name.toUpperCase() : cur === 0 ? 'PADRÃO' : '')
-        : i === 3 ? (songs[at + 1]?.title || 'FIM DO REPERTÓRIO').toUpperCase() : '';
+        : i === 3 ? (songs[at + 1]?.title || 'FIM DO REPERTÓRIO').toUpperCase() : i === 1 && showAuto.running ? 'ROLANDO SOZINHA' : '';
       if (i === 2 && count) squares = sceneSquares(count, cur);
-      active = i === 2 && cur > 0;
+      active = (i === 2 && cur > 0) || (i === 1 && showAuto.running);
       blank = (i === 2 && !count) || (i === 3 && !songs[at + 1]);
     } else if (mode === 'tap') {
       label = ['− 1', '+ 1', 'TAP', 'SAIR'][i]; sub = ['BPM', 'BPM', 'PISE NO TEMPO', 'PRESETS'][i];
@@ -1574,7 +1646,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 37; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 38; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;

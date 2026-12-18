@@ -2,7 +2,7 @@
 // A cifra dos testes é inventada (as da banda não ficam abertas no repositório).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCifra, norm, slug, matchPreset, Setlist, sealPack, openPack, newKey, layout, maxScroll, DEMO_PACK } from '../js/show.js';
+import { parseCifra, norm, slug, matchPreset, Setlist, sealPack, openPack, newKey, layout, maxScroll, DEMO_PACK, AutoScroll, AUTO } from '../js/show.js';
 
 function store() {
   const data = {};
@@ -122,4 +122,60 @@ test('demonstração: músicas de mentira, marcadas, cada uma com o seu preset',
   const s = new Setlist(store());
   assert.deepEqual(s.list(DEMO_PACK.songs).map(x => s.presetOf(x, ['Clean Strat'])), [1, 2, 3, 4]);
   for (const song of DEMO_PACK.songs) assert.ok(song.demo && song.blocks.some(b => b.html.includes('DEMO')));
+});
+
+test('cifra: `one` pede uma coluna só, com a letra do tamanho escolhido', () => {
+  const two = layout({ width: 1158, height: 590, cols: 38, font: 22 }), one = layout({ width: 1158, height: 590, cols: 38, font: 22, one: true });
+  assert.equal(two.views, 2);
+  assert.equal(one.views, 1);
+  assert.equal(one.size, 22);
+  assert.equal(one.step, (one.rows - 2) * one.lineH);
+});
+
+test('rolagem automática: três pisadas no mesmo ritmo ligam a rolagem nesse ritmo', () => {
+  const a = new AutoScroll();
+  assert.equal(a.step(+1, 0, 18), 18);
+  assert.equal(a.learned(1000), 1);
+  assert.equal(a.step(+1, 30000, 18), 18);
+  assert.equal(a.learned(31000), 2);
+  assert.equal(a.running, false);
+  assert.equal(a.step(+1, 60000, 18), 18);      // a terceira ainda vira a tela, e a rolagem continua sozinha
+  assert.equal(a.running, true);
+  assert.ok(Math.abs(a.speed - 36 / 60) < 1e-9); // duas telas de 18 linhas em 60 s
+  assert.ok(Math.abs(a.advance(1000) - 0.6) < 1e-9);
+});
+
+test('rolagem automática: pisadas rápidas ou desiguais não viram ritmo; subir apaga a contagem', () => {
+  const fast = new AutoScroll();
+  fast.step(+1, 0, 18); fast.step(+1, 800, 18); fast.step(+1, 1600, 18);
+  assert.equal(fast.running, false);
+  const uneven = new AutoScroll();
+  uneven.step(+1, 0, 18); uneven.step(+1, 10000, 18); uneven.step(+1, 40000, 18);
+  assert.equal(uneven.running, false);
+  uneven.step(+1, 70000, 18); // as três últimas (10 s, 40 s, 70 s) têm intervalos iguais
+  assert.equal(uneven.running, true);
+  const up = new AutoScroll();
+  up.step(+1, 0, 18); up.step(+1, 20000, 18);
+  assert.equal(up.step(-1, 30000, 18), -18);
+  up.step(+1, 40000, 18);
+  assert.equal(up.running, false);
+  assert.equal(up.advance(1000), 0);
+});
+
+test('rolagem automática: rolando, a pisada corrige a posição e refaz o ritmo, sem saltos grandes', () => {
+  const a = new AutoScroll(0.5);
+  assert.equal(a.armed, true);
+  assert.equal(a.step(+1, 1000, 18), 18); // ritmo já aprendido: a primeira pisada vira a tela e liga
+  assert.equal(a.running, true);
+  assert.equal(a.step(+1, 41000, 18), AUTO.nudge); // 40 s depois faltaram 4 linhas
+  assert.ok(Math.abs(a.speed - 0.6) < 1e-9);
+  assert.equal(a.step(-1, 61000, 18), -AUTO.nudge); // 20 s depois sobraram 4: 0,6 − 0,2
+  assert.ok(Math.abs(a.speed - 0.42) < 1e-9);      // mas no máximo 30% de cada vez
+  for (let k = 0; k < 40; k++) a.step(-1, 62000 + k * 100, 18);
+  assert.equal(a.speed, AUTO.minSpeed);            // nunca para nem anda para trás
+  assert.equal(a.toggle(70000), 'paused');
+  assert.equal(a.advance(1000), 0);
+  assert.equal(a.step(+1, 71000, 18), 18);          // pausada, a pisada volta a virar a tela
+  assert.equal(a.toggle(72000), 'running');
+  assert.equal(new AutoScroll().toggle(0), 'unknown');
 });

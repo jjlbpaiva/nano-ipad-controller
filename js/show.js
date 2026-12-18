@@ -172,10 +172,11 @@ export async function openPack(buffer, key) {
 // Tudo anda em linhas inteiras. `step` é quanto uma pisada rola: com duas colunas, uma coluna menos uma linha (a da
 // direita vai para a esquerda, e a última linha da esquerda fica no topo: se era uma linha de acordes, não se
 // separa da letra dela); com uma, a tela menos duas linhas, que ficam à vista para o olho se achar.
-export function layout({ width, height, cols, font, ratio = 0.602, gap = 32 }) {
+// `one: true` pede uma coluna só: é o que a tela usa quando a música não cabe inteira em duas (ver renderShow).
+export function layout({ width, height, cols, font, ratio = 0.602, gap = 32, one = false }) {
   const fit = w => w / (Math.max(cols, 1) * ratio);
   const two = fit((width - gap) / 2);
-  const views = two >= font * 0.78 ? 2 : 1;
+  const views = !one && two >= font * 0.78 ? 2 : 1;
   const size = Math.max(11, Math.floor(Math.min(font, views === 2 ? two : fit(width)) * 2) / 2);
   const lineH = Math.round(size * 1.32);
   const rows = Math.max(3, Math.floor(height / lineH));
@@ -183,6 +184,63 @@ export function layout({ width, height, cols, font, ratio = 0.602, gap = 32 }) {
 }
 // Até onde dá para rolar: o fim da música encosta no fim da última coluna.
 export const maxScroll = (contentH, lay) => Math.max(0, Math.ceil((contentH - lay.views * lay.viewH) / lay.lineH)) * lay.lineH;
+
+// ---------- rolagem automática ----------
+// Pedido do Jota (18/12/2026): a página aprende o ritmo das pisadas de descer e continua rolando sozinha; pisar
+// para cima ou para baixo corrige. Tudo em LINHAS (não depende do tamanho da letra) e sem relógio próprio: quem
+// chama diz a hora, em milissegundos.
+// - Aprender: três pisadas de DESCE (uma tela cada), com intervalos parecidos, dão o ritmo: as duas telas lidas
+//   entre a primeira e a terceira, divididas pelo tempo. A terceira pisada já deixa a rolagem ligada.
+// - Rolando: DESCE adianta `nudge` linhas e SOBE volta `nudge` linhas; o ritmo é refeito com essa diferença
+//   (faltaram ou sobraram `nudge` linhas desde a última correção), mudando no máximo `turn` de cada vez.
+// - `armed`: a música abriu com um ritmo já aprendido; a primeira pisada de DESCE vira a tela e liga a rolagem.
+export const AUTO = { nudge: 4, minGap: 4000, maxGap: 240000, even: 1.6, minSpeed: 0.03, maxSpeed: 3, turn: 0.3 };
+export class AutoScroll {
+  constructor(speed = 0) {
+    this.speed = speed > 0 ? Math.max(AUTO.minSpeed, Math.min(AUTO.maxSpeed, speed)) : 0; // linhas por segundo
+    this.running = false; this.armed = this.speed > 0; this.taps = []; this.fixed = 0;
+  }
+  // Pisada: dir +1 desce, −1 sobe; `page` = linhas de uma tela. Devolve quantas linhas a cifra anda agora.
+  step(dir, now, page) {
+    if (this.running) {
+      const dt = Math.max(AUTO.minGap, now - this.fixed) / 1000, want = this.speed + dir * AUTO.nudge / dt;
+      this.speed = Math.max(AUTO.minSpeed, Math.min(AUTO.maxSpeed, Math.max(this.speed * (1 - AUTO.turn), Math.min(this.speed * (1 + AUTO.turn), want))));
+      this.fixed = now;
+      return dir * AUTO.nudge;
+    }
+    if (dir < 0) { this.taps = []; return -page; }
+    if (this.armed) { this.armed = false; this.running = true; this.fixed = now; this.taps = []; return page; }
+    this.taps.push({ t: now, page });
+    if (this.taps.length > 3) this.taps.shift();
+    if (this.taps.length === 3) {
+      const [a, b, c] = this.taps, g1 = b.t - a.t, g2 = c.t - b.t, ok = g => g >= AUTO.minGap && g <= AUTO.maxGap;
+      if (ok(g1) && ok(g2) && Math.max(g1, g2) / Math.min(g1, g2) <= AUTO.even) {
+        this.speed = Math.max(AUTO.minSpeed, Math.min(AUTO.maxSpeed, (b.page + c.page) / ((c.t - a.t) / 1000)));
+        this.running = true; this.fixed = now; this.taps = [];
+      }
+    }
+    return page;
+  }
+  // Quantas pisadas do ritmo já valem (0 a 2): a tela mostra enquanto aprende.
+  learned(now) {
+    const t = this.taps;
+    if (this.running || !t.length || now - t[t.length - 1].t > AUTO.maxGap) return 0;
+    if (t.length === 1) return 1;
+    const g = t[t.length - 1].t - t[t.length - 2].t;
+    return g >= AUTO.minGap && g <= AUTO.maxGap ? 2 : 1;
+  }
+  // Pausa ou continua. Sem ritmo aprendido não há o que ligar: devolve 'unknown'.
+  toggle(now) {
+    this.armed = false; this.taps = [];
+    if (this.running) { this.running = false; return 'paused'; }
+    if (!this.speed) return 'unknown';
+    this.running = true; this.fixed = now;
+    return 'running';
+  }
+  stop() { this.running = false; this.taps = []; } // fim da música
+  // Linhas que a cifra anda sozinha em `ms`.
+  advance(ms) { return this.running ? this.speed * ms / 1000 : 0; }
+}
 
 // ---------- demonstração ----------
 // Músicas de mentira para ver o modo sem as cifras da banda: letra e acordes inventados aqui, marcados DEMO.
