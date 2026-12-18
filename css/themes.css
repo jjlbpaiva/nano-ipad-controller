@@ -2,7 +2,8 @@
    Cada visual vale quando o <html> tem data-theme="…" (js/app.js, applyTheme). Sem o atributo, vale o Âmbar, que é
    o css/app.css puro. Aqui só muda aparência: nenhum visual esconde botão, função ou aviso.
    Letras (todas SIL Open Font License, arquivos sem alteração em fonts/, licenças em fonts/OFL-*.txt):
-   Doto (Rack), DM Serif Display (Papel), Orbitron (Neon), VT323 (Terminal), Anton (Blocos). */
+   Doto (Rack), DM Serif Display (Papel), Orbitron (Neon), VT323 (Terminal), Anton (Blocos). O Mínimo usa só a Barlow
+   Condensed da página. */
 @font-face { font-family: "Doto"; font-weight: 100 900; src: url(../fonts/Doto-ROND-wght.ttf) format("truetype"); font-display: block; }
 @font-face { font-family: "DM Serif Display"; font-weight: 100 900; src: url(../fonts/DMSerifDisplay-Regular.ttf) format("truetype"); font-display: block; }
 @font-face { font-family: "Orbitron"; font-weight: 400 900; src: url(../fonts/Orbitron-wght.ttf) format("truetype"); font-display: block; }
@@ -18,6 +19,8 @@
 .theme.t-papel i { --b: #f1ecdf; --n: #141310; --nx: 14%; --k1: #141310; --k2: #d42a1e; --k3: #cfc8b6; --k4: #cfc8b6; --r: 0; }
 .theme.t-neon i { --b: linear-gradient(180deg, #0c0420, #3a0a66); --n: #ff3bd4; --k1: #ff3bd4; --k2: #22e6ff; --k3: #4b2a9a; --k4: #4b2a9a; }
 .theme.t-terminal i { --b: #020804; --n: #4dff7a; --nx: 14%; --k1: #4dff7a; --k2: #147a30; --k3: #147a30; --k4: #147a30; --r: 0; }
+.theme.t-minimo i { --b: #000; --n: #fff; --k1: #fff; --k2: #2a2a2a; --k3: #2a2a2a; --k4: #2a2a2a; --r: 0;
+  background: linear-gradient(var(--n), var(--n)) 50% 34% / 50% 10% no-repeat, linear-gradient(90deg, var(--k1) 0 22%, transparent 22% 26%, var(--k2) 26% 48%, transparent 48% 52%, var(--k3) 52% 74%, transparent 74% 78%, var(--k4) 78% 100%) 50% 84% / 86% 4% no-repeat, var(--b); }
 .theme.t-blocos i { --b: #101010; --n: #f2ead8; --nx: 14%; --k1: #e8402a; --k2: #f5c518; --k3: #3d7dff; --k4: #f2ead8; --r: 0; }
 
 /* =====================================================================================================
@@ -768,3 +771,131 @@
 [data-theme=rack] .mode-show .sw .hold { flex-direction: column; align-items: flex-end; gap: 0; font-size: 10px; line-height: 1.15; text-align: right; }
 [data-theme=rack] .mode-show .sw .hold small { font-size: 8px; }
 [data-theme=rack] .mode-show .sw .label { padding-top: 27px; font-size: clamp(18px, 2.9vh, 25px); }
+
+/* =====================================================================================================
+   MÍNIMO (pedido do Jota, 18/12/2026: "uma opção mais minimalista possível"): preto e branco, sem caixas,
+   sem brilho, sem enfeite. Ligado = branco; o resto = cinza. Cor só onde ela é a informação: o semáforo das
+   ligações, o afinador afinado e as cordas da tablatura.
+   ===================================================================================================== */
+[data-theme=minimo] {
+  --bg: #000; --bg2: #000; --line: #242424; --text: #fff; --dim: #8a8a8a; --faint: #585858;
+  --amber: #fff; --amber-soft: #a8a8a8; --amber-deep: #000; --acc: 255 255 255; --ink: 255 255 255; --hi: #fff; --on-acc: #000;
+  --card: #000; --card2: #000; --down: #121212; --arm: #121212; --stage2: #fff; --stage2t: #fff; --none: #333; --tuner-bg: #000;
+}
+@keyframes mbeat { 0% { opacity: 1; } 35%, 100% { opacity: .15; } }
+@keyframes mbeat2 { 0% { opacity: 1; } 35%, 100% { opacity: .15; } }
+[data-theme=minimo] #app { background: #000; }
+[data-theme=minimo] .top { border-bottom: 0; }
+[data-theme=minimo] .brand { display: none; }
+[data-theme=minimo] .modeTag { gap: 26px; padding: 0; border-radius: 0; background: none; border: 0; font-weight: 500; }
+[data-theme=minimo] .modeTag span { padding: 4px 0; border-radius: 0; background: none; color: var(--faint); }
+[data-theme=minimo] :is(.mode-presets .m-presets, .mode-stomp .m-stomp, .mode-edit .m-edit, .mode-show .m-show) { background: none; color: #fff; }
+[data-theme=minimo] :is(.mode-list .m-presets, .mode-tap .m-presets, .mode-blocks .m-presets, .mode-fxedit .m-stomp, .mode-fxpick .m-stomp) { background: none; color: var(--amber-soft); }
+[data-theme=minimo] .chip i { width: 8px; height: 8px; box-shadow: none !important; }
+[data-theme=minimo] .clock { font-size: 20px; color: var(--faint); }
+[data-theme=minimo] .gear svg { fill: var(--faint); }
+[data-theme=minimo] .pname { font-weight: 500; text-shadow: none; }
+[data-theme=minimo] .pnum { color: var(--dim); font-weight: 500; }
+[data-theme=minimo] .pill { padding: 0; border-radius: 0; font-weight: 500; }
+[data-theme=minimo] .pill.edited { border: 0; color: #fff; }
+[data-theme=minimo] .pill.edited::before { content: "\25CF\00a0"; }
+[data-theme=minimo] .pill.sync { background: none; }
+[data-theme=minimo] .chain { color: var(--faint); }
+[data-theme=minimo] .chain .ico { color: var(--faint); }
+[data-theme=minimo] .scenes { gap: 26px; }
+[data-theme=minimo] .scene { padding: 0; border: 0; border-radius: 0; border-bottom: 2px solid transparent; color: var(--faint); font-weight: 500; }
+[data-theme=minimo] .scene.on { background: none; border-bottom-color: #fff; color: #fff; box-shadow: none; }
+[data-theme=minimo] .scene.on small { color: var(--dim); }
+[data-theme=minimo] .scene.tool { border: 0; border-bottom: 2px solid transparent; }
+[data-theme=minimo] .fxrow { padding: 1.4vh 0 2.2vh; }
+[data-theme=minimo] .fx .model { margin: 2px 0 0; font-weight: 500; }
+[data-theme=minimo] .fx .bar { display: none; }
+[data-theme=minimo] .fx.mapped .slot::before { width: auto; margin-right: 6px; background: none; color: var(--dim); }
+/* botões: só o texto, separados por um fio; ligado = branco com um traço embaixo */
+[data-theme=minimo] .switches { gap: 0; }
+[data-theme=minimo] .sw { padding: 14px 16px 0; border-radius: 0; border: 0; border-top: 1px solid var(--line); background: none; }
+[data-theme=minimo] .sw + .sw { border-left: 1px solid var(--line); }
+[data-theme=minimo] .sw .num { font-size: 20px; font-weight: 500; color: var(--faint); }
+[data-theme=minimo] .sw .hold, [data-theme=minimo] .sw .hold .x2 { color: var(--faint); }
+[data-theme=minimo] .sw .hold small { color: #454545; }
+[data-theme=minimo] .sw .label { font-weight: 500; color: var(--dim); }
+[data-theme=minimo] .sw .line { height: 2px; margin-left: -16px; margin-right: -16px; background: none; }
+[data-theme=minimo] .sw.active { background: none; border-color: var(--line); }
+[data-theme=minimo] .sw.active .label { color: #fff; }
+[data-theme=minimo] .sw.active .sub { color: var(--dim); }
+[data-theme=minimo] .sw.active .line { background: #fff; box-shadow: none; }
+[data-theme=minimo] .sw.off .label { color: var(--faint); }
+[data-theme=minimo] .sw.down, [data-theme=minimo] .sw.active.down { transform: none; background: var(--down); border-color: var(--line); }
+[data-theme=minimo] .sw.down .label { color: #fff; }
+[data-theme=minimo] .sw .arm b { font-weight: 500; }
+[data-theme=minimo] .sw .arm em { color: var(--dim); }
+[data-theme=minimo] .sw .stagelbl { background: linear-gradient(180deg, transparent, var(--down) 35%); }
+[data-theme=minimo] .sw .stages { height: 4px; }
+[data-theme=minimo] .stages i { border-radius: 0; background: #3a3a3a; }
+[data-theme=minimo] .stages i:nth-child(2).done, [data-theme=minimo] .stages i:nth-child(3).done { box-shadow: none; }
+[data-theme=minimo] .stagelbl span { font-weight: 500; }
+[data-theme=minimo] .sw.fired::after { border-radius: 0; box-shadow: inset 0 0 0 1px #fff; }
+/* pedais: desenho em cinza; ligado = claro */
+[data-theme=minimo] .pedal .art svg { filter: grayscale(1) brightness(.4); }
+[data-theme=minimo] .pedal.on .art svg { filter: grayscale(1); }
+[data-theme=minimo] .pedal .model { font-weight: 500; }
+[data-theme=minimo] .pedal .slot b:not(:empty) { width: auto; margin-right: 6px; background: none; color: var(--dim); font-weight: 500; }
+/* barras: um fio em pé que enche de baixo para cima; a escolhida engrossa */
+[data-theme=minimo] .qbar { --c: #fff; --cg: transparent; }
+[data-theme=minimo] .qgroup { color: var(--faint); opacity: 1; }
+[data-theme=minimo] .qtrack { border: 0; border-radius: 0; background: none; }
+[data-theme=minimo] .qtrack::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #2a2a2a; }
+[data-theme=minimo] .qfill { left: 50%; right: auto; width: 2px; margin-left: -1px; background: #fff; opacity: .45; }
+[data-theme=minimo] .qval { padding: 7px 0; background: #000; text-shadow: none; color: var(--dim); }
+[data-theme=minimo] .qval b { font-weight: 500; }
+[data-theme=minimo] .qname { font-weight: 500; color: var(--faint); }
+[data-theme=minimo] .qbar.sel .qtrack { box-shadow: none; }
+[data-theme=minimo] .qbar.sel .qfill { width: 8px; margin-left: -4px; opacity: 1; }
+[data-theme=minimo] .qbar.sel .qval { color: #fff; }
+[data-theme=minimo] .qbar.sel .qname { color: #fff; }
+[data-theme=minimo] .qbar.pending .qval { opacity: 1; }
+[data-theme=minimo] .qbar.pending .qval b { opacity: .5; }
+[data-theme=minimo] .qbar.k-model .qtrack::before { content: none; }
+[data-theme=minimo] .qbar.k-model.sel .qtrack { background: none; box-shadow: inset 0 -2px 0 #fff; }
+[data-theme=minimo] .qart svg { filter: grayscale(1); }
+[data-theme=minimo] .qbar.k-model.dim .qart svg { filter: grayscale(1) brightness(.4); }
+[data-theme=minimo] .fxhead h2 { font-weight: 500; }
+[data-theme=minimo] .fxhead p b, [data-theme=minimo] .pdesc b { font-weight: 600; color: #fff; }
+/* listas: a escolhida é só a maior e a branca */
+[data-theme=minimo] .prow { border-radius: 0; color: var(--dim); }
+[data-theme=minimo] .prow .pn { color: var(--faint); font-weight: 500; }
+[data-theme=minimo] .prow.sel { background: none; box-shadow: none; color: #fff; font-weight: 500; }
+[data-theme=minimo] .prow.sel .pn { color: var(--dim); }
+[data-theme=minimo] .prow.sel.blank .pt { color: var(--dim); }
+[data-theme=minimo] .prow .pcur { padding: 0; border: 0; color: var(--dim); font-weight: 500; }
+[data-theme=minimo] .tbpm { font-weight: 500; }
+[data-theme=minimo] .tunit { font-weight: 500; color: var(--faint); }
+[data-theme=minimo] .tbeat.run { animation-name: mbeat; }
+[data-theme=minimo] .tbeat.hit { animation-name: mbeat2; }
+[data-theme=minimo] .bcol, [data-theme=minimo] .bcol.act { border: 0; border-radius: 0; background: none; }
+[data-theme=minimo] .bcol + .bcol { border-left: 1px solid var(--line); }
+[data-theme=minimo] .bcol h3 { font-weight: 500; }
+[data-theme=minimo] .sb { border-radius: 0; border: 1px solid #fff; background: #000; color: #fff; font-weight: 500; }
+[data-theme=minimo] .sb.ghost { border-color: transparent; background: #000; color: var(--dim); }
+[data-theme=minimo] .sb i { background: rgb(255 255 255 / .3); }
+[data-theme=minimo] .savebar.saving #saveBtn { background: #fff; color: #000; }
+[data-theme=minimo] .welcome { background: #000; }
+[data-theme=minimo] .welcome h2 { font-weight: 500; }
+[data-theme=minimo] .welcome .btn { border-radius: 0; background: none; border: 1px solid #333; font-weight: 500; }
+[data-theme=minimo] .welcome .btn.primary { background: #fff; border-color: #fff; color: #000; box-shadow: none; }
+[data-theme=minimo] .tnote { font-weight: 500; }
+[data-theme=minimo] .tuner.in .tnote { color: var(--ok); text-shadow: none; }
+[data-theme=minimo] .tneedle { width: 4px; margin-left: -2px; border-radius: 0; box-shadow: none; }
+[data-theme=minimo] .tuner.in .tneedle { background: var(--ok); box-shadow: none; }
+/* modo Violeta: letra cinza, acordes brancos */
+[data-theme=minimo] .shpos { padding: 0; border-radius: 0; background: none; color: var(--dim); font-weight: 500; }
+[data-theme=minimo] .shtitle { font-weight: 500; }
+[data-theme=minimo] .shscenes { gap: 22px; }
+[data-theme=minimo] .shfont button { border: 0; color: var(--faint); }
+[data-theme=minimo] .shbody { border-top: 1px solid var(--line); }
+[data-theme=minimo] .shviews { color: #b0b0b0; }
+[data-theme=minimo] .cblock em { color: var(--faint); }
+[data-theme=minimo] .shprog i { background: var(--dim); }
+[data-theme=minimo] .mode-show .sw { padding: 0 14px; }
+[data-theme=minimo] .mode-show .sw .num { font-size: 16px; }
+[data-theme=minimo] .mode-show .sw .line { margin: 6px -14px 0; }

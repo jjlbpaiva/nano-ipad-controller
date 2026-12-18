@@ -275,7 +275,7 @@ O repositório é público e as letras não são nossas, então as cifras só en
 
 ## Visuais
 
-Nos Ajustes, o cartão **Visual** troca a cara da página inteira. A escolha fica guardada no aparelho. São seis:
+Nos Ajustes, o cartão **Visual** troca a cara da página inteira. A escolha fica guardada no aparelho. São sete:
 
 | Visual | Como é |
 |---|---|
@@ -285,6 +285,7 @@ Nos Ajustes, o cartão **Visual** troca a cara da página inteira. A escolha fic
 | **Neon** | Letreiro de néon sobre a noite: rosa e ciano, botões inclinados, chão quadriculado em perspectiva. |
 | **Terminal** | Fósforo verde e letra de terminal; o que está ligado fica em vídeo invertido, os efeitos viram caixas de marcar. |
 | **Blocos** | Cartaz de blocos de cor chapada: cada botão tem a sua cor (vermelho, amarelo, azul e creme) e o nome do preset ocupa a tela em letra pesada. |
+| **Mínimo** | O mais enxuto possível: preto e branco, sem caixas, sem brilho. Ligado é branco, o resto é cinza; as barras viram um fio em pé. Cor só onde ela é a informação (semáforo das ligações, afinador afinado, cordas da tablatura). |
 
 Regras que valem para todos:
 

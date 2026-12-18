@@ -451,7 +451,7 @@ button:focus-visible { outline: none; }
   font-family: var(--font); color: var(--text); letter-spacing: .02em; text-transform: none; font-style: normal; text-shadow: none;
 }
 /* Ajustes: escolha do visual */
-.themes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+.themes { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
 .theme { display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 14px; border: 2px solid rgb(var(--ink) / .1); background: #1d1d21; font-size: 18px; font-weight: 600; letter-spacing: .08em; color: var(--dim); }
 .theme i { display: block; height: 54px; border-radius: 8px; }
 .theme.on { border-color: var(--amber); color: var(--amber); }
