@@ -1,7 +1,7 @@
 // Edição Rápida: quais barras aparecem, o número mostrado, o passo de cada pisada e a leitura dos valores na Nano.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { quickList, shownValue, nanoValue, paramText, stepped, ampPercent, ampStepped } from '../js/quick.js';
+import { quickList, shownValue, nanoValue, paramText, stepped, dragged, ampPercent, ampStepped, ampDragged } from '../js/quick.js';
 import { FX_PARAMS } from '../js/fx-params.js';
 import { FX_MODELS } from '../js/fx-models.js';
 import { NanoDemo } from '../js/nano.js';
@@ -163,4 +163,29 @@ test('Nano: Gain e Level mostram na hora e o estado relido confirma', async () =
   n.fxStale = true;
   assert.ok(!n.setAmp(0, 10), 'preset trocando: não mexe');
   stop();
+});
+
+test('arrasto com o dedo: a barra anda com o dedo e o valor cai nos números da tela', () => {
+  const mix = ['Mix', 0, 100, 1, 1, '%', 0];
+  assert.equal(dragged(mix, 0.5, 0), 0.5, 'sem sair do lugar devolve o valor de partida');
+  assert.equal(dragged(mix, 0.5, 0.004), 0.5, 'menos de meio ponto ainda é o mesmo número');
+  assert.ok(Math.abs(dragged(mix, 0.5, 0.25) - 0.75) < 1e-9);
+  assert.ok(Math.abs(dragged(mix, 0.5, -0.2) - 0.3) < 1e-9);
+  assert.equal(dragged(mix, 0.5, 2), 1, 'não passa do fim do curso');
+  assert.equal(dragged(mix, 0.5, -2), 0);
+  // Curso com curva (skew): o valor da Nano acompanha o dedo, arredondado ao passo mostrado.
+  const time = ['Delay Time', 1, 2000, 1, 0.5, 'ms', 0];
+  const n = dragged(time, 0.2, 0.3);
+  assert.equal(shownValue(time, n), shownValue(time, 0.5));
+  assert.ok(Math.abs(n - 0.5) < 0.01);
+});
+
+test('arrasto com o dedo em Gain e Level: de um em um ponto, com volta exata ao valor lido', () => {
+  assert.equal(ampDragged(128, 0), 128);
+  assert.equal(ampDragged(128, 0.004), 128, 'sem mudar a porcentagem fica o valor de partida');
+  assert.equal(ampPercent(ampDragged(128, 0.1)), 60);
+  assert.equal(ampPercent(ampDragged(128, -0.25)), 25);
+  assert.equal(ampDragged(128, 3), 255);
+  assert.equal(ampDragged(128, -3), 0);
+  assert.equal(ampDragged(200, -0.28, 127), 127, 'na porcentagem do valor lido devolve o valor lido');
 });

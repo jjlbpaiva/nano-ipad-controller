@@ -20,6 +20,20 @@ Projeto de Jota. Sucessor do `midi-foot-controller` (pausado), de onde vêm o pr
 
 Também dá para tocar nos botões da tela (segurar o dedo = segurar o pé) e usar as teclas 1–4 de um teclado.
 
+### Com o dedo na tela
+Pedido do Jota (18/12/2026): além dos botões do pé, dá para mexer direto na tela.
+- **Barras** (Edição Rápida e editor de efeito): tocar escolhe a barra; **arrastar para cima ou para baixo muda o
+  valor**. O valor anda com o dedo a partir de onde estava (a altura da barra = o curso inteiro; Gain e Level de um
+  em um ponto). Um toque sozinho nunca muda valor (proposta: um esbarrão no palco não vira um salto de volume).
+  Lista de opções: uma opção a cada pedaço da barra. "Ligado": para cima liga, para baixo desliga.
+- **Listas** (presets, efeitos, captura e Cab/IR): arrastar rola, uma linha a cada altura de linha; soltar com o dedo
+  em movimento deixa a lista correr mais um pouco, e tocar nela a faz parar. Tocar numa linha escolhe; tocar na
+  escolhida confirma. Rolar não manda nada para a Nano.
+- **Pedais** da tela Efeitos: tocar liga ou desliga (vale ao tirar o dedo); **segurar o dedo abre o editor** do
+  efeito (proposta, igual ao botão do pé).
+- No arrasto a página manda no máximo uma mensagem a cada 80 ms (o pé segurado manda a cada 120 ms). Conferido só
+  na demonstração, com toque simulado; falta o iPad e a Nano de verdade.
+
 ## Os 4 botões
 Cada botão tem três jeitos de pisar: **pisar** (curto), **segurar** e **segurar 2×** (o dobro do tempo de segurar).
 Em Presets e Efeitos, o que o segurar e o 2× fazem se escolhe em *Ajustes > Segurar e segurar 2× em cada botão*.
@@ -60,7 +74,7 @@ POST 2 e POST 3.
 - Na primeira coluna os dois PRE aparecem um atrás do outro; o da frente é o do botão. **Segurar 2×** no botão 1 (ou
   tocar no pedal de trás) troca os dois de lugar. A escolha fica guardada (`preSlot`).
 - Pisar liga/desliga, **segurar** abre o editor daquele efeito, **segurar 2×** no botão 4 volta a Presets. Tocar num
-  pedal também liga/desliga.
+  pedal também liga/desliga, e segurar o dedo nele abre o editor.
 - Os pedais são ilustrações genéricas por categoria, feitas em `js/pedals.js`; não são réplicas de pedais de verdade.
 - Da tela Efeitos não se vai direto à Edição Rápida, ao Tap nem ao afinador com o pé (só por Presets, ou tocando em
   EDIÇÃO na barra de cima), a não ser que se mude o mapa nos Ajustes.
@@ -153,7 +167,7 @@ Para pequenos ajustes no palco (pedido do Jota, 17/12/2026), no molde do Quick E
   **Depth**, os que o modelo tiver (verde); de cada delay, **Mix**, **Feedback** e **Delay Time** (azul); de cada
   reverb, **Mix** e **Decay** (lilás). Listas de opções (Sync, Mode, Type…) ficam de fora. Outros tipos de efeito
   (compressor, EQ, wah, gate, pitch, filtro) ainda não aparecem.
-- Botões 1 e 2 andam entre as barras (tocar numa barra também escolhe), 3 diminui e 4 aumenta. O valor muda já ao
+- Botões 1 e 2 andam entre as barras (tocar numa barra também escolhe, e arrastar o dedo nela muda o valor), 3 diminui e 4 aumenta. O valor muda já ao
   pisar; segurando, repete. O botão 1, por ter o 2×, age ao soltar.
 - Passo: Gain e Level, 5 pontos; parâmetro de efeito, 1/20 do curso (arredondado ao passo do parâmetro). Voltar ao
   valor lido manda exatamente o valor lido, e aí a Nano tira o EDITADO sozinha.
@@ -173,7 +187,7 @@ Para pequenos ajustes no palco (pedido do Jota, 17/12/2026), no molde do Quick E
 Pedido do Jota (18/12/2026). Segurar 2× no botão 1, em Presets, abre todos os 64 presets em cascata (cada linha um
 pouco mais à direita que a de cima), com o escolhido no meio da tela; abre no preset que está carregado.
 - Botão 1 sobe, botão 2 desce (segurando, repete), botão 3 cancela, botão 4 confirma. Tocar numa linha escolhe;
-  tocar na escolhida confirma.
+  tocar na escolhida confirma; arrastar o dedo rola a lista.
 - Nada vai para a Nano até confirmar. Confirmar no preset que já está carregado só fecha a lista (recarregar jogaria
   fora o que não foi gravado).
 - A lista não tem fim (pedido do Jota): depois do P64 vem o P01, e antes do P01, o P64.
@@ -183,7 +197,8 @@ Pedido do Jota (18/12/2026): escolher a captura e o Cab/IR, no segurar 2× do bo
 cascata, lado a lado: os 25 lugares de captura (5 bancos de 5, "B2 · 3" = banco 2, lugar 3) e os 5 de cab, cada IR
 com o microfone. A lista acesa é a que os botões 1 e 2 percorrem (em roda); o botão 3 passa para a outra; o botão 4
 carrega o escolhido e a tela continua aberta, para ouvir e escolher de novo; segurar 2× no botão 4 volta a Presets
-(os botões 3 e 4 são proposta). Tocar numa linha escolhe; tocar na escolhida carrega.
+(os botões 3 e 4 são proposta). Tocar numa linha escolhe; tocar na escolhida carrega;
+arrastar o dedo rola a lista.
 - Cada lista tem também **OFF** (desliga a captura ou o cab) e, quando o preset usa um item que veio da Library e
   não ocupa nenhum lugar, a linha **LIBRARY**, para voltar a ele depois de escolher um lugar ou desligar.
 - Só escolhe entre o que já está carregado na Nano (não traz nada da biblioteca) e não muda volume, EQ ou filtros.

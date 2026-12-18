@@ -7,7 +7,7 @@ import { FX_MODELS } from './fx-models.js';
 import { SLOT_NAMES, PRESETS, TEMPO_MIN, TEMPO_MAX } from './protocol.js';
 import { Scenes, MAX_SCENES, sameScene, sameFx, countFx, sceneTargets, baseComplete, countExtra, extraTargets, extraComplete, sameExtra, extraFits } from './scenes.js';
 import { pedalSvg } from './pedals.js';
-import { quickList, effectItems, optionIndex, optionValue, paramText, paramParts, shownValue, stepped, ampPercent, ampStepped, modelName } from './quick.js';
+import { quickList, effectItems, optionIndex, optionValue, paramText, paramParts, shownValue, stepped, dragged, ampPercent, ampStepped, ampDragged, modelName } from './quick.js';
 import { SLOT_MODELS } from './fx-params.js';
 import { fxInfo, CAT_NAMES } from './fx-info.js';
 import { TapTempo } from './tap.js';
@@ -54,6 +54,7 @@ let listSel = 1;                    // lista de presets: o preset escolhido (fic
 // Tela Efeitos: o botão 1 é o PRE escolhido (PRE 1 ou PRE 2); os botões 2, 3 e 4 são POST 1, 2 e 3 (pedido do Jota).
 const stompSlots = () => [prefs.preSlot, 2, 3, 4];
 let fxSlot = 0, fxSel = null;       // editor de efeito: a posição aberta e o item escolhido
+let barDrag = null;                 // dedo numa barra da Edição ou do editor (ver "toque na tela")
 let pickSel = 0;                    // escolha do modelo: índice na lista de modelos que a posição aceita
 const tapper = new TapTempo();
 // Edição Rápida: a última barra escolhida com o pé ou o dedo (grupo, nome e posição). Fica guardada (pedido do
@@ -1194,7 +1195,7 @@ function renderEdit(has) {
     const el = box.children[k], v = it.off ? null : editValue(it);
     el.classList.toggle('sel', it.id === cur?.id);
     el.classList.toggle('off', !!it.off);
-    el.classList.toggle('pending', !!v?.pending);
+    el.classList.toggle('pending', !!v?.pending && !(barDrag?.from && barDrag.it.id === it.id)); // no arrasto o número fica aceso
     el.classList.toggle('blank', !v);
     if (it.kind === 'model') { el.classList.toggle('dim', !st.fxOn?.[it.slot]); return; }
     el.classList.toggle('text', it.kind === 'opt' || it.kind === 'power');
@@ -1213,11 +1214,28 @@ function renderPedals(has) {
   if (!box.children.length) {
     const pedal = i => `<button class="pedal" data-slot="${i}"><div class="slot"><b></b>${SLOT_NAMES[i]}</div><div class="art"></div><div class="model"></div></button>`;
     box.innerHTML = `<div class="pcol pre">${pedal(0)}${pedal(1)}</div>` + [2, 3, 4].map(i => `<div class="pcol">${pedal(i)}</div>`).join('');
-    box.addEventListener('click', e => {
+    // No dedo, como o botão do pé: tocar liga ou desliga (vale ao tirar o dedo) e segurar abre o editor do efeito.
+    // Por eventos de ponteiro, como os quatro botões: não depende do "click" do navegador, que no iPad pode não vir.
+    let touch = null;
+    const drop = () => { if (touch) { clearTimeout(touch.timer); touch.el.classList.remove('down'); touch = null; } };
+    box.addEventListener('pointerdown', e => {
       const el = e.target.closest('.pedal');
       if (!el) return;
-      if (el.classList.contains('back')) swapPre(); else toggleFx(Number(el.dataset.slot));
+      e.preventDefault(); drop();
+      box.setPointerCapture?.(e.pointerId);
+      const slot = Number(el.dataset.slot);
+      el.classList.add('down');
+      touch = { id: e.pointerId, el, slot, timer: setTimeout(() => { drop(); if (mode === 'stomp') { openFxEdit(slot); render(); } }, prefs.holdMs) };
     });
+    const up = e => {
+      if (!touch || e.pointerId !== touch.id) return;
+      const { el, slot } = touch;
+      drop();
+      if (e.type !== 'pointerup' || mode !== 'stomp') return;
+      if (el.classList.contains('back')) swapPre(); else toggleFx(slot);
+    };
+    box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
+    box.addEventListener('contextmenu', e => e.preventDefault());
   }
   box.querySelectorAll('.pedal').forEach(el => {
     const i = Number(el.dataset.slot);
@@ -1434,7 +1452,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 27; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 28; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;
@@ -1472,34 +1490,156 @@ setInterval(tick, 1000); tick();
 $('gear').onclick = showSettings;
 $('modeTag').onclick = e => { const m = e.target.closest('[data-mode]')?.dataset.mode; if (m) setMode(m); };
 showWire();
-$('qbars').addEventListener('click', e => {
+// ---------- toque na tela ----------
+// Pedido do Jota (18/12/2026): mexer nos valores e rolar as listas com o dedo, além dos botões do pé.
+const DRAG_PX = 8;        // até aqui o dedo só tocou; passando disto, é arrasto
+const DRAG_SEND_MS = 80;  // no arrasto, no máximo uma mensagem a cada tanto (o pé segurado manda a cada 120 ms)
+
+// Barras (Edição Rápida e editor de efeito): tocar escolhe a barra; arrastar para cima ou para baixo muda o valor.
+// O valor anda com o dedo a partir de onde estava (a altura da barra = o curso inteiro). Um toque sozinho nunca
+// muda valor: um esbarrão na tela, no palco, não vira um salto de volume.
+function barStart(it) { // de onde o arrasto parte; null = ainda não dá para mexer (valor não lido)
+  const st = nanoState();
+  if (it.kind === 'power') return {};
+  if (it.kind === 'amp') return st.amp ? { raw: st.amp[it.knob] } : null;
+  const v = st.params[it.slot]?.[it.index];
+  return v === undefined ? null : it.kind === 'opt' ? { k: optionIndex(it.param, v) } : { n: v };
+}
+function barApply(d) { // d.dy = quanto o dedo subiu desde o começo do arrasto. Devolve false se a barra já não existe.
+  const it = editItems().find(x => x.id === d.it.id), st = nanoState();
+  if (!it || it.off || it.kind !== d.it.kind || it.param !== d.it.param || mode !== d.mode || !nanoReady()) return false;
+  const frac = d.dy / d.h;
+  if (it.kind === 'power') { // para cima liga, para baixo desliga
+    const on = frac > .15 ? true : frac < -.15 ? false : null;
+    if (on !== null && on !== !!st.fxOn?.[it.slot]) toggleFx(it.slot);
+    return true;
+  }
+  if (it.kind === 'amp') {
+    if (!st.amp) return false;
+    const raw = ampDragged(d.from.raw, frac, st.ampRead?.[it.knob] ?? -1);
+    if (raw !== st.amp[it.knob]) nano.setAmp(it.knob, raw);
+    return true;
+  }
+  const v = st.params[it.slot]?.[it.index];
+  if (v === undefined) return false;
+  const read = st.paramsRead[it.slot]?.[it.index];
+  if (it.kind === 'opt') { // lista de opções: uma opção a cada pedaço da barra
+    const count = it.param[1].length, px = Math.max(26, Math.min(d.h / Math.max(1, count - 1), d.h * .22));
+    const k = Math.max(0, Math.min(count - 1, d.from.k + Math.round(d.dy / px)));
+    if (k !== optionIndex(it.param, v)) nano.setParam(it.slot, it.index, read !== undefined && optionIndex(it.param, read) === k ? read : optionValue(it.param, k));
+    return true;
+  }
+  let n = dragged(it.param, d.from.n, frac);
+  if (shownValue(it.param, n) === shownValue(it.param, v)) return true; // o número mostrado não mudou: nada a mandar
+  // De volta ao valor que foi lido: manda o exato, para a Nano reconhecer que o preset voltou ao que estava.
+  if (read !== undefined && shownValue(it.param, read) === shownValue(it.param, n)) n = read;
+  nano.setParam(it.slot, it.index, n);
+  return true;
+}
+function barPump() {
+  const d = barDrag;
+  if (!d || d.timer) return;
+  const wait = d.sent + DRAG_SEND_MS - performance.now();
+  if (wait > 0) { d.timer = setTimeout(() => { d.timer = null; barPump(); }, wait); return; }
+  d.sent = performance.now();
+  if (!barApply(d)) barEnd();
+}
+function barEnd(e) {
+  const d = barDrag;
+  if (!d || (e && e.pointerId !== d.id)) return;
+  barDrag = null;
+  clearTimeout(d.timer);
+  qbox.classList.remove('dragging');
+  if (d.from) barApply(d); // o último ponto do dedo
+  else if (e?.type === 'pointerup' && d.it.kind === 'model' && mode === d.mode) openPick();
+  render();
+}
+const qbox = $('qbars');
+qbox.addEventListener('pointerdown', e => {
   const el = e.target.closest('.qbar'), it = el && editItems().find(x => x.id === el.dataset.id);
-  if (!it) return;
+  if (!it || barDrag) return;
+  e.preventDefault();
   if (it.off) return toast(`${it.group} está desligado. Ligue na tela Efeitos para mexer nele`);
-  editChoose(it); render();
-  if (it.kind === 'model') openPick();
+  editChoose(it);
+  barDrag = { id: e.pointerId, it, mode, y: e.clientY, h: Math.max(60, el.querySelector('.qtrack').clientHeight), from: null, dy: 0, sent: 0, timer: null };
+  qbox.setPointerCapture?.(e.pointerId);
+  render();
 });
-// Escolha do modelo no dedo: tocar numa linha escolhe; tocar na escolhida confirma.
-$('mlist').addEventListener('click', e => {
-  const row = e.target.closest('.prow');
+qbox.addEventListener('pointermove', e => {
+  const d = barDrag;
+  if (!d || e.pointerId !== d.id || d.it.kind === 'model') return;
+  if (!d.from) { // ainda é toque
+    if (Math.abs(e.clientY - d.y) < DRAG_PX) return;
+    if (!nanoReady() || !(d.from = barStart(d.it))) return;
+    d.y = e.clientY; // o valor parte daqui, sem pulo
+    qbox.classList.add('dragging');
+  }
+  d.dy = d.y - e.clientY;
+  barPump();
+});
+qbox.addEventListener('pointerup', barEnd); qbox.addEventListener('pointercancel', barEnd);
+qbox.addEventListener('contextmenu', e => e.preventDefault());
+
+// Listas em cascata (presets, efeitos, captura e cab): arrastar o dedo rola a lista, uma linha a cada altura de
+// linha; soltar com o dedo em movimento deixa a lista correr mais um pouco, e tocar nela a faz parar.
+// Tocar numa linha escolhe; tocar na escolhida confirma. Nada vai para a Nano só por rolar.
+function fingerList(box, { move, tap, ok }) {
+  let d = null, coast = null;
+  const pitch = () => { const m = /^([\d.]+)(vh|px)$/.exec(getComputedStyle(box).getPropertyValue('--rowh').trim()); return Math.max(24, m ? (m[2] === 'vh' ? innerHeight * m[1] / 100 : Number(m[1])) : 56); };
+  box.addEventListener('pointerdown', e => {
+    if (d || !ok()) return;
+    e.preventDefault();
+    const coasting = !!coast;
+    clearTimeout(coast); coast = null;
+    // Parar a lista que corria não é escolher a linha.
+    d = { id: e.pointerId, y: e.clientY, row: e.target.closest('.prow'), moved: coasting, done: 0, pitch: pitch(), trail: [[e.timeStamp, e.clientY]] };
+    box.setPointerCapture?.(e.pointerId);
+  });
+  box.addEventListener('pointermove', e => {
+    if (!d || e.pointerId !== d.id) return;
+    const dy = d.y - e.clientY; // dedo para cima = a lista sobe = vêm as linhas de baixo
+    if (!d.moved) { if (Math.abs(dy) < DRAG_PX) return; d.moved = true; }
+    d.trail.push([e.timeStamp, e.clientY]); if (d.trail.length > 8) d.trail.shift();
+    const want = Math.round(dy / d.pitch);
+    for (; d.done < want; d.done++) move(1);
+    for (; d.done > want; d.done--) move(-1);
+  });
+  const end = e => {
+    if (!d || e.pointerId !== d.id) return;
+    const was = d; d = null;
+    if (e.type !== 'pointerup' || !ok()) return;
+    if (!was.moved) return tap(was.row);
+    // A hora é a do próprio toque (não a de quando a página conseguiu atendê-lo): tela lenta não inventa velocidade.
+    const recent = was.trail.filter(p => e.timeStamp - p[0] < 130);
+    if (recent.length < 2) return;
+    const first = recent[0], last = recent[recent.length - 1];
+    const v = (first[1] - last[1]) / Math.max(1, last[0] - first[0]); // px por ms
+    if (Math.abs(v) < .5) return;
+    let speed = Math.min(Math.abs(v), 4), left = 30;
+    const step = () => { coast = null; if (!ok() || left-- <= 0 || speed < .25) return; move(Math.sign(v)); speed *= .86; coast = setTimeout(step, was.pitch / speed); };
+    coast = setTimeout(step, was.pitch / speed);
+  };
+  box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
+  box.addEventListener('contextmenu', e => e.preventDefault());
+}
+fingerList($('mlist'), { ok: () => mode === 'fxpick', move: pickMove, tap: row => {
   if (!row) return;
   const k = Number(row.dataset.k);
   if (k === pickSel) pickConfirm(); else { pickSel = k; render(); }
-});
-// Lista de presets no dedo: tocar numa linha escolhe; tocar na escolhida confirma.
-$('plist').addEventListener('click', e => {
-  const n = Number(e.target.closest('.prow')?.dataset.n);
+} });
+fingerList($('plist'), { ok: () => mode === 'list', move: listMove, tap: row => {
+  const n = Number(row?.dataset.n);
   if (!n) return;
   if (n === listSel) listConfirm(); else { listSel = n; render(); }
-});
-$('tapbox').addEventListener('pointerdown', e => { e.preventDefault(); tapBeat(); });
-// Captura e Cab/IR no dedo: tocar numa linha escolhe (e passa para aquela lista); tocar na escolhida carrega.
-for (const which of [0, 1]) $('blist' + which).addEventListener('click', e => {
-  const key = e.target.closest('.prow')?.dataset.key;
+} });
+// Captura e Cab/IR: tocar ou rolar uma lista passa os botões 1 e 2 para ela; tocar na escolhida carrega.
+for (const which of [0, 1]) fingerList($('blist' + which), { ok: () => mode === 'blocks', move: dir => { blockSide = which; blockMove(dir); }, tap: row => {
+  const key = row?.dataset.key;
   if (!key) return;
   if (blockSide === which && blockSel[which] === key) return blockConfirm();
   blockSide = which; blockSel[which] = key; render();
-});
+} });
+$('tapbox').addEventListener('pointerdown', e => { e.preventDefault(); tapBeat(); });
 // SALVAR: segurar o dedo pelo tempo de "segurar"; soltar antes só avisa. CANCELAR: um toque.
 const saveBtn = $('saveBtn');
 const saveStop = fired => {

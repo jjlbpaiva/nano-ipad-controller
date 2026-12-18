@@ -148,6 +148,7 @@ button:focus-visible { outline: none; }
 .qval small { font-size: clamp(11px, min(2vh, calc(100vw / var(--qn) * .17)), 18px); letter-spacing: .12em; color: rgb(var(--ink) / .75); text-transform: uppercase; line-height: 1; }
 .qval small:empty { display: none; }
 .qname { height: 2.1em; font-size: clamp(13px, min(2.5vh, calc(100vw / var(--qn) * .2)), 26px); font-weight: 600; line-height: 1.05; color: var(--dim); text-align: center; overflow: hidden; }
+.qbars.dragging .qfill { transition: none; } /* no arrasto a barra anda junto com o dedo */
 .qbar.sel .qtrack { border-color: var(--c); box-shadow: 0 0 26px var(--cg); }
 .qbar.sel .qfill { opacity: 1; }
 .qbar.sel .qname { color: var(--c); }
@@ -236,7 +237,7 @@ button:focus-visible { outline: none; }
 .pedal .model { max-width: 100%; font-size: clamp(18px, 2.6vh, 28px); font-weight: 600; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color .15s; }
 .pedal.on .model { color: var(--amber); }
 .pedal.empty .model { color: var(--none); }
-.pedal:active .art { transform: scale(.97); }
+.pedal:active .art, .pedal.down .art { transform: scale(.97); }
 
 .fxrow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; padding: 2.2vh 0 2.6vh; }
 .fx { text-align: center; padding: 0 6px; min-width: 0; }

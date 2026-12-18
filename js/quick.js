@@ -95,6 +95,14 @@ export function stepped(p, n, dir) {
   return to === from ? null : nanoValue(p, to);
 }
 
+// Arrasto com o dedo na barra: `frac` é quanto o dedo andou, em frações da altura da barra (para cima positivo),
+// a partir do valor `start` de quando o arrasto começou. A barra acompanha o dedo; o valor cai sempre num número
+// que a tela mostra (passo do parâmetro). Sem sair do número de partida, devolve o próprio `start`.
+export function dragged(p, start, frac) {
+  const shown = shownValue(p, Math.max(0, Math.min(1, start + frac)));
+  return shown === shownValue(p, start) ? start : nanoValue(p, shown);
+}
+
 // Gain e Level: 0-255 na Nano, mostrados em porcentagem; cada pisada anda 5 pontos.
 export const ampPercent = raw => Math.round(raw * 100 / 255);
 // `read`: o valor lido da Nano antes das mudanças. Voltar à porcentagem dele devolve o valor exato (sem
@@ -102,5 +110,11 @@ export const ampPercent = raw => Math.round(raw * 100 / 255);
 export function ampStepped(raw, dir, read = -1) {
   const from = ampPercent(raw), to = Math.max(0, Math.min(100, from + 5 * dir));
   if (to === from) return null;
+  return read >= 0 && ampPercent(read) === to ? read : Math.round(to * 255 / 100);
+}
+// Arrasto com o dedo: a barra inteira = 100 pontos, de um em um. Mesmas regras de volta ao valor lido.
+export function ampDragged(start, frac, read = -1) {
+  const from = ampPercent(start), to = Math.max(0, Math.min(100, Math.round(from + frac * 100)));
+  if (to === from) return start;
   return read >= 0 && ampPercent(read) === to ? read : Math.round(to * 255 / 100);
 }
