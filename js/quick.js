@@ -2,7 +2,7 @@
 // quanto anda cada pisada. Regras trazidas do app do Mac (projeto anterior, firmware/src/nano_ble.cpp), que as
 // tirou da referência do DrD85 (main/ui.c: param_from_normalized) e as conferiu na Nano do Jota em 17/12/2026.
 import { FX_MODELS } from './fx-models.js';
-import { FX_PARAMS } from './fx-params.js';
+import { FX_PARAMS, FX_ORDER } from './fx-params.js';
 import { AMP } from './protocol.js';
 
 // De cada overdrive, modulação, delay e reverb do preset, estes parâmetros (pelo nome na tabela; o primeiro que
@@ -37,6 +37,27 @@ export function quickList(state) {
   });
   return list;
 }
+
+// Editor de efeito: tudo de uma posição, na ordem em que o editor da Nano mostra. Primeiro o próprio efeito
+// (kind 'model': trocar o modelo) e o liga/desliga (kind 'power'); depois todos os parâmetros: de girar (kind 'fx')
+// e listas de opções (kind 'opt'). Posição vazia: só o item do efeito. Com o efeito desligado os parâmetros vêm
+// com off (não dá para ler nem mexer).
+export function effectItems(state, slot) {
+  const type = state?.fxType?.[slot] || 0, model = FX_MODELS[type], params = FX_PARAMS[type] || [];
+  const cat = model?.[1] || 'none', group = model?.[0] || (type ? `Modelo ${type}` : 'vazio'), off = !state?.fxOn?.[slot];
+  const list = [{ id: `fx${slot}:model`, kind: 'model', cat, slot, type, group, name: 'Efeito' }];
+  if (!model) return list;
+  list.push({ id: `fx${slot}:power`, kind: 'power', cat, slot, group, name: 'Ligado' });
+  for (const index of FX_ORDER[type] || params.map((_, i) => i)) {
+    const p = params[index];
+    list.push({ id: `fx${slot}:${index}`, kind: isRange(p) ? 'fx' : 'opt', cat, slot, index, param: p, group, name: p[0], off });
+  }
+  return list;
+}
+// Lista de opções: opção = round(n × (quantidade − 1)); de volta, n = opção / (quantidade − 1) (referência do DrD85:
+// option_index e o envio da escolha, main/ui.c).
+export const optionIndex = (p, n) => Math.round(Math.max(0, Math.min(1, n)) * Math.max(0, p[1].length - 1));
+export const optionValue = (p, i) => (p[1].length > 1 ? i / (p[1].length - 1) : 0);
 
 // Valor mostrado a partir do valor da Nano (0-1): mín + n^(1/skew) × (máx − mín), arredondado ao passo.
 export function shownValue(p, n) {

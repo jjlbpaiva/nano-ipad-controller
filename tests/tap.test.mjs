@@ -1,7 +1,7 @@
 // Tap: o tempo medido pelas pisadas e o que vai para a Nano.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TapTempo, bpmText } from '../js/tap.js';
+import { TapTempo } from '../js/tap.js';
 import { NanoDemo } from '../js/nano.js';
 import { MSG, tempoScreen, METRO_DEFAULT } from '../js/protocol.js';
 
@@ -22,7 +22,6 @@ test('pisadas: média dos últimos intervalos, uma casa decimal, 40 a 240 BPM', 
   const many = new TapTempo();
   for (let i = 0; i < 8; i++) many.tap(i * 1000);       // 60 BPM
   assert.equal(many.tap(7000 + 500), 66.7, 'só as 6 últimas pisadas contam: 4 × 1000 + 500 ms');
-  assert.equal(bpmText(120), '120'); assert.equal(bpmText(97.5), '97.5'); assert.equal(bpmText(119.96), '120');
 });
 
 function rig(firmware = '2.3.0+abc') {

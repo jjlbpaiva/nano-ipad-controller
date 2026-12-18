@@ -2,7 +2,8 @@
 
 Uso: python3 tools/gen_models.py caminho/para/fx_models.c
 - js/fx-models.js: nome e categoria de cada modelo.
-- js/fx-params.js: os parâmetros de cada modelo, na ordem dos índices que a Nano usa (FxValue, FxParameters).
+- js/fx-params.js: os parâmetros de cada modelo, na ordem dos índices que a Nano usa (FxValue, FxParameters),
+  a ordem em que o editor os mostra e os modelos que cada posição aceita.
 """
 import json
 import re
@@ -53,5 +54,28 @@ for block in re.finditer(r"static const nano_param_t m(\d+)_params\[\] = \{(.*?)
     count += 1
 out.append("};")
 assert count == len(rows), (count, len(rows))
+
+# Ordem de exibição dos parâmetros no editor (índices); modelo sem lista mostra na ordem dos índices.
+out += ["// tipo -> ordem em que o editor mostra os parâmetros (índices). Sem entrada: a ordem dos índices.", "export const FX_ORDER = {"]
+orders = dict(re.findall(r"static const uint8_t m(\d+)_order\[\] = \{([^}]*)\};", src))
+used = re.findall(r"\{\s*(\d+),\s*\"[^\"]+\",\s*NANO_ICON_\w+,[^}]*?m\d+_params,\s*(m\d+_order|NULL)\s*\}", src)
+assert len(used) == len(rows), (len(used), len(rows))
+for t, order in used:
+    if order == "NULL":
+        continue
+    assert order == f"m{t}_order", (t, order)
+    out.append(f"  {t}: [{', '.join(x.strip() for x in orders[t].split(','))}],")
+out.append("};")
+
+# Modelos que cada posição aceita (PRE 1, PRE 2, POST 1, POST 2, POST 3), na ordem do editor.
+out += ["// posição (0-4) -> modelos que ela aceita, na ordem do editor", "export const SLOT_MODELS = ["]
+slots = re.findall(r"static const uint32_t NANO_SLOT(\d)_MODELS\[\] = \{([^}]*)\};", src)
+assert [n for n, _ in slots] == ["0", "1", "2", "3", "4"], slots
+known = {t for t, _, _ in rows}
+for _, models in slots:
+    ids = [x.strip() for x in models.split(",")]
+    assert all(i in known for i in ids), ids
+    out.append(f"  [{', '.join(ids)}],")
+out.append("];")
 open("js/fx-params.js", "w", encoding="utf-8").write("\n".join(out) + "\n")
 print(f"{len(rows)} modelos, {count} com parâmetros")

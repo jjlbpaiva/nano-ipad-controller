@@ -68,7 +68,7 @@ button:focus-visible { outline: none; }
 .modeTag { margin-right: auto; display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.07); font-size: 16px; letter-spacing: .2em; font-weight: 600; }
 .modeTag span { padding: 4px 14px; border-radius: 8px; color: var(--faint); transition: background .15s, color .15s; }
 .mode-presets .m-presets, .mode-list .m-presets, .mode-tap .m-presets, .mode-stomp .m-stomp, .mode-edit .m-edit { background: var(--amber); color: #1a1203; }
-.mode-list .m-presets, .mode-tap .m-presets { background: rgba(255,178,36,.22); color: var(--amber); }
+.mode-list .m-presets, .mode-tap .m-presets, .mode-fxedit .m-stomp, .mode-fxpick .m-stomp { background: rgba(255,178,36,.22); color: var(--amber); }
 .clock { font-size: 22px; color: var(--dim); font-variant-numeric: tabular-nums; letter-spacing: .06em; }
 .gear { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; }
 .gear svg { width: 24px; height: 24px; fill: var(--dim); }
@@ -108,11 +108,12 @@ button:focus-visible { outline: none; }
 .mode-stomp .pname, .mode-edit .pname, .mode-tap .pname { margin-top: 0; text-shadow: none; }
 .mode-stomp .chain, .mode-edit .chain, .mode-tap .chain { margin-top: 1vh; }
 /* cada tela mostra só o seu centro */
-.qbars, .plist, .tapbox { display: none; }
+.qbars, .plist, .tapbox, .fxhead { display: none; }
 #app:not(.mode-stomp) .pedals { display: none; }
 .mode-edit .qbars, .mode-tap .tapbox { display: flex; }
-.mode-list .plist { display: block; }
-.mode-stomp .fxrow, .mode-edit .fxrow, .mode-list .fxrow, .mode-tap .fxrow, .mode-list .hero { display: none; }
+.mode-fxedit .qbars { display: grid; }
+.mode-list #plist, .mode-fxpick #mlist, .mode-fxedit .fxhead, .mode-fxpick .fxhead { display: block; }
+#app:not(.mode-presets) .fxrow, .mode-list .hero, .mode-fxedit .hero, .mode-fxpick .hero { display: none; }
 
 /* Edição Rápida: barras em pé, com o valor no meio. Uma cor por grupo (pedido do Jota): captura, overdrive,
    modulação, delay, reverb. --qn = quantas barras há: com muitas, letras menores. */
@@ -138,6 +139,32 @@ button:focus-visible { outline: none; }
 .qbar.blank .qval b, .qbar.off .qval b { font-size: clamp(12px, calc(100vw / var(--qn) * .16), 15px); letter-spacing: .16em; color: var(--faint); text-shadow: none; }
 .qbar.off .qname, .qbar.off .qgroup { color: var(--faint); }
 .qnone { align-self: center; font-size: 24px; color: var(--dim); }
+/* Editor de efeito: as mesmas barras, com tudo do efeito; passando de 14 colunas, duas fileiras (--per = colunas) */
+.qbar.c-comp { --c: #3fd0c0; --cg: rgba(63,208,192,.28); }
+.qbar.c-eq, .qbar.c-util, .qbar.c-gate, .qbar.c-none { --c: #a9b7c6; --cg: rgba(169,183,198,.25); }
+.qbar.c-filter { --c: #e3c04a; --cg: rgba(227,192,74,.28); }
+.qbar.c-wah { --c: #e08a4a; --cg: rgba(224,138,74,.28); }
+.qbar.c-pitch { --c: #f08fd0; --cg: rgba(240,143,208,.28); }
+.qbars.full { grid-template-columns: repeat(var(--per), minmax(0, 132px)); grid-auto-rows: minmax(0, 1fr); justify-content: center; row-gap: 1vh; padding-top: .6vh; }
+.qbars.full .qbar { max-width: none; }
+.qbars.full .qgroup { display: none; }
+.qbar.k-model { grid-column: span 2; }
+.qart { position: absolute; inset: 6% 0; }
+.qart svg { width: 100%; height: 100%; filter: drop-shadow(0 8px 14px rgba(0,0,0,.6)); transition: filter .15s; }
+.qbar.k-model.dim .qart svg { filter: saturate(.25) brightness(.58); }
+.qbar.k-model .qtrack { background: none; border-color: transparent; }
+.qbar.k-model.sel .qtrack { border-color: var(--c); background: rgba(255,255,255,.03); }
+/* opção escrita (lista de opções, ligado/desligado): cabe em duas linhas */
+.qbar.text .qval { white-space: normal; padding: 0 3px; }
+.qbar.text .qval b { font-size: clamp(13px, min(3vh, calc(100vw / var(--qn) * .21)), 30px); line-height: 1.02; text-align: center; overflow-wrap: anywhere; }
+.qbar.text.off .qval b, .qbar.text.blank .qval b { font-size: clamp(12px, calc(100vw / var(--qn) * .16), 15px); }
+
+/* Cabeçalho do editor de efeito: posição, efeito e o que ele é */
+.fxhead { flex: none; padding: 1.2vh 2vw 0; text-align: center; }
+.fxh-top { display: flex; justify-content: center; align-items: center; gap: 14px; font-size: clamp(15px, 2.3vh, 22px); letter-spacing: .2em; color: var(--dim); text-transform: uppercase; }
+.fxhead h2 { margin: .3vh 0 0; font-size: clamp(34px, 7vh, 64px); font-weight: 600; line-height: 1.05; color: var(--text); }
+.fxhead p { margin: .4vh 0 0; min-height: 1.3em; font-size: clamp(16px, 2.7vh, 25px); color: var(--dim); }
+.fxhead p b, .pdesc b { color: var(--amber); font-weight: 600; }
 
 /* Lista de presets: cascata, com o escolhido no meio (--d = distância até o escolhido, --ad = a mesma sem sinal, --s = o sinal) */
 .plist { flex: 1 1 0; min-height: 0; position: relative; overflow: hidden; --rowh: 7.4vh; --indent: 4vw; }
@@ -153,6 +180,15 @@ button:focus-visible { outline: none; }
 .prow.sel { font-size: clamp(34px, 8vh, 76px); font-weight: 600; color: var(--amber); background: linear-gradient(90deg, rgba(255,178,36,.14), rgba(255,178,36,0) 85%); box-shadow: inset 4px 0 0 var(--amber); }
 .prow.sel .pn { color: var(--amber); }
 .prow.sel.blank .pt { color: var(--amber-soft); }
+/* Lista de efeitos (troca do modelo): a mesma cascata; o escolhido mostra a descrição e o aparelho de verdade */
+.prow .pbody { display: flex; flex-direction: column; min-width: 0; }
+.prow .pdesc { display: none; white-space: normal; font-size: clamp(15px, 2.5vh, 23px); font-weight: 500; line-height: 1.2; color: var(--text); opacity: .85; padding-bottom: .5vh; }
+.mlist { --rowh: 6.4vh; }
+.mlist .prow { align-items: center; transform: translate(calc(var(--d) * var(--indent)), calc(-50% + var(--d) * var(--rowh) + var(--s) * 5.4vh)); font-size: clamp(20px, 3.8vh, 34px); }
+.mlist .prow .pn { width: 4.6em; flex: none; }
+.mlist .prow.sel { font-size: clamp(30px, 6.4vh, 60px); align-items: flex-start; }
+.mlist .prow.sel .pn { padding-top: .55em; }
+.mlist .prow.sel .pdesc { display: block; }
 
 /* Tap / Tempo: o BPM grande no centro */
 .tapbox { flex: 1 1 0; min-height: 0; flex-direction: column; align-items: center; justify-content: center; gap: .6vh; position: relative; }
@@ -165,16 +201,22 @@ button:focus-visible { outline: none; }
 .tbeat.hit { animation-name: beathit; }
 @keyframes beat { 0% { opacity: 1; box-shadow: 0 0 22px var(--amber); } 35%, 100% { opacity: .15; box-shadow: none; } }
 @keyframes beathit { 0% { opacity: 1; box-shadow: 0 0 22px var(--amber); } 35%, 100% { opacity: .15; box-shadow: none; } }
-.pedals { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; padding: 2vh 0 2.2vh; }
+.pedals { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; padding: 2vh 0 2.2vh; }
+/* cada coluna fica em cima do seu botão; na primeira, PRE 1 e PRE 2, um atrás do outro */
+.pcol { position: relative; min-width: 0; min-height: 0; }
+.pcol .pedal { position: absolute; inset: 0; transition: transform .28s ease, opacity .28s, filter .28s; }
+.pcol.pre .pedal.front { z-index: 2; transform: translateX(-9%); }
+.pcol.pre .pedal.back { z-index: 1; transform: translate(27%, -5%) scale(.7); opacity: .6; }
+.pcol.pre .pedal.back .model { visibility: hidden; }
 .pedal { display: flex; flex-direction: column; align-items: center; min-width: 0; min-height: 0; gap: .9vh; }
 .pedal .slot { display: flex; align-items: center; height: 22px; font-size: 14px; letter-spacing: .24em; color: var(--dim); }
 .pedal .slot b:not(:empty) { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 8px; border-radius: 6px; background: rgba(255,178,36,.15); color: var(--amber); letter-spacing: 0; font-weight: 600; }
 .pedal .art { position: relative; flex: 1 1 0; min-height: 0; width: 100%; }
 .pedal .art svg { position: absolute; inset: 0; width: 100%; height: 100%; filter: saturate(.25) brightness(.58); transition: filter .15s; }
 .pedal.on .art svg { filter: drop-shadow(0 12px 18px rgba(0,0,0,.7)); }
-.pedal .led { fill: #3a1512; }
-.pedal.on .led { fill: #ff4a3a; filter: drop-shadow(0 0 4px #ff4a3a); }
-.pedal .ptag { font: 600 11.5px "Barlow Condensed", sans-serif; letter-spacing: .16em; text-anchor: middle; }
+.pedal .led, .qart .led { fill: #3a1512; }
+.pedal.on .led, .qbar.k-model:not(.dim) .qart .led { fill: #ff4a3a; filter: drop-shadow(0 0 4px #ff4a3a); }
+.pedal .ptag, .qart .ptag { font: 600 11.5px "Barlow Condensed", sans-serif; letter-spacing: .16em; text-anchor: middle; }
 .pedal .model { max-width: 100%; font-size: clamp(18px, 2.6vh, 28px); font-weight: 600; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color .15s; }
 .pedal.on .model { color: var(--amber); }
 .pedal.empty .model { color: #333; }
@@ -344,6 +386,7 @@ button:focus-visible { outline: none; }
   .pname { font-size: 11vh; }
   .fxrow { grid-template-columns: repeat(5, 1fr); gap: 8px; }
   .switches { grid-template-columns: repeat(2, 1fr); height: 34vh; }
+  .pedals { gap: 8px; }
   .grid, .mappick { grid-template-columns: 1fr; }
   .brand { display: none; }
 }

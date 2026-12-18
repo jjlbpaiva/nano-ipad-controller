@@ -1,6 +1,7 @@
 // Tap: o tempo pelas pisadas. Como no controlador do DrD85 (main/ui.c, on_metro_tap, commit 7e19f2a): a média dos
 // últimos intervalos (até 6 pisadas), uma pausa de 2 s começa de novo, e só vale entre 40 e 240 BPM (a faixa do
-// aplicativo da Nano). O resultado tem uma casa decimal, como lá.
+// aplicativo da Nano). O resultado tem uma casa decimal, como lá; a tela de Tap arredonda para inteiro antes de mandar
+// (pedido do Jota).
 import { TEMPO_MIN, TEMPO_MAX } from './protocol.js';
 
 export const TAP_PAUSE_MS = 2000, TAP_KEEP = 6;
@@ -20,6 +21,3 @@ export class TapTempo {
     return Math.round(bpm * 10) / 10;
   }
 }
-
-// "120" ou "97.5": sem casa decimal quando o tempo é inteiro.
-export const bpmText = bpm => (Math.abs(bpm - Math.round(bpm)) < 0.05 ? String(Math.round(bpm)) : bpm.toFixed(1));

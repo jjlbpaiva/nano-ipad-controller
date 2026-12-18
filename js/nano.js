@@ -11,8 +11,8 @@
 import { SETTLE_MS, sleep, within, forgotten, canWatch, seen, pick, named, refused, explain, NANO_NAMES, CHOC_NAMES } from './ble.js';
 import { UUID, MSG, PRESETS, frame, Reassembler, parseState, parsePresetChange, parseTuner, fieldVarint,
   fullStateRequest, currentStateRequest, presetChange, presetChangeAck, fxBypass, tunerMode,
-  ampKnob, fxParam, fxParamsRequest, parseFxParams, tempoScreen, parseTempo, TEMPO_MIN, TEMPO_MAX, METRO_DEFAULT } from './protocol.js';
-import { FX_PARAMS } from './fx-params.js';
+  ampKnob, fxParam, fxParamsRequest, parseFxParams, fxModelSelect, tempoScreen, parseTempo, TEMPO_MIN, TEMPO_MAX, METRO_DEFAULT } from './protocol.js';
+import { FX_PARAMS, SLOT_MODELS } from './fx-params.js';
 
 const REPLY_MS = 4000;   // sem nenhum pacote da Nano por 4 s, pede de novo (proposta). O estado completo pode levar
                          // mais que isso num Bluetooth ruim: cada pacote que chega renova a espera.
@@ -26,6 +26,7 @@ const VALUE_MS = {
   switchedOn: 400,  // efeito recém-ligado: os valores são lidos um instante depois
   reply: 2000,      // espera pela resposta com os valores
   confirm: 500,     // depois da última mudança feita daqui, relê para confirmar
+  model: 300,       // depois de trocar o modelo de uma posição, relê o estado
   echo: 700,        // um aviso de valor que chega logo depois de uma mudança daqui é o eco dela
 };
 const VALUE_TRIES = 3;
@@ -364,6 +365,27 @@ class NanoBase extends Emitter {
     this.tempoOpen = false; this.state.tempoPending = false;
   }
 
+  // Troca o efeito (modelo) de uma posição. Só modelos que a posição aceita (tabela da referência). Mostra na hora
+  // como sincronizando; o estado relido 300 ms depois confirma (se a Nano disser outro modelo, vale o dela). Os
+  // valores do modelo novo só são lidos depois da espera de carga. Conferido na Nano do Jota em 17/12/2026 pelo app
+  // do Mac: voltar ao modelo anterior traz os valores padrão do modelo, não os que o preset tinha.
+  setFxModel(slot, type) {
+    const st = this.state;
+    if (!this.canEdit || !st.fxType || !SLOT_MODELS[slot]?.includes(type)) return false;
+    if (st.fxType[slot] === type) return true;
+    st.fxType[slot] = type; st.dirty = true;
+    this.forgetValues(slot); this.cancelRead();
+    this.quiet(this.ms.loading);
+    this.send(MSG.FxType, fxModelSelect(slot, type));
+    this.lastOwn = Date.now();
+    this.setStatus('syncing');
+    clearTimeout(this.modelTimer);
+    this.modelTimer = setTimeout(() => { this.modelTimer = null; if (this.ready) this.request(); }, this.ms.model);
+    this.awaitReply(false);
+    this.emit('change');
+    return true;
+  }
+
   tuner(on) {
     if (!this.ready) return false;
     this.tunerOn = on;
@@ -516,6 +538,12 @@ export class NanoDemo extends NanoBase {
       const p = Uint8Array.from(payload);
       f.params[p[3]][p[5]] = new DataView(p.buffer).getFloat32(7, true);
       this.touched();
+    } else if (type === MSG.FxType) { // modelo novo na posição: entra com valores "padrão" de mentira
+      const p = Uint8Array.from(payload), slot = fieldVarint(p, 3), model = fieldVarint(p, 4);
+      f.fxType[slot] = model;
+      f.params[slot] = (FX_PARAMS[model] || []).map((x, i) => ((model + i * 23) % 60 + 20) / 100);
+      f.dirty = true;
+      this.reply(MSG.DirtyChanged, [0x18, 1]);
     } else if (type === MSG.FxParamsRequest) {
       const values = f.params[payload[3]], b = new Uint8Array(values.length * 4);
       values.forEach((v, i) => new DataView(b.buffer).setFloat32(4 * i, v, true));

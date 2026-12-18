@@ -247,6 +247,9 @@ export function fxParam(slot, param, normalized) {
   return [0x08, 0x01, 0x18, slot, 0x20, param, 0x2d, ...b];
 }
 
+// FxType (136) { 3: posição 0-4, 4: modelo }: troca o efeito da posição.
+export const fxModelSelect = (slot, type) => [0x18, slot, 0x20, ...varint(type)];
+
 // FxParameters (137) { 1: READ, 3: posição 0-4 }. NUNCA para um efeito desligado: travou a Nano (nota do DrD85).
 export const fxParamsRequest = slot => [0x08, 0x03, 0x18, slot];
 

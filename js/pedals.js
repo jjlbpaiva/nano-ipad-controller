@@ -17,13 +17,15 @@ const CATS = {
 };
 
 // type: número do modelo; cat: categoria (fx-models.js). Sem modelo (type 0): lugar vazio, tracejado.
-export function pedalSvg(type, cat) {
+// `prefix` separa os ids dos degradês quando o mesmo pedal aparece em dois lugares da página (tela Efeitos e
+// editor): com ids repetidos, o desenho que está numa parte escondida deixa o outro sem cor.
+export function pedalSvg(type, cat, prefix = 'p') {
   if (!type) {
     return `<svg viewBox="0 0 120 170" aria-hidden="true"><rect x="12" y="8" width="96" height="154" rx="14" fill="none" stroke="#3a3a40" stroke-width="2" stroke-dasharray="7 7"/></svg>`;
   }
   const c = CATS[cat] || CATS.util;
   const hue = c.hue + (c.sat ? (type * 37) % 25 - 12 : 0);
-  const id = 'p' + type;
+  const id = prefix + type;
   const light = cat === 'wah' ? 24 : 46;
   const body = `hsl(${hue} ${c.sat}% ${light}%)`, top = `hsl(${hue} ${c.sat}% ${light + 12}%)`, low = `hsl(${hue} ${c.sat}% ${light - 14}%)`;
   const ink = cat === 'wah' ? '#d8d8d8' : `hsl(${hue} ${c.sat}% 12%)`;
