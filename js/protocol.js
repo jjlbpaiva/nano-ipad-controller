@@ -23,6 +23,8 @@ export const MSG = {
 };
 
 export const PRESETS = 64;
+export const CAPTURE_SLOTS = 25;   // 5 bancos de 5 lugares
+export const CAB_SLOTS = 5;
 export const FX_SLOTS = 5;
 export const SLOT_NAMES = ['PRE 1', 'PRE 2', 'POST 1', 'POST 2', 'POST 3'];
 
@@ -128,6 +130,11 @@ export function fieldVarint(payload, field) {
 // 32 captura em uso {2 nome}, 33 cab em uso {2 nome}, 46 afinação de referência (float), 63 afinador mudo,
 // 23 contexto (1 = modo de captura), 3-7 botões da captura: Gain, Level, Bass, Mid, Treble (0-255),
 // 55 tempo global (senão é por preset), 56 tempo em BPM (float32), 61 clock MIDI externo mandando o tempo.
+// Captura e Cab/IR: 9 banco da captura (1-5), 11 posição no banco (1-5; 0 = captura desligada), 12 cab (1-5;
+// 0 = desligado); só no estado completo: 17 capturas[] {1 código, 2 nome} (25 lugares) e 19 cabs[] {1 nome,
+// 3 "nome/microfone"} (5 lugares); o cab em uso (33) também traz o caminho no campo 3.
+// Posição 6 (campos 11 e 12): item que veio da Library e não ocupa nenhum lugar. Não está na referência; foi lido
+// na Nano do Jota em 17/12/2026 (docs/09 do projeto anterior). Por isso as posições saem daqui como a Nano as mandou.
 // A Nano omite campos que valem 0.
 export function parseState(payload) {
   const fs = fields(payload);
@@ -136,6 +143,7 @@ export function parseState(payload) {
     fxOn: null, fxType: [0, 0, 0, 0, 0], names: null, firmware: null,
     capture: null, cab: null, tunerHz: null, tunerMuted: false, amp: [0, 0, 0, 0, 0],
     tempo: null, tempoGlobal: false, extClock: false,
+    capBank: 1, capPos: 0, cabPos: 0, cabMic: '', captures: null, cabs: null,
   };
   let presetIndex = 0, fxSeen = false;
   for (const f of fs) {
@@ -158,8 +166,17 @@ export function parseState(payload) {
         if (f.wire === 2 && f.data.length >= FX_SLOTS) { s.fxOn = Array.from(f.data.subarray(0, FX_SLOTS), b => b === 0); fxSeen = true; }
         break;
       case 48: case 49: case 50: case 51: case 52: s.fxType[f.field - 48] = num(f); break;
+      case 9: s.capBank = num(f); break;
+      case 11: s.capPos = num(f); break;
+      case 12: s.cabPos = num(f); break;
+      case 17: if (f.wire === 2) (s.captures ??= []).push(nestedString(f.data, 2) ?? ''); break;
+      case 19:
+        if (f.wire === 2) { const name = nestedString(f.data, 1) ?? ''; (s.cabs ??= []).push({ name, mic: microphone(name, nestedString(f.data, 3) ?? '') }); }
+        break;
       case 32: if (f.wire === 2) s.capture = nestedString(f.data, 2) ?? ''; break;
-      case 33: if (f.wire === 2) s.cab = nestedString(f.data, 2) ?? ''; break;
+      case 33:
+        if (f.wire === 2) { s.cab = nestedString(f.data, 2) ?? ''; s.cabMic = microphone(s.cab, nestedString(f.data, 3) ?? ''); }
+        break;
       case 18:
         if (f.wire === 2) { (s.names ??= []).push(nestedString(f.data, 1) ?? ''); }
         break;
@@ -169,7 +186,15 @@ export function parseState(payload) {
   if (!fxSeen) s.fxType = null; // sem a lista de on/off, os modelos também não valem
   s.preset = presetIndex + 1;
   if (s.names) while (s.names.length < PRESETS) s.names.push('');
+  if (s.capBank < 1 || s.capBank > 5) s.capBank = 1; // como a referência
+  if (s.captures) { s.captures.length = Math.min(s.captures.length, CAPTURE_SLOTS); while (s.captures.length < CAPTURE_SLOTS) s.captures.push(''); }
+  if (s.cabs) { s.cabs.length = Math.min(s.cabs.length, CAB_SLOTS); while (s.cabs.length < CAB_SLOTS) s.cabs.push({ name: '', mic: '' }); }
   return s;
+}
+// O microfone de um IR: o caminho é "nome/microfone", e o microfone pode ter uma barra dele mesmo ("57/2").
+// Separa pelo prefixo "nome/", não pela última barra (visto na Nano do Jota, 17/12/2026).
+export function microphone(name, path) {
+  return name && path.length > name.length + 1 && path.startsWith(name + '/') ? path.slice(name.length + 1) : '';
 }
 
 // SetPresetSlots (29) vindo da Nano (preset trocado no próprio pedal): 4 preset (0-based), 5-8 slots.
@@ -229,6 +254,30 @@ export function tunerMode(on, hz = 440, muted = false) {
   const b = new Uint8Array(4);
   new DataView(b.buffer).setFloat32(0, hz, true);
   return [0x20, 0x01, 0x2d, ...b, 0x30, 0x01, 0x38, muted ? 1 : 0];
+}
+
+// ---------- captura e Cab/IR ----------
+// SelectorValue (28) { 3: qual, 4: valor }: qual 4 = banco e captura de uma vez (valor 0-24), 1 = posição no banco
+// em uso (0 = desligar a captura), 3 = cab (1-5; 0 = desligar).
+const selector = (which, value) => [0x18, which, 0x20, value];
+// Lugar 1-25 (pelo "banco e captura", como o editor escolhe); 0 = desligar.
+export const captureSelect = slot => (slot ? selector(4, slot - 1) : selector(1, 0));
+export const cabSelect = slot => selector(3, slot);
+// A posição que a Nano informa para o item da Library (campos 11 e 12). Mandada de volta no seletor (1 = posição
+// da captura, 3 = cab) traz esse item de volta depois de escolher um lugar ou desligar. FORA DA REFERÊNCIA: testado
+// na Nano do Jota (NanOS 2.3.0) em 17/12/2026, uma vez cada, sem gravar. Só mandar para um preset cujo próprio
+// estado mostrou essa posição.
+export const LIBRARY_POSITION = 6;
+export const captureLibrary = () => selector(1, LIBRARY_POSITION);
+export const cabLibrary = () => selector(3, LIBRARY_POSITION);
+
+// ---------- gravar o preset ----------
+// SavePreset (3) { 1: UPDATE, 3: preset (0-based), 5: nome }: grava o preset em uso no lugar dele, com o nome
+// dado (o mesmo que ele já tem). Devolve null se o nome não cabe numa mensagem (como a referência: 96 bytes).
+export function savePreset(preset, name) {
+  const b = new TextEncoder().encode(name);
+  if (b.length + 8 > 96) return null;
+  return [0x08, 0x01, 0x18, ...varint(preset - 1), 0x2a, ...varint(b.length), ...b];
 }
 
 // ---------- valores (Edição Rápida) ----------

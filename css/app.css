@@ -68,7 +68,7 @@ button:focus-visible { outline: none; }
 .modeTag { margin-right: auto; display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.07); font-size: 16px; letter-spacing: .2em; font-weight: 600; }
 .modeTag span { padding: 4px 14px; border-radius: 8px; color: var(--faint); transition: background .15s, color .15s; }
 .mode-presets .m-presets, .mode-list .m-presets, .mode-tap .m-presets, .mode-stomp .m-stomp, .mode-edit .m-edit { background: var(--amber); color: #1a1203; }
-.mode-list .m-presets, .mode-tap .m-presets, .mode-fxedit .m-stomp, .mode-fxpick .m-stomp { background: rgba(255,178,36,.22); color: var(--amber); }
+.mode-list .m-presets, .mode-tap .m-presets, .mode-blocks .m-presets, .mode-fxedit .m-stomp, .mode-fxpick .m-stomp { background: rgba(255,178,36,.22); color: var(--amber); }
 .clock { font-size: 22px; color: var(--dim); font-variant-numeric: tabular-nums; letter-spacing: .06em; }
 .gear { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; }
 .gear svg { width: 24px; height: 24px; fill: var(--dim); }
@@ -104,15 +104,16 @@ button:focus-visible { outline: none; }
 .scene.tool { flex: none; border-style: dashed; color: var(--faint); font-size: clamp(14px, 2vh, 20px); letter-spacing: .16em; }
 
 /* tela Efeitos: nome do preset pequeno, pedais no centro */
-.mode-stomp .hero, .mode-edit .hero, .mode-tap .hero { flex: none; padding-top: 1.6vh; }
-.mode-stomp .pname, .mode-edit .pname, .mode-tap .pname { margin-top: 0; text-shadow: none; }
-.mode-stomp .chain, .mode-edit .chain, .mode-tap .chain { margin-top: 1vh; }
+.mode-stomp .hero, .mode-edit .hero, .mode-tap .hero, .mode-blocks .hero { flex: none; padding-top: 1.6vh; }
+.mode-stomp .pname, .mode-edit .pname, .mode-tap .pname, .mode-blocks .pname { margin-top: 0; text-shadow: none; }
+.mode-stomp .chain, .mode-edit .chain, .mode-tap .chain, .mode-blocks .chain { margin-top: 1vh; }
 /* cada tela mostra só o seu centro */
-.qbars, .plist, .tapbox, .fxhead { display: none; }
+.qbars, .plist, .tapbox, .fxhead, .blocks { display: none; }
 #app:not(.mode-stomp) .pedals { display: none; }
 .mode-edit .qbars, .mode-tap .tapbox { display: flex; }
 .mode-fxedit .qbars { display: grid; }
-.mode-list #plist, .mode-fxpick #mlist, .mode-fxedit .fxhead, .mode-fxpick .fxhead { display: block; }
+.mode-blocks .blocks { display: grid; }
+.mode-blocks .blist, .mode-list #plist, .mode-fxpick #mlist, .mode-fxedit .fxhead, .mode-fxpick .fxhead { display: block; }
 #app:not(.mode-presets) .fxrow, .mode-list .hero, .mode-fxedit .hero, .mode-fxpick .hero { display: none; }
 
 /* Edição Rápida: barras em pé, com o valor no meio. Uma cor por grupo (pedido do Jota): captura, overdrive,
@@ -394,3 +395,34 @@ button:focus-visible { outline: none; }
 .report { margin-top: 12px; color: var(--dim); font-size: 15px; }
 .report summary { padding: 10px 0; cursor: pointer; }
 .report pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.45 ui-monospace, Menlo, monospace; color: var(--text); }
+
+/* ---------- salvar e cancelar: só aparecem com alteração por gravar; canto de cima, à direita, em toda tela ---------- */
+.savebar { position: absolute; top: 1vh; right: 0; z-index: 6; display: flex; gap: 10px; }
+.savebar[hidden] { display: none; }
+.sb { position: relative; overflow: hidden; height: clamp(42px, 6vh, 56px); padding: 0 22px; border-radius: 14px; border: 1.5px solid var(--amber); color: var(--amber);
+  background: rgba(255,178,36,.08); font-size: clamp(17px, 2.5vh, 24px); font-weight: 600; letter-spacing: .18em; touch-action: none; }
+.sb.ghost { border-color: rgba(255,255,255,.18); color: var(--dim); background: rgba(255,255,255,.03); }
+.sb.ghost:active { background: rgba(255,255,255,.12); color: var(--text); }
+.sb span { position: relative; }
+.sb i { position: absolute; inset: 0; background: rgba(255,178,36,.42); transform: scaleX(0); transform-origin: left; }
+.sb.holding i { transform: scaleX(1); transition: transform var(--hold, 600ms) linear; }
+.sb.holding { color: var(--text); }
+.savebar.saving .sb { opacity: .55; pointer-events: none; }
+.savebar.saving #saveBtn { opacity: 1; background: var(--amber); color: #1a1203; }
+
+/* ---------- captura e Cab/IR: duas cascatas lado a lado; a lista em que os botões andam fica acesa ---------- */
+.blocks { flex: 1 1 0; min-height: 0; grid-template-columns: 1.1fr 1fr; gap: 1.6vw; padding: 1.2vh 0 0; }
+.bcol { display: flex; flex-direction: column; min-height: 0; min-width: 0; border-radius: 18px; border: 1.5px solid transparent; opacity: .4; transition: opacity .15s, border-color .15s, background .15s; }
+.bcol.act { opacity: 1; border-color: rgba(255,178,36,.28); background: rgba(255,178,36,.035); }
+.bcol h3 { margin: 0; padding: 1vh 0 0; text-align: center; font-size: clamp(15px, 2.1vh, 22px); letter-spacing: .28em; font-weight: 600; color: var(--faint); }
+.bcol.act h3 { color: var(--amber); }
+.blist { --rowh: 7.2vh; --indent: .9vw; }
+.blist .prow { left: 5%; width: 88%; align-items: center; gap: 1.2vw; font-size: clamp(17px, 3.1vh, 28px);
+  transform: translate(calc(var(--d) * var(--indent)), calc(-50% + var(--d) * var(--rowh) + var(--s) * 2.4vh)); opacity: calc(1 - var(--ad) * .3); }
+.blist .prow .pn { width: 5em; flex: none; white-space: nowrap; }
+.blist .prow .pt { display: block; }
+.blist .prow.sel { font-size: clamp(24px, 4.8vh, 44px); }
+.blist .prow .pmic { font-size: .5em; letter-spacing: .1em; color: var(--dim); overflow: hidden; text-overflow: ellipsis; }
+.blist .prow .pmic:empty { display: none; }
+.blist .prow.sel .pmic { color: var(--amber-soft); }
+.blist .prow .pcur { font-size: 12px; padding: 2px 8px; }

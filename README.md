@@ -27,11 +27,12 @@ Padrão (mapas do Jota, 18/12/2026):
 
 | Tela | Pisar | Botão 1 | Botão 2 | Botão 3 | Botão 4 |
 |---|---|---|---|---|---|
-| **Presets** (bancos de 4, 16 bancos = 64 presets) | carrega o preset do botão; no preset já carregado, alterna entre o padrão dele e as cenas | segurar: banco − · 2×: lista de presets | segurar: banco + | segurar: Edição Rápida · 2×: Tap / Tempo | segurar: Efeitos · 2×: afinador |
+| **Presets** (bancos de 4, 16 bancos = 64 presets) | carrega o preset do botão; no preset já carregado, alterna entre o padrão dele e as cenas | segurar: banco − · 2×: lista de presets | segurar: banco + · 2×: captura e Cab/IR | segurar: Edição Rápida · 2×: Tap / Tempo | segurar: Efeitos · 2×: afinador |
 | **Efeitos** | liga/desliga o efeito do botão | segurar: edita o efeito · 2×: alterna PRE 1 / PRE 2 | segurar: edita o efeito | segurar: edita o efeito | segurar: edita o efeito · 2×: Presets |
 | **Editor de efeito** (fixo) | 1 e 2 escolhem o item, 3 e 4 mudam | item anterior · 2×: Efeitos | próximo item | valor − · segurar: repete | valor + · segurar: repete |
 | **Troca de efeito** (fixo) | | sobe · segurar: repete | desce · segurar: repete | cancela | confirma e troca |
 | **Edição Rápida** (fixo) | 1 e 2 escolhem o parâmetro, 3 e 4 mudam o valor | parâmetro anterior · 2×: Presets | próximo parâmetro | valor − · segurar: repete | valor + · segurar: repete |
+| **Captura e Cab/IR** (fixo) | | sobe · segurar: repete | desce · segurar: repete | troca de lista (captura ↔ Cab/IR) | carrega o escolhido · 2×: Presets |
 | **Lista de presets** (fixo) | | sobe · segurar: repete | desce · segurar: repete | cancela | confirma e carrega |
 | **Tap / Tempo** (fixo) | | −1 BPM · segurar: repete | +1 BPM · segurar: repete | tap | sai para Presets |
 | **Afinador** | qualquer botão sai | | | | |
@@ -84,7 +85,7 @@ mudam). Segurar 2× no botão 1 volta a Efeitos (proposta).
 - A troca manda a mensagem 136 (`{ 3: posição, 4: modelo }`, `nano_fx_model_select`), relê o estado 0,3 s depois e só
   volta a pedir valores 0,9 s depois (tempos do projeto anterior, conferidos na Nano do Jota pelo app do Mac). O
   modelo novo entra com os valores padrão dele; voltar ao modelo anterior **não** traz de volta os valores do preset.
-- Não grava (a página não tem SAVE): tudo fica como EDITADO e se perde ao trocar de preset.
+- Fica como EDITADO até salvar ou cancelar (botões da tela, ver "Salvar e cancelar"); trocar de preset joga fora.
 - **Não testado na Nano de verdade por esta página** (só na demonstração e, nos bytes, contra o C de referência).
 
 ## Cenas
@@ -127,7 +128,8 @@ Para pequenos ajustes no palco (pedido do Jota, 17/12/2026), no molde do Quick E
   mudança). Se o valor mudar no próprio pedal, a página relê.
 - Efeito **desligado** mostra OFF e é pulado: a página nunca pede os valores de um efeito desligado (no projeto
   anterior esse pedido travou a Nano). Ligue o efeito na tela Efeitos e volte.
-- Não grava: o ajuste fica como EDITADO e se perde ao trocar de preset (a página não tem SAVE).
+- O ajuste fica como EDITADO até salvar ou cancelar (botões da tela, ver "Salvar e cancelar"); trocar de preset
+  joga fora.
 - Nomes, faixas e passos dos parâmetros vêm do `fx_models.c` do DrD85 (`js/fx-params.js`, gerado). Regras de tempo
   vêm dos testes na Nano do projeto anterior (docs/09 de lá): esperar 0,9 s depois de carregar um preset e 0,4 s
   depois de ligar um efeito antes de pedir valores; resposta em até 2 s, 3 tentativas.
@@ -142,6 +144,48 @@ pouco mais à direita que a de cima), com o escolhido no meio da tela; abre no p
 - Nada vai para a Nano até confirmar. Confirmar no preset que já está carregado só fecha a lista (recarregar jogaria
   fora o que não foi gravado).
 - A lista não tem fim (pedido do Jota): depois do P64 vem o P01, e antes do P01, o P64.
+
+## Captura e Cab/IR
+Pedido do Jota (18/12/2026): escolher a captura e o Cab/IR, no segurar 2× do botão 2 em Presets. Duas listas em
+cascata, lado a lado: os 25 lugares de captura (5 bancos de 5, "B2 · 3" = banco 2, lugar 3) e os 5 de cab, cada IR
+com o microfone. A lista acesa é a que os botões 1 e 2 percorrem (em roda); o botão 3 passa para a outra; o botão 4
+carrega o escolhido e a tela continua aberta, para ouvir e escolher de novo; segurar 2× no botão 4 volta a Presets
+(os botões 3 e 4 são proposta). Tocar numa linha escolhe; tocar na escolhida carrega.
+- Cada lista tem também **OFF** (desliga a captura ou o cab) e, quando o preset usa um item que veio da Library e
+  não ocupa nenhum lugar, a linha **LIBRARY**, para voltar a ele depois de escolher um lugar ou desligar.
+- Só escolhe entre o que já está carregado na Nano (não traz nada da biblioteca) e não muda volume, EQ ou filtros.
+- Mensagens (do `nano_state.c` do DrD85; conferidas na Nano do Jota pelo projeto anterior, em 17/12/2026): seletor 28
+  `{ 3: qual, 4: valor }`, com 4 = banco e captura de uma vez (0 a 24), 1 = posição no banco em uso (0 = desligar a
+  captura) e 3 = cab (1 a 5; 0 = desligar). O lugar em uso vem do estado: campos 9 (banco), 11 (posição) e 12 (cab);
+  as listas (campos 17 e 19) só vêm no estado completo. Depois de mandar, o nome novo aparece na hora, sem SYNC, e o
+  estado é relido 0,3 s depois.
+- **Posição 6 = item da Library.** Não está na referência: foi lida na Nano do Jota (o app do Mac mostrava "OFF" num
+  cab que o Cortex Cloud mostrava como Library). Mandar o 6 de volta no seletor traz o item de volta; isso foi
+  testado na Nano dele uma vez cada (cab e captura), sem gravar. Regras: o 6 só é mandado para um preset cujo próprio
+  estado mostrou 6 nesta ligação; é esquecido ao trocar ou recarregar o preset, ao cair a ligação e ao salvar com
+  outra coisa em uso.
+- Desligado, a Nano só diz 0 e continua informando o nome do que estava em uso: a tela mostra "nome · OFF".
+- **Não testado na Nano de verdade por esta página.** A conferir: troca, desligar e religar, a volta à Library, o
+  som e os nomes contra o Cortex Cloud.
+
+## Salvar e cancelar
+Pedido do Jota (18/12/2026): sem SAVE nos pedais, sem tela de confirmação, e nada que atrapalhe a troca de tela.
+Enquanto o preset está EDITADO aparecem dois botões no canto de cima, à direita, em todas as telas (menos nas listas
+de presets e de efeitos, onde os botões 3 e 4 já são cancelar e confirmar).
+- **SALVAR** grava o preset na Nano, no lugar dele e com o nome que ele já tem. Gravar não tem volta, então é
+  **segurando o dedo** pelo tempo de "segurar" (o botão enche); um toque curto só avisa. É a mesma escolha que o Jota
+  fez para o SAVE do app do Mac (17/12/2026); aqui é proposta.
+- **CANCELAR** (um toque) recarrega o preset como está gravado na Nano e joga fora as alterações.
+- Trocar de preset com alterações continua jogando-as fora sem perguntar. Trocar de tela ou de efeito não perde nada:
+  as alterações ficam na Nano até salvar, cancelar ou trocar de preset.
+- Só grava com o estado confirmado (SYNC) e sem nada daqui por confirmar. "Salvo" só aparece quando a Nano confirma
+  (ela avisa que não há mais alteração, mensagem 115 = 0; visto na Nano do Jota em 16/12/2026, em ~0,15 s). Sem
+  confirmação em 3 s, a página avisa que não foi confirmado.
+- Mensagem: SavePreset (3) `{ 1: UPDATE, 3: preset, 5: nome }`, como `save_preset` da referência; preset sem nome
+  vai como "Preset", como lá. Nome que a página não consegue repetir igual não é gravado daqui.
+- Não cria preset novo, não renomeia e não copia. As cenas da página continuam fora da Nano.
+- **Não testado na Nano de verdade por esta página** (o SAVE por esta mensagem foi testado pelo projeto anterior).
+  Antes do primeiro uso, vale ter o backup dos presets no Cortex Cloud.
 
 ## Tap / Tempo
 Pedido do Jota (18/12/2026). Segurar 2× no botão 3, em Presets, abre a tela: o BPM da Nano grande no centro, em
@@ -178,7 +222,8 @@ alteração não gravada na Nano.
 - Pedal de expressão: a página mostra a posição que o Chocolate manda, mas **não** repassa à Nano. Por Bluetooth
   não há mensagem conhecida para mover a expressão da Nano (só por MIDI, CC#1). A conferir: o que o Chocolate do
   Jota manda (CC, resolução).
-- Troca de captura/cab, SAVE (nada do que se edita aqui é gravado na Nano), ajustes do metrônomo.
+- Trazer captura ou IR da biblioteca, volume e EQ da captura, filtros do cab, criar ou renomear preset, ajustes do
+  metrônomo.
 - Chocolate por cabo USB-C no iPad: a página precisaria de Web MIDI, que o Bluefy não anuncia (só Web Bluetooth). Por isso, Bluetooth.
 
 ## Desenvolvimento

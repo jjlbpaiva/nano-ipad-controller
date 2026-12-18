@@ -9,7 +9,7 @@
 //   error         a Nano não respondeu ou respondeu quebrado depois das novas tentativas
 
 import { SETTLE_MS, sleep, within, forgotten, canWatch, seen, pick, named, refused, explain, NANO_NAMES, CHOC_NAMES } from './ble.js';
-import { UUID, MSG, PRESETS, frame, Reassembler, parseState, parsePresetChange, parseTuner, fieldVarint,
+import { UUID, MSG, PRESETS, CAPTURE_SLOTS, CAB_SLOTS, LIBRARY_POSITION, captureSelect, cabSelect, captureLibrary, cabLibrary, savePreset, frame, Reassembler, parseState, parsePresetChange, parseTuner, fieldVarint,
   fullStateRequest, currentStateRequest, presetChange, presetChangeAck, fxBypass, tunerMode,
   ampKnob, fxParam, fxParamsRequest, parseFxParams, fxModelSelect, tempoScreen, parseTempo, TEMPO_MIN, TEMPO_MAX, METRO_DEFAULT } from './protocol.js';
 import { FX_PARAMS, SLOT_MODELS } from './fx-params.js';
@@ -28,6 +28,8 @@ const VALUE_MS = {
   confirm: 500,     // depois da última mudança feita daqui, relê para confirmar
   model: 300,       // depois de trocar o modelo de uma posição, relê o estado
   echo: 700,        // um aviso de valor que chega logo depois de uma mudança daqui é o eco dela
+  saved: 400,       // depois de mandar gravar, relê o estado (como a referência, save_preset em main/main.c)
+  save: 3000,       // espera pela confirmação da gravação (na Nano do Jota o aviso veio em ~0,15 s)
 };
 const VALUE_TRIES = 3;
 // Tap. Como o controlador do DrD85 (main/main.c, metro_command): a tela de tempo da Nano é fechada 5 s depois da
@@ -46,8 +48,16 @@ function emptyState() {
     paramsPending: [null, null, null, null, null], paramsFailed: [false, false, false, false, false],
     // Tempo da Nano em BPM (0 = ela não informou), se é global ou do preset, e se vem de um clock MIDI externo.
     // tempoPending: mudado daqui (Tap) e ainda não confirmado.
-    tempo: 0, tempoGlobal: false, extClock: false, tempoPending: false };
+    tempo: 0, tempoGlobal: false, extClock: false, tempoPending: false,
+    // Captura (blocks[0]) e Cab/IR (blocks[1]). slot: lugar em uso (captura 1-25, cab 1-5; 0 = desligado, ou fora
+    // dos lugares). outside: ligado com algo que não está em nenhum lugar (posição acima de 5). fromLibrary: essa
+    // posição é a 6, o item da Library. lastPlace: lugar visto ligado neste preset, num estado da Nano (0 = não
+    // sei; -1 = o item da Library). library: o item da Library deste preset, visto num estado: { name, mic }.
+    blocks: [newBlock(), newBlock()], captures: Array(CAPTURE_SLOTS).fill(''),
+    cabs: Array.from({ length: CAB_SLOTS }, () => ({ name: '', mic: '' })), blocksLoaded: false, cabMic: '',
+    saving: false }; // gravação pedida e ainda não confirmada pela Nano
 }
+const newBlock = () => ({ slot: 0, outside: false, fromLibrary: false, lastPlace: 0, library: null });
 
 class Emitter {
   constructor() { this.listeners = {}; }
@@ -78,6 +88,8 @@ class NanoBase extends Emitter {
     // aberta daqui, e as esperas.
     this.metro = { ...METRO_DEFAULT }; this.tempoOpen = false; this.lastTempo = 0;
     this.tempoTimer = null; this.tempoIdle = null;
+    this.blockTimer = null; this.modelTimer = null; this.saveTimer = null; this.saveRead = null;
+    this.blocksPreset = 0;   // de qual preset é o que se sabe da captura e do cab (lugar visto, item da Library)
   }
   get ready() { return this.status === 'synced' || this.status === 'syncing' || this.status === 'error'; }
   setStatus(s) { if (s !== this.status) { this.status = s; this.emit('change'); } }
@@ -114,13 +126,15 @@ class NanoBase extends Emitter {
         if (s.fxOn) { st.fxOn = s.fxOn; st.fxType = s.fxType; }
         if (s.names) { st.names = s.names; st.namesLoaded = true; }
         if (s.firmware) st.firmware = s.firmware;
-        if (s.capture !== null) st.capture = s.capture;
-        if (s.cab !== null) st.cab = s.cab;
+        // Nome em uso: a Nano continua dizendo o que um bloco desligado tinha; preset vazio vem sem nome nenhum.
+        st.capture = s.capture ?? (s.capPos ? st.capture : '');
+        st.cab = s.cab ?? (s.cabPos ? st.cab : '');
         if (s.tunerHz) st.tunerHz = s.tunerHz;
         st.tunerMuted = s.tunerMuted;
         if (this.expectPreset && st.preset !== this.expectPreset && ++this.retries <= 5) { this.request(); return; }
         clearTimeout(this.replyTimer); this.replyTimer = null;
         this.expectPreset = 0; this.retries = 0;
+        this.applyBlocks(s); // só com o preset certo: o item da Library de um preset não vale para outro
         if (s.fxOn) this.fxStale = false;
         // Sem alteração por gravar, os efeitos ligados são os do preset como está gravado: o padrão dele.
         if (s.fxOn && !s.dirty) st.baseFx = [...s.fxOn];
@@ -131,6 +145,7 @@ class NanoBase extends Emitter {
         if (!this.tempoTimer) { if (s.tempo) st.tempo = s.tempo; st.tempoPending = false; }
         if (!st.namesLoaded) { this.request(true); return; }
         this.setStatus('synced');
+        if (st.saving && !s.dirty) this.saveDone(true); // o estado relido diz que não há mais nada por gravar
         this.emit('change');
         this.readParams();
         return;
@@ -151,6 +166,7 @@ class NanoBase extends Emitter {
         return;
       case MSG.DirtyChanged:
         st.dirty = fieldVarint(p, 3) !== 0;
+        if (st.saving && !st.dirty) this.saveDone(true); // a confirmação da gravação (vista na Nano do Jota, 16/12/2026)
         this.emit('change');
         return;
       case MSG.TunerMode: // afinador fechado no pedal
@@ -200,7 +216,8 @@ class NanoBase extends Emitter {
         return;
       }
       case MSG.Selector:
-        this.request(); // mudou no pedal ou em outro app: relê
+        if (Date.now() - this.lastOwn < this.ms.echo) return; // eco de uma troca daqui (a referência faz o mesmo)
+        this.request(); // captura ou cab mudou no pedal ou em outro app: relê
         return;
       default: return; // 4, 63, 170, 199... vistos na Nano, sem significado conhecido: ignorar
     }
@@ -250,6 +267,107 @@ class NanoBase extends Emitter {
     return n;
   }
 
+  // ---- captura e Cab/IR (which: 0 = captura, 1 = cab) ----
+  // As duas posições como a Nano as mandou (campos 11 e 12). Acima de 5: ligado, fora dos lugares; 6 = item da
+  // Library (lido na Nano do Jota, 17/12/2026; não está na referência).
+  applyBlocks(s) {
+    const st = this.state;
+    if (s.captures) { st.captures = s.captures; st.blocksLoaded = true; }
+    if (s.cabs) st.cabs = s.cabs;
+    st.cabMic = s.cabMic;
+    if (s.preset !== this.blocksPreset) { this.blocksLost(); this.blocksPreset = s.preset; }
+    [s.capPos, s.cabPos].forEach((pos, i) => {
+      const b = st.blocks[i];
+      b.outside = pos > 5; b.fromLibrary = pos === LIBRARY_POSITION;
+      b.slot = b.outside ? 0 : i ? pos : pos ? (s.capBank - 1) * 5 + pos : 0;
+      // O lugar de um bloco desligado só se sabe por tê-lo visto ligado, num estado da Nano.
+      if (b.slot) b.lastPlace = b.slot;
+      else if (b.fromLibrary) { b.lastPlace = -1; b.library = { name: i ? st.cab : st.capture, mic: i ? s.cabMic : '' }; }
+    });
+  }
+  blocksLost() { // preset carregado (o mesmo de novo também) ou ligação caída: o que se sabia do preset não vale mais
+    for (const b of this.state.blocks) { b.lastPlace = 0; b.library = null; }
+    clearTimeout(this.blockTimer); this.blockTimer = null;
+  }
+  // Escolhe um lugar (captura 1-25, cab 1-5) ou desliga (0). Seletor 28, como select_capture / select_cab da
+  // referência: aparece na hora, com o nome da lista, e o estado relido 0,3 s depois confirma.
+  selectBlock(which, place) {
+    const st = this.state, b = st.blocks[which], cab = which === 1;
+    if (!b || !this.canEdit || !st.blocksLoaded || !Number.isInteger(place) || place < 0 || place > (cab ? CAB_SLOTS : CAPTURE_SLOTS)) return false;
+    // O que está fora dos lugares tem slot 0 aqui. Dá para escolher um lugar por cima; desligar, só o que dá para
+    // trazer de volta depois (o item da Library).
+    if (b.outside) { if (place === 0 && !(b.fromLibrary && b.library)) return false; }
+    else if (place === b.slot) return false;
+    this.send(MSG.Selector, cab ? cabSelect(place) : captureSelect(place));
+    b.slot = place; b.outside = false;
+    if (place && cab) { st.cab = st.cabs[place - 1].name; st.cabMic = st.cabs[place - 1].mic; }
+    else if (place) st.capture = st.captures[place - 1];
+    st.dirty = true; // a Nano avisa (115); volta a 0 sozinha se a escolha for a que está gravada
+    this.blockChanged();
+    return true;
+  }
+  // Traz de volta o item da Library do preset, por cima de um lugar ou de um desligado: o seletor com a posição
+  // que a própria Nano informa para ele. Só para um preset cujo estado mostrou essa posição (b.library).
+  blockLibrary(which) {
+    const st = this.state, b = st.blocks[which], cab = which === 1;
+    if (!b || !this.canEdit || !b.library || b.outside) return false;
+    this.send(MSG.Selector, cab ? cabLibrary() : captureLibrary());
+    b.slot = 0; b.outside = true; b.fromLibrary = true;
+    if (cab) { st.cab = b.library.name; st.cabMic = b.library.mic; } else st.capture = b.library.name;
+    this.blockChanged(); // a marca de alterado fica por conta da Nano: de volta ao gravado, ela a tira
+    return true;
+  }
+  blockChanged() {
+    this.lastOwn = Date.now();
+    this.state.ampRead = null; // os botões da captura podem ser outros: o que vier no estado é a nova base
+    this.setStatus('syncing');
+    clearTimeout(this.blockTimer);
+    this.blockTimer = setTimeout(() => { this.blockTimer = null; if (this.ready) this.request(); }, this.ms.model);
+    this.awaitReply(false);
+    this.emit('change');
+  }
+
+  // ---- gravar ----
+  // Grava o preset em uso na Nano, no lugar dele e com o nome que ele já tem (SavePreset, 3). Só com o estado
+  // confirmado e sem nada daqui por confirmar. Devolve '' se mandou, ou o motivo de não ter mandado. A gravação
+  // só vale quando a Nano confirma (115 = 0, ou o estado relido sem alteração): aí sai o evento 'saved' (true);
+  // sem confirmação em 3 s, 'saved' (false).
+  savePreset() {
+    const st = this.state;
+    if (st.saving) return 'busy';
+    if (this.status !== 'synced' || this.fxStale || st.preset < 1 || !st.namesLoaded) return 'sync';
+    if (this.ampTimer || this.tempoTimer || this.blockTimer || this.modelTimer || this.paramTimer.some(Boolean)) return 'sync';
+    if (!st.dirty) return 'clean';
+    const name = st.names[st.preset - 1] || '';
+    // Nome com byte que não é texto (não dá para mandar igual) ou que não cabe: não grava, para não trocar o nome.
+    const payload = name.includes('\uFFFD') ? null : savePreset(st.preset, name || 'Preset'); // sem nome: "Preset", como a referência
+    if (!payload) return 'name';
+    this.send(MSG.SavePreset, payload);
+    st.saving = true;
+    // Gravado com um lugar (ou desligado) por cima do que vinha da Library, o preset pode não ter mais esse item:
+    // ele só volta a ser oferecido quando um estado o mostrar (regra do projeto anterior; não testado na Nano).
+    for (const b of st.blocks) if (!(b.outside && b.fromLibrary)) { b.library = null; if (b.lastPlace === -1) b.lastPlace = 0; }
+    clearTimeout(this.saveTimer); clearTimeout(this.saveRead);
+    this.saveTimer = setTimeout(() => this.saveDone(false), this.ms.save);
+    this.saveRead = setTimeout(() => { if (this.ready && this.state.saving) this.request(); }, this.ms.saved);
+    this.emit('change');
+    return '';
+  }
+  saveDone(ok) {
+    const st = this.state;
+    if (!st.saving) return;
+    clearTimeout(this.saveTimer); clearTimeout(this.saveRead);
+    st.saving = false;
+    if (ok) { // o que a Nano tem agora é o gravado: é a nova base dos valores e dos efeitos ligados
+      st.ampRead = st.amp ? [...st.amp] : null;
+      st.paramsRead = st.params.map(v => (v ? [...v] : null));
+      if (st.fxOn) st.baseFx = [...st.fxOn];
+    }
+    this.emit('saved', ok);
+    this.emit('change');
+  }
+  saveLost() { clearTimeout(this.saveTimer); clearTimeout(this.saveRead); this.state.saving = false; }
+
   // ---- valores (Edição Rápida) ----
   // Uma espera menor nunca encurta uma maior em curso (na Nano do Jota o aviso que segue a carga do preset
   // cortava os 900 ms; docs/09 do projeto anterior).
@@ -267,6 +385,7 @@ class NanoBase extends Emitter {
     this.cancelRead();
     clearTimeout(this.ampTimer); this.ampTimer = null;
     this.state.ampRead = null; this.state.ampPending = [false, false, false, false, false];
+    this.blocksLost(); this.saveLost();
   }
   // Um preset está sendo carregado (daqui ou no pedal; o mesmo de novo também): os valores lidos antes podem ser
   // outros agora, e uma resposta de valores a caminho é do que já saiu.
@@ -514,22 +633,44 @@ const DEMO_NAMES = ['Clean Strat', 'Edge of Breakup', 'Plexi Crunch', 'Lead 808'
   'Blues Drive', 'Modern Metal', 'Shimmer Pad', 'Slap Back', 'Jazz Box', 'Fuzz Face', 'Tape Echo Solo',
   'Worship Verb', 'Rhythm Tight', 'Acoustic Sim'];
 const demoAmp = preset => [96 + (preset * 23) % 90, 120 + (preset * 31) % 80, 128, 128, 128];
-const demoParams = preset => [27, 5001, 7022, 6004, 8003].map((type, slot) => FX_PARAMS[type].map((p, i) => ((preset * 13 + slot * 7 + i * 29) % 70 + 15) / 100));
+const DEMO_TYPES = [27, 5001, 7022, 6004, 8003];
+const demoParams = preset => DEMO_TYPES.map((type, slot) => FX_PARAMS[type].map((p, i) => ((preset * 13 + slot * 7 + i * 29) % 70 + 15) / 100));
 const demoFx = preset => [0, 1, 2, 3, 4].map(k => (preset * 7 + k * 3) % 4 !== 1); // cada preset "gravado" de um jeito
+// Capturas e cabs de mentira: 25 e 5 lugares. O preset 2 usa um IR "da Library" (posição 6), para mostrar esse caso.
+const DEMO_CAPTURES = Array.from({ length: CAPTURE_SLOTS }, (_, i) => `DEMO ${['Clean', 'Crunch', 'Lead', 'Bass', 'Pedal'][Math.floor(i / 5)]} ${i % 5 + 1}`);
+const DEMO_CABS = [['DEMO Cab 412', 'Dyn 57/2'], ['DEMO Cab 412', 'Ribbon 121'], ['DEMO Cab 212', 'Cond 414'], ['DEMO Cab 112', 'Dyn 421'], ['DEMO Cab 810', 'Dyn 57/1']];
+const DEMO_LIBRARY = ['DEMO Library Capture', 'DEMO Library IR', 'Ribbon 160'];
+// O preset como "gravado": o que foi salvo na demonstração, ou o de fábrica (inventado a partir do número).
+const demoStored = preset => ({ fxOn: demoFx(preset), fxType: [...DEMO_TYPES], amp: demoAmp(preset), params: demoParams(preset),
+  cap: (preset - 1) % CAPTURE_SLOTS + 1, cab: preset === 2 ? LIBRARY_POSITION : (preset - 1) % CAB_SLOTS + 1 });
+const copyStored = x => ({ fxOn: [...x.fxOn], fxType: [...x.fxType], amp: [...x.amp], params: x.params.map(v => [...v]), cap: x.cap, cab: x.cab });
 export class NanoDemo extends NanoBase {
   constructor() {
     super();
     this.demo = true;
-    this.fake = { preset: 1, fxOn: demoFx(1), fxType: [27, 5001, 7022, 6004, 8003], dirty: false, amp: demoAmp(1), params: demoParams(1), tempo: 120 };
+    this.saved = new Map(); // presets gravados durante a demonstração (somem ao recarregar a página)
+    this.fake = { preset: 1, dirty: false, tempo: 120, ...this.stored(1) };
     this.tunerTimer = null;
   }
+  stored(preset) { return copyStored(this.saved.get(preset) || demoStored(preset)); }
   start() { this.setStatus('connecting'); setTimeout(() => this.request(true), 300); }
   forget() { clearInterval(this.tunerTimer); clearTimeout(this.replyTimer); this.valuesLost(); this.tempoLost(); this.setStatus('disconnected'); }
   reply(type, payload) { setTimeout(() => this.onMessage(type, Uint8Array.from(payload)), 120 + Math.random() * 120); }
   send(type, payload) {
     const f = this.fake;
     if (type === MSG.StateRequest) this.reply(MSG.StateResponse, this.encodeState(payload.length === 2));
-    else if (type === MSG.SetPresetSlots) { f.preset = fieldVarint(Uint8Array.from(payload), 4) + 1; f.dirty = false; f.fxOn = demoFx(f.preset); f.amp = demoAmp(f.preset); f.params = demoParams(f.preset); this.reply(MSG.SetPresetSlotsResponse, [0x20, 1]); }
+    else if (type === MSG.SetPresetSlots) { f.preset = fieldVarint(Uint8Array.from(payload), 4) + 1; f.dirty = false; Object.assign(f, this.stored(f.preset)); this.reply(MSG.SetPresetSlotsResponse, [0x20, 1]); }
+    else if (type === MSG.SavePreset) { // grava o que está em uso e avisa que não há mais nada por gravar
+      this.saved.set(f.preset, copyStored(f));
+      f.dirty = false;
+      this.reply(MSG.DirtyChanged, []);
+    } else if (type === MSG.Selector) { // 4 = banco e captura (0-24), 1 = posição no banco em uso, 3 = cab
+      const p = Uint8Array.from(payload), which = fieldVarint(p, 3), value = fieldVarint(p, 4);
+      if (which === 4) f.cap = value + 1;
+      else if (which === 1) f.cap = value === 0 ? 0 : value === LIBRARY_POSITION ? -1 : Math.floor((Math.max(f.cap, 1) - 1) / 5) * 5 + value;
+      else if (which === 3) f.cab = value;
+      this.touched();
+    }
     else if (type === MSG.Bypass) { // como a Nano: volta a "sem alteração" quando os efeitos voltam ao gravado
       const p = Uint8Array.from(payload); f.fxOn[fieldVarint(p, 3) - 4] = fieldVarint(p, 4) === 0;
       this.touched();
@@ -542,8 +683,7 @@ export class NanoDemo extends NanoBase {
       const p = Uint8Array.from(payload), slot = fieldVarint(p, 3), model = fieldVarint(p, 4);
       f.fxType[slot] = model;
       f.params[slot] = (FX_PARAMS[model] || []).map((x, i) => ((model + i * 23) % 60 + 20) / 100);
-      f.dirty = true;
-      this.reply(MSG.DirtyChanged, [0x18, 1]);
+      this.touched();
     } else if (type === MSG.FxParamsRequest) {
       const values = f.params[payload[3]], b = new Uint8Array(values.length * 4);
       values.forEach((v, i) => new DataView(b.buffer).setFloat32(4 * i, v, true));
@@ -567,9 +707,9 @@ export class NanoDemo extends NanoBase {
   }
   // Como a Nano: "alterado" enquanto algo difere do que está gravado; volta a "sem alteração" quando tudo volta.
   touched() {
-    const f = this.fake, same = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-6);
-    f.dirty = !(same(f.fxOn.map(Number), demoFx(f.preset).map(Number)) && same(f.amp, demoAmp(f.preset))
-      && f.params.every((values, slot) => same(values, demoParams(f.preset)[slot])));
+    const f = this.fake, was = this.stored(f.preset), same = (a, b) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 1e-6);
+    f.dirty = !(same(f.fxOn.map(Number), was.fxOn.map(Number)) && same(f.fxType, was.fxType) && same(f.amp, was.amp)
+      && f.cap === was.cap && f.cab === was.cab && f.params.every((values, slot) => same(values, was.params[slot])));
     this.reply(MSG.DirtyChanged, f.dirty ? [0x18, 1] : []);
   }
   encodeState(full) {
@@ -584,9 +724,22 @@ export class NanoDemo extends NanoBase {
     { const b = new Uint8Array(4); new DataView(b.buffer).setFloat32(0, f.tempo, true); tag(55, 0); out.push(1); tag(56, 5); out.push(...b); }
     tag(31, 2); out.push(5, ...f.fxOn.map(on => on ? 0 : 1));
     f.fxType.forEach((t, i) => { tag(48 + i, 0); pushVarint(out, t); });
-    sub(32, 2, 'DEMO Capture ' + (((f.preset - 1) % 5) + 1));
-    sub(33, 2, 'DEMO Cab 412');
-    if (full) for (let i = 0; i < PRESETS; i++) sub(18, 1, i < 48 ? `${DEMO_NAMES[i % DEMO_NAMES.length]}` : '');
+    // registro com vários textos: [campo, texto]...
+    const rec = (field, parts) => { const b = []; for (const [n, text] of parts) { const e = new TextEncoder().encode(text); b.push((n << 3) | 2, e.length, ...e); } tag(field, 2); pushVarint(out, b.length); out.push(...b); };
+    // captura: -1 = o item da Library (posição 6), 0 = desligada (o banco fica), 1-25 = lugar
+    const capWas = this.stored(f.preset).cap, capShown = f.cap > 0 ? f.cap : capWas > 0 ? capWas : 1;
+    tag(9, 0); out.push(Math.floor((capShown - 1) / 5) + 1);
+    if (f.cap) { tag(11, 0); out.push(f.cap < 0 ? LIBRARY_POSITION : (f.cap - 1) % 5 + 1); }
+    if (f.cab) { tag(12, 0); out.push(f.cab); }
+    this.capName = f.cap < 0 ? DEMO_LIBRARY[0] : f.cap ? DEMO_CAPTURES[f.cap - 1] : this.capName || DEMO_CAPTURES[capShown - 1];
+    this.cabNow = f.cab === LIBRARY_POSITION ? DEMO_LIBRARY.slice(1) : f.cab ? DEMO_CABS[f.cab - 1] : this.cabNow || DEMO_CABS[0];
+    rec(32, [[2, this.capName], [3, 'demo']]); // desligado, a Nano continua dizendo o que estava em uso
+    rec(33, [[2, this.cabNow[0]], [3, `${this.cabNow[0]}/${this.cabNow[1]}`]]);
+    if (full) {
+      for (let i = 0; i < PRESETS; i++) sub(18, 1, i < 48 ? `${DEMO_NAMES[i % DEMO_NAMES.length]}` : '');
+      DEMO_CAPTURES.forEach(name => rec(17, [[1, 'demo'], [2, name]]));
+      DEMO_CABS.forEach(([name, mic]) => rec(19, [[1, name], [3, `${name}/${mic}`]]));
+    }
     return out;
   }
 }

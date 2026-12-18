@@ -21,8 +21,10 @@ const BROWSE_MS = 6000;               // navegando bancos: volta ao banco atual 
 // O que "segurar" e "segurar 2×" fazem em cada botão, por tela; muda-se nos Ajustes.
 // Presets e Efeitos: mapas do Jota (18/12/2026). Em Efeitos, segurar edita o efeito do botão; 2× no botão 1
 // alterna PRE 1 / PRE 2 e 2× no botão 4 volta a Presets.
+// Segurar 2× no botão 2 de Presets: escolha de captura e Cab/IR (pedido do Jota, 18/12/2026; estava livre).
 const DEFAULT_MAP = {
-  presets: { hold: ['bankDown', 'bankUp', 'edit', 'mode'], extra: ['list', 'none', 'tap', 'tuner'] },
+  v: 2,
+  presets: { hold: ['bankDown', 'bankUp', 'edit', 'mode'], extra: ['list', 'blocks', 'tap', 'tuner'] },
   stomp: { hold: ['fxEdit', 'fxEdit', 'fxEdit', 'fxEdit'], extra: ['preSwap', 'none', 'none', 'mode'] },
 };
 const MAP_KEY = 'fsMap3'; // o mapa escolhido nos Ajustes. Número novo: o padrão mudou e escolhas antigas deixam de valer
@@ -37,8 +39,10 @@ let nano = null;
 const choc = new Chocolate();
 const fs = new Footswitches({ holdMs: prefs.holdMs });
 // 'presets' | 'stomp' (Efeitos) | 'edit' (Edição Rápida) | 'list' (lista de presets) | 'tap' | 'fxedit' (editor de
-// um efeito) | 'fxpick' (escolha do modelo de um efeito)
+// um efeito) | 'fxpick' (escolha do modelo de um efeito) | 'blocks' (escolha de captura e Cab/IR)
 let mode = 'presets';
+let blockSide = 0;                  // captura e Cab/IR: a lista em que os botões 1 e 2 andam (0 = captura, 1 = cab)
+const blockSel = ['', ''];          // e a linha escolhida em cada lista ('place:3', 'lib', 'off')
 let listSel = 1;                    // lista de presets: o preset escolhido (fica no meio da tela)
 // Tela Efeitos: o botão 1 é o PRE escolhido (PRE 1 ou PRE 2); os botões 2, 3 e 4 são POST 1, 2 e 3 (pedido do Jota).
 const stompSlots = () => [prefs.preSlot, 2, 3, 4];
@@ -78,6 +82,7 @@ function attachNano(n) {
   nano.on('note', m => diag('nano ' + m));
   nano.on('fail', (step, e) => { const m = `${step}: ${explain(e)}`; diag('falha ' + m); toast('Nano, falha em ' + m, 6000); });
   nano.on('tuner', r => (r ? tunerReading(r) : closeTuner(false)));
+  nano.on('saved', saveResult);
   render();
 }
 function nanoState() { return nano?.state; }
@@ -148,6 +153,7 @@ const ACTIONS = {
   sceneSave: { name: 'Gravar cena nova', label: () => 'GRAVAR CENA', run: () => saveScene() },
   edit: { name: 'Edição Rápida', label: () => 'EDIÇÃO', run: () => setMode('edit') },
   list: { name: 'Lista de presets', label: () => 'LISTA', run: () => openList() },
+  blocks: { name: 'Captura e Cab/IR', label: () => 'CAPTURA / CAB', run: () => openBlocks() },
   tap: { name: 'Tap / Tempo', label: () => 'TAP', run: () => setMode('tap') },
   fxEdit: { name: 'Editar o efeito do botão', label: () => 'EDITAR', run: i => openFxEdit(stompSlots()[i]) },
   preSwap: { name: 'Alternar PRE 1 / PRE 2', label: () => SLOT_NAMES[1 - prefs.preSlot], run: () => swapPre() },
@@ -156,6 +162,8 @@ SLOT_NAMES.forEach((n, slot) => { ACTIONS['fx' + slot] = { name: `Liga/desliga $
 try { // o que foi escolhido nos Ajustes; qualquer coisa desconhecida volta ao padrão
   const saved = JSON.parse(localStorage.getItem(MAP_KEY) || 'null');
   for (const m of ['presets', 'stomp']) for (const k of ['hold', 'extra']) for (let i = 0; i < 4; i++) if (ACTIONS[saved?.[m]?.[k]?.[i]]) prefs.map[m][k][i] = saved[m][k][i];
+  // Mapa guardado antes de existir a escolha de captura e cab: o 2× do botão 2 de Presets estava vazio e ganha a função nova.
+  if (saved && saved.v !== 2 && saved.presets?.extra?.[1] === 'none') prefs.map.presets.extra[1] = 'blocks';
 } catch { /* fica o padrão */ }
 // Na Edição Rápida os botões são fixos (mapa do Jota, 18/12/2026): 1 = anterior (segurar 2× volta a Presets),
 // 2 = próximo, 3 = diminui, 4 = aumenta (segurar repete). Ele pensou em passar a saída para o botão 4, mas um botão
@@ -164,10 +172,13 @@ const EXIT_BUTTON = 0;
 const EDIT_EXTRA = { [EXIT_BUTTON]: { label: () => 'PRESETS', run: () => setMode('presets') } };
 // O editor de efeito segue o mesmo padrão; o 2× do botão 1 volta à tela Efeitos, de onde ele foi aberto.
 const FXEDIT_EXTRA = { [EXIT_BUTTON]: { label: () => 'EFEITOS', run: () => setMode('stomp') } };
+// Captura e Cab/IR: 1 sobe, 2 desce, 3 troca de lista, 4 carrega; segurar 2× no 4 volta a Presets (proposta).
+const BLOCKS_EXTRA = { 3: { label: () => 'PRESETS', run: () => setMode('presets') } };
 // Na lista de presets, na escolha do modelo e no Tap os botões também são fixos, sem segurar.
 const mapped = (kind, i) => {
   if (mode === 'edit') return kind === 'extra' ? EDIT_EXTRA[i] || null : null;
   if (mode === 'fxedit') return kind === 'extra' ? FXEDIT_EXTRA[i] || null : null;
+  if (mode === 'blocks') return kind === 'extra' ? BLOCKS_EXTRA[i] || null : null;
   if (!prefs.map[mode]) return null;
   const a = ACTIONS[prefs.map[mode][kind][i]];
   return a?.run ? a : null;
@@ -188,7 +199,11 @@ function actionsFor(i) {
     if (i < 2) return { press: () => pickMove(i ? +1 : -1), repeat: true };
     return { press: i === 2 ? () => setMode('fxedit') : pickConfirm };
   }
-  if (mode === 'edit' || mode === 'fxedit') {
+  if (mode === 'blocks') {
+    if (i < 2) return { press: () => blockMove(i ? +1 : -1), repeat: true };
+    if (i === 2) return { press: blockSwitch };
+    a.press = blockConfirm; a.pressLabel = 'CARREGAR'; // o 2× deste botão vem abaixo: age ao soltar
+  } else if (mode === 'edit' || mode === 'fxedit') {
     if (i < 2) { a.press = () => editMove(i ? +1 : -1); a.pressLabel = i ? 'PRÓXIMO' : 'ANTERIOR'; }
     else return { press: () => editStep(i === 2 ? -1 : +1), repeat: true }; // valor: age ao pisar, segurar repete
   } else if (mode === 'presets') {
@@ -374,6 +389,113 @@ function renderList(has) {
     const t = el.querySelector('.pt'), text = name || `Preset ${n}`;
     if (t.textContent !== text) t.textContent = text;
   });
+}
+
+// ---------- captura e Cab/IR ----------
+// Duas listas em cascata, lado a lado: os 25 lugares de captura (5 bancos de 5) e os 5 de cab, mais "desligar" e,
+// quando o preset usa um item da Library, a volta a ele. Só o que já está carregado na Nano. Nada vai para a
+// Nano até carregar (botão 4); a tela fica aberta para ouvir e escolher de novo.
+const BLOCK_NAMES = ['CAPTURA', 'CAB / IR'];
+function blockRows(which) {
+  const st = nanoState(), b = st?.blocks?.[which];
+  if (!b || !st.blocksLoaded) return [];
+  const own = which ? st.cab : st.capture;
+  const rows = which ? st.cabs.map((c, i) => ({ key: `place:${i + 1}`, kind: 'place', place: i + 1, tag: String(i + 1), name: c.name, mic: c.mic }))
+    : st.captures.map((name, i) => ({ key: `place:${i + 1}`, kind: 'place', place: i + 1, tag: `B${Math.floor(i / 5) + 1} · ${i % 5 + 1}`, name, mic: '' }));
+  // O nome que o próprio preset dá ao que usa, onde a lista não tem nome para aquele lugar.
+  if (!b.outside && b.slot && !rows[b.slot - 1].name) rows[b.slot - 1].name = own;
+  if (b.library) rows.push({ key: 'lib', kind: 'lib', tag: 'LIBRARY', name: b.library.name, mic: b.library.mic });
+  else if (b.outside) rows.push({ key: 'other', kind: 'other', tag: '—', name: own, mic: which ? st.cabMic : '' }); // fora dos lugares, origem desconhecida
+  // Desligar o que está fora dos lugares só quando dá para trazer de volta (o item da Library).
+  if (!b.outside || (b.fromLibrary && b.library)) rows.push({ key: 'off', kind: 'off', tag: 'OFF', name: which ? 'Desligado' : 'Desligada', mic: '' });
+  for (const r of rows) r.current = r.kind === 'place' ? !b.outside && b.slot === r.place : r.kind === 'off' ? !b.outside && b.slot === 0 : b.outside;
+  return rows;
+}
+function openBlocks() {
+  if (!nanoReady() || !hasPreset()) return toast('Nano não conectada');
+  if (!nanoState().blocksLoaded) return toast('A Nano ainda não mandou as listas de captura e de cab');
+  blockSide = 0;
+  for (const which of [0, 1]) blockSel[which] = blockRows(which).find(r => r.current)?.key || 'place:1';
+  setMode('blocks');
+}
+const blockAt = (rows, which) => Math.max(0, rows.findIndex(r => r.key === blockSel[which]));
+function blockMove(dir) {
+  const rows = blockRows(blockSide);
+  if (!rows.length) return;
+  blockSel[blockSide] = rows[(blockAt(rows, blockSide) + dir + rows.length) % rows.length].key;
+  render();
+}
+function blockSwitch() { blockSide = 1 - blockSide; render(); }
+function blockConfirm() {
+  if (!nanoReady()) return toast('Nano não conectada');
+  const rows = blockRows(blockSide), row = rows[blockAt(rows, blockSide)];
+  if (!row) return;
+  if (row.current) return toast(`${BLOCK_NAMES[blockSide]}: já é o que está em uso`);
+  if (row.kind === 'place' && !row.name) return toast('Lugar vazio');
+  const ok = row.kind === 'lib' ? nano.blockLibrary(blockSide) : row.kind === 'off' ? nano.selectBlock(blockSide, 0) : row.kind === 'place' && nano.selectBlock(blockSide, row.place);
+  if (!ok) toast('Não deu para trocar agora. Espere a Nano sincronizar');
+}
+const BLOCK_NEAR = 2; // linhas acima e abaixo da escolhida (as do cab têm duas linhas de texto: nome e microfone)
+function renderBlocks(has) {
+  if (mode !== 'blocks') return;
+  for (const which of [0, 1]) {
+    const box = $('blist' + which), rows = has ? blockRows(which) : [], sig = rows.map(r => r.key).join('|');
+    if (box.dataset.sig !== sig) {
+      box.dataset.sig = sig;
+      box.innerHTML = rows.map(r => `<button class="prow" data-key="${r.key}"><span class="pn"></span><span class="pbody"><span class="pt"></span><span class="pmic"></span></span><span class="pcur">EM USO</span></button>`).join('');
+    }
+    const at = blockAt(rows, which);
+    [...box.children].forEach((el, k) => {
+      const r = rows[k], d = around(k - at, rows.length);
+      el.style.setProperty('--d', d); el.style.setProperty('--ad', Math.min(Math.abs(d), BLOCK_NEAR + 1)); el.style.setProperty('--s', Math.sign(d));
+      el.classList.toggle('sel', d === 0);
+      el.classList.toggle('far', Math.abs(d) > BLOCK_NEAR);
+      el.classList.toggle('loaded', r.current);
+      el.classList.toggle('blank', !r.name || r.kind === 'off');
+      const set = (q, text) => { const x = el.querySelector(q); if (x.textContent !== text) x.textContent = text; };
+      set('.pn', r.tag); set('.pt', r.name || 'vazio'); set('.pmic', r.mic);
+    });
+    $('bcol' + which).classList.toggle('act', blockSide === which);
+  }
+}
+// Captura e cab em uso, embaixo do nome do preset: o nome e, se for o caso, que está desligado.
+function blockLabel(st, which) {
+  const b = st.blocks?.[which], name = which ? st.cab : st.capture;
+  if (b && !b.outside && b.slot === 0) return name ? `${name} · OFF` : '—';
+  return name || '—';
+}
+
+// ---------- salvar e cancelar ----------
+// Dois botões na tela, só enquanto o preset tem alteração por gravar (pedido do Jota, 18/12/2026): nada nos pedais
+// e nenhuma tela de confirmação; trocar de preset com alterações continua jogando-as fora sem perguntar.
+// SALVAR grava na Nano por cima do preset e não tem volta: por isso é segurando o dedo (como o SAVE do app do Mac,
+// decisão dele em 17/12); um toque curto só avisa. CANCELAR recarrega o preset como está gravado.
+const SAVE_WHY = { sync: 'Espere a Nano sincronizar e tente de novo', clean: 'Nada para salvar',
+  name: 'Não dá para salvar daqui: o nome deste preset não pode ser repetido igual. Salve pela Nano' };
+let saveHold = null;
+function saveNow() {
+  if (!nanoReady()) return toast('Nano não conectada');
+  const why = nano.savePreset();
+  if (why && why !== 'busy') toast(SAVE_WHY[why], 4000);
+  render();
+}
+function saveResult(ok) {
+  const st = nanoState(), n = st.preset;
+  toast(ok ? `P${String(n).padStart(2, '0')} ${presetName(n) || ''} salvo na Nano` : 'A Nano não confirmou a gravação. Confira o preset nela', ok ? 2600 : 7000);
+}
+function cancelEdits() {
+  if (!nanoReady() || !nanoState().dirty) return;
+  if (nano.reloadPreset()) toast('Alterações descartadas: preset recarregado');
+}
+function renderSave(has) {
+  const st = nanoState(), bar = $('savebar');
+  // Fora das telas de escolha (lista de presets e de efeitos), onde os botões 3 e 4 já são cancelar e confirmar.
+  const show = !!(has && (st.dirty || st.saving) && mode !== 'list' && mode !== 'fxpick' && $('tuner').hidden);
+  bar.hidden = !show;
+  if (!show) return;
+  bar.classList.toggle('saving', !!st.saving);
+  const label = st.saving ? 'SALVANDO…' : 'SALVAR';
+  if ($('saveLabel').textContent !== label) $('saveLabel').textContent = label;
 }
 
 // ---------- Tap / Tempo ----------
@@ -603,7 +725,7 @@ function render() {
   const showWelcome = !nano || status === 'disconnected';
   $('welcome').hidden = !showWelcome;
   $('hero').style.visibility = showWelcome ? 'hidden' : '';
-  for (const id of ['fxrow', 'pedals', 'qbars', 'plist', 'mlist', 'fxhead', 'tapbox']) $(id).style.visibility = showWelcome ? 'hidden' : '';
+  for (const id of ['fxrow', 'pedals', 'qbars', 'plist', 'mlist', 'fxhead', 'tapbox', 'blocks']) $(id).style.visibility = showWelcome ? 'hidden' : '';
 
   // preset
   const has = !!(st && st.preset > 0 && st.namesLoaded);
@@ -625,8 +747,8 @@ function render() {
   }
   lastPreset = has ? p : 0;
   nameEl.classList.toggle('pending', status === 'syncing' || status === 'error');
-  $('capture').textContent = has && st.capture ? st.capture : '—';
-  $('cab').textContent = has && st.cab ? st.cab : '—';
+  $('capture').textContent = has ? blockLabel(st, 0) : '—';
+  $('cab').textContent = has ? blockLabel(st, 1) : '—';
   renderScenes(has);
 
   // efeitos
@@ -648,6 +770,8 @@ function render() {
   renderPick(has);
   renderFxHead(has);
   renderTap(has);
+  renderBlocks(has);
+  renderSave(has);
   renderSwitches(has);
   renderSettings();
   renderSceneSheet();
@@ -756,6 +880,12 @@ function renderSwitches(has) {
       label = ['▲ SOBE', '▼ DESCE', 'CANCELAR', 'CONFIRMAR'][i];
       sub = i === 0 ? near(-1) : i === 1 ? near(+1) : i === 2 ? 'VOLTA SEM TROCAR' : near(0);
       active = i === 3;
+    } else if (mode === 'blocks') {
+      const rows = has ? blockRows(blockSide) : [], at = blockAt(rows, blockSide), near = d => rows.length ? rows[(at + d + rows.length) % rows.length] : null;
+      const text = r => (r ? `${r.tag} · ${r.name || 'vazio'}`.toUpperCase() : '');
+      label = ['▲ SOBE', '▼ DESCE', blockSide ? '◂ CAPTURA' : 'CAB / IR ▸', near(0)?.current ? 'EM USO' : 'CARREGAR'][i];
+      sub = i === 0 ? text(near(-1)) : i === 1 ? text(near(+1)) : i === 2 ? 'TROCA DE LISTA' : text(near(0));
+      active = i === 3 && !!near(0) && !near(0).current;
     } else if (mode === 'tap') {
       label = ['− 1', '+ 1', 'TAP', 'SAIR'][i]; sub = ['BPM', 'BPM', 'PISE NO TEMPO', 'PRESETS'][i];
     } else if (mode === 'edit' || mode === 'fxedit') {
@@ -786,7 +916,7 @@ function renderSwitches(has) {
     el.querySelector('.label').textContent = label;
     el.querySelector('.sub').textContent = sub;
     const h = mapped('hold', i), x = mapped('extra', i);
-    el.querySelector('.hold').innerHTML = (h ? `<span><small>SEGURAR</small> ${h.label()}</span>` : ((mode === 'edit' || mode === 'fxedit') && i > 1 && !['model', 'power'].includes(editCurrent()?.kind)) || ((mode === 'list' || mode === 'fxpick' || mode === 'tap') && i < 2) ? '<span><small>SEGURAR</small> REPETE</span>' : '')
+    el.querySelector('.hold').innerHTML = (h ? `<span><small>SEGURAR</small> ${h.label()}</span>` : ((mode === 'edit' || mode === 'fxedit') && i > 1 && !['model', 'power'].includes(editCurrent()?.kind)) || ((mode === 'list' || mode === 'fxpick' || mode === 'tap' || mode === 'blocks') && i < 2) ? '<span><small>SEGURAR</small> REPETE</span>' : '')
       + (x ? `<span class="x2"><small>SEGURAR 2×</small> ${x.label()}</span>` : '');
     el.classList.toggle('active', !!active);
     el.classList.toggle('off', !!off);
@@ -848,6 +978,7 @@ function mapHelp() {
     + `<b>Efeitos</b> · botão 1: PRE 1 ou PRE 2 · botões 2, 3 e 4: POST 1, 2 e 3 · pisar: liga/desliga · ${line('stomp')}<br>`
     + '<b>Editor de efeito</b> · botões 1 e 2: item anterior e próximo · botão 3: − · botão 4: + (segurar repete) · no item do efeito, 3 ou 4 abrem a lista para trocar · segurar 2× no botão 1: Efeitos<br>'
     + '<b>Edição Rápida</b> · botões 1 e 2: valor anterior e próximo · botão 3: − · botão 4: + (segurar repete) · segurar 2× no botão 1: Presets<br>'
+    + '<b>Captura e Cab/IR</b> · botão 1: sobe · botão 2: desce (segurar repete) · botão 3: troca de lista · botão 4: carrega o escolhido · segurar 2× no botão 4: Presets<br>'
     + '<b>Lista de presets</b> · botão 1: sobe · botão 2: desce (segurar repete) · botão 3: cancela · botão 4: confirma e carrega<br>'
     + '<b>Tap / Tempo</b> · botão 1: −1 BPM · botão 2: +1 BPM (segurar repete) · botão 3: pisar no tempo da música · botão 4: sai para Presets';
 }
@@ -893,7 +1024,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 19; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 20; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;
@@ -949,6 +1080,30 @@ $('plist').addEventListener('click', e => {
   if (n === listSel) listConfirm(); else { listSel = n; render(); }
 });
 $('tapbox').addEventListener('pointerdown', e => { e.preventDefault(); tapBeat(); });
+// Captura e Cab/IR no dedo: tocar numa linha escolhe (e passa para aquela lista); tocar na escolhida carrega.
+for (const which of [0, 1]) $('blist' + which).addEventListener('click', e => {
+  const key = e.target.closest('.prow')?.dataset.key;
+  if (!key) return;
+  if (blockSide === which && blockSel[which] === key) return blockConfirm();
+  blockSide = which; blockSel[which] = key; render();
+});
+// SALVAR: segurar o dedo pelo tempo de "segurar"; soltar antes só avisa. CANCELAR: um toque.
+const saveBtn = $('saveBtn');
+const saveStop = fired => {
+  if (!saveHold) return;
+  clearTimeout(saveHold); saveHold = null;
+  saveBtn.classList.remove('holding');
+  if (!fired) toast('Segure SALVAR para gravar o preset na Nano');
+};
+saveBtn.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (saveHold || nanoState()?.saving) return;
+  saveBtn.style.setProperty('--hold', prefs.holdMs + 'ms');
+  saveBtn.classList.add('holding');
+  saveHold = setTimeout(() => { saveStop(true); saveNow(); }, prefs.holdMs);
+});
+for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) saveBtn.addEventListener(ev, () => saveStop(false));
+$('cancelBtn').onclick = cancelEdits;
 $('sActDefault').onclick = () => { prefs.map = JSON.parse(JSON.stringify(DEFAULT_MAP)); localStorage.removeItem(MAP_KEY); buildMap(); render(); toast('Funções de segurar: de volta ao padrão'); };
 $('sceneStrip').addEventListener('click', e => {
   const b = e.target.closest('[data-scene]');
