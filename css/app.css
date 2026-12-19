@@ -211,6 +211,9 @@ button:focus-visible { outline: none; }
 .fxhead h2 { margin: .3vh 0 0; font-size: clamp(34px, 7vh, 64px); font-weight: 600; line-height: 1.05; color: var(--text); }
 .fxhead p { margin: .4vh 0 0; min-height: 1.3em; font-size: clamp(16px, 2.7vh, 25px); color: var(--dim); }
 .fxhead p b, .pdesc b { color: var(--amber); font-weight: 600; }
+.fxhead p i { font-style: normal; color: var(--faint); letter-spacing: .04em; white-space: nowrap; }
+/* No editor a linha explica o parâmetro escolhido: lugar para duas linhas, para as barras não pularem ao trocar de parâmetro. */
+.mode-fxedit .fxhead p { min-height: 2.5em; max-width: 1100px; margin-inline: auto; line-height: 1.25; text-wrap: balance; }
 
 /* Lista de presets: cascata, com o escolhido no meio (--d = distância até o escolhido, --ad = a mesma sem sinal, --s = o sinal) */
 .plist { flex: 1 1 0; min-height: 0; position: relative; overflow: hidden; --rowh: 7.4vh; --indent: 4vw; }
@@ -519,6 +522,9 @@ button:focus-visible { outline: none; }
   .grid, .mappick { grid-template-columns: 1fr; }
   .brand { display: none; }
   .bpm span { display: none; }
+  /* Em pé a barra de salvar chega ao meio da tela: fora da Home, o que fica embaixo dela desce uma linha. */
+  :is(.mode-stomp, .mode-edit, .mode-blocks, .mode-tap) .savebar:not([hidden]) ~ .hero,
+  .savebar:not([hidden]) ~ .fxhead { margin-top: clamp(54px, 7.5vh, 68px); }
 }
 
 .report { margin-top: 12px; color: var(--dim); font-size: 15px; }
@@ -532,9 +538,16 @@ button:focus-visible { outline: none; }
   background: rgb(var(--acc) / .08); font-size: clamp(17px, 2.5vh, 24px); font-weight: 600; letter-spacing: .18em; touch-action: none; }
 .sb.ghost { border-color: rgb(var(--ink) / .18); color: var(--dim); background: rgb(var(--ink) / .03); }
 .sb.ghost:active { background: rgb(var(--ink) / .12); color: var(--text); }
-.sb span { position: relative; }
-.sb.scn { max-width: 34vw; }
+/* Pedido do Jota (19/12/2026): cancelar e salvar só com o ícone e a cena como "＋ CENA", para a barra não passar
+   por cima do EDITADO. */
+.sb { display: flex; align-items: center; justify-content: center; gap: .4em; }
+.sb span, .sb svg { position: relative; }
+.sb svg { flex: none; width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.sb.ico { padding: 0; width: clamp(48px, 7vh, 64px); }
+.sb.scn { max-width: 30vw; padding: 0 18px 0 14px; }
 .sb.scn span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb.scn .sc-upd, .sb.scn.upd .sc-new { display: none; } /* ＋ = cena nova; setas em roda = regrava a cena em uso */
+.sb.scn.upd .sc-upd { display: block; }
 .sb.scn.full { opacity: .5; } /* no padrão, com as 3 cenas já gravadas: não há onde gravar uma nova */
 .sb i { position: absolute; inset: 0; background: rgb(var(--acc) / .42); transform: scaleX(0); transform-origin: left; }
 .sb.holding i { transform: scaleX(1); transition: transform var(--hold, 600ms) linear; }

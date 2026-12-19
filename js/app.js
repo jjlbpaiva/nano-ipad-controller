@@ -10,6 +10,7 @@ import { pedalSvg, catIcon, blockIcon } from './pedals.js';
 import { quickList, effectItems, optionIndex, optionValue, paramText, paramParts, shownValue, stepped, dragged, ampPercent, ampStepped, ampDragged, modelName, sceneValueList } from './quick.js';
 import { SLOT_MODELS } from './fx-params.js';
 import { fxInfo, CAT_NAMES } from './fx-info.js';
+import { paramInfo } from './param-info.js';
 import { TapTempo } from './tap.js';
 import { Setlist, openPack, layout, maxScroll, DEMO_PACK, AutoScroll } from './show.js';
 import { GLIDES, glideName, glideMs, glideCode, glidePlan, glideAt } from './morph.js';
@@ -764,13 +765,14 @@ function renderSave(has) {
   wasDirty = !!(has && st.dirty);
   if (!show) return;
   bar.classList.toggle('saving', !!st.saving);
-  // SALVAR CENA diz em qual cena grava: "SALVAR CENA 1", "SALVAR CENA SOLO" ou, no padrão, "SALVAR CENA NOVA".
+  // O botão da cena diz em qual cena grava: "＋ CENA" (uma nova, partindo do padrão) ou, com as setas em roda,
+  // "CENA 1", "CENA SOLO" (regrava a cena em uso). Cancelar e salvar são só o ícone (pedido do Jota, 19/12/2026).
   const t = st.fxOn && !nano.fxStale ? sceneSaveTarget() : 0, sc = t ? sceneList()[t - 1] : null;
-  const scLabel = `SALVAR CENA ${sc ? sc.name.replace(/^cena\s+/i, '') : 'NOVA'}`.toUpperCase();
+  const scLabel = `CENA ${sc ? sc.name.replace(/^cena\s+/i, '') : ''}`.trim().toUpperCase();
   if ($('sceneLabel').textContent !== scLabel) $('sceneLabel').textContent = scLabel;
+  $('sceneBtn').classList.toggle('upd', !!sc);
+  $('sceneBtn').setAttribute('aria-label', sc ? `Regravar a ${sc.name}` : 'Gravar uma cena nova');
   $('sceneBtn').classList.toggle('full', !t && sceneList().length >= MAX_SCENES);
-  const label = st.saving ? 'SALVANDO…' : 'SALVAR';
-  if ($('saveLabel').textContent !== label) $('saveLabel').textContent = label;
 }
 
 // ---------- Tap / Tempo ----------
@@ -944,6 +946,15 @@ function renderPick(has) {
     el.classList.toggle('loaded', !!has && st.fxType?.[fxSlot] === models[k]);
   });
 }
+// O que faz o parâmetro em que o editor está parado (pedido do Jota, 19/12/2026). Texto de js/param-info.js, escrito
+// aqui (a Neural não publica); "a conferir" marca o que é palpite pelo nome do controle. Parado no próprio efeito ou
+// no liga/desliga, fica a descrição do efeito.
+function paramHelp(type) {
+  const cur = mode === 'fxedit' ? editCurrent() : null;
+  if (!cur || (cur.kind !== 'fx' && cur.kind !== 'opt')) return '';
+  const { text, sure } = paramInfo(type, cur.name);
+  return text ? `<b>${esc(cur.name)}</b> · ${esc(text)}${sure ? '' : ' <i>(a conferir)</i>'}` : '';
+}
 // Cabeçalho do editor: a posição, o efeito e o que ele é.
 function renderFxHead(has) {
   if (mode !== 'fxedit' && mode !== 'fxpick') return;
@@ -954,7 +965,7 @@ function renderFxHead(has) {
   const html = mode === 'fxpick' ? (type && !FX_MODELS[type] ? 'O efeito atual não está nesta lista: depois de trocar, só dá para voltar a ele com CANCELAR (antes de salvar) ou pela Nano.' : 'Escolha o efeito desta posição. O botão 4 confirma e o 3 cancela.')
     : !type ? 'Posição vazia. Escolha um efeito com os botões 3 ou 4.'
     : !FX_MODELS[type] ? 'Efeito que esta versão da página ainda não conhece (deve ter chegado numa atualização da Nano). Dá para ligar, desligar e trocar por outro; os parâmetros dele não aparecem aqui.'
-    : `${esc(info.text)}${info.based ? ` Baseado no <b>${esc(info.based)}</b>.` : ''}`;
+    : paramHelp(type) || `${esc(info.text)}${info.based ? ` Baseado no <b>${esc(info.based)}</b>.` : ''}`;
   if ($('fxhInfo').dataset.html !== html) $('fxhInfo').innerHTML = $('fxhInfo').dataset.html = html;
 }
 
@@ -1405,18 +1416,17 @@ function render() {
   renderSetSheet();
 }
 
-// Cenas do preset, embaixo do nome: toque numa cena para usá-la. Na tela Efeitos há também "＋ CENA" (grava os
-// efeitos como estão agora) e "EDITAR".
+// Cenas do preset, embaixo do nome: toque numa cena para usá-la; "EDITAR" abre a tela das cenas. O "＋ CENA" que
+// ficava aqui na tela Efeitos saiu a pedido do Jota (19/12/2026): a cena nova se grava no "＋ CENA" do canto.
 function renderScenes(has) {
   const strip = $('sceneStrip');
   const list = has ? sceneList() : [], cur = has ? scenePosNow() : -1;
-  const show = has && (mode === 'stomp' || (mode === 'presets' && list.length > 0));
+  const show = has && list.length > 0 && (mode === 'stomp' || mode === 'presets');
   if (strip.hidden === show) { strip.hidden = !show; fitName(); }
   if (!show) return;
   const go = morph ? ' go' : ''; // em passagem: a cena de chegada pisca
   const html = (list.length ? `<button class="scene${cur === 0 ? ' on' + go : ''}" data-scene="0">PADRÃO</button>` : '')
     + list.map((sc, i) => `<button class="scene${i + 1 === cur ? ' on' + go : ''}" data-scene="${i + 1}"><small>${i + 1}</small>${esc(sc.name)}</button>`).join('')
-    + (mode === 'stomp' && list.length < MAX_SCENES ? '<button class="scene tool" data-scene="new">＋ CENA</button>' : '')
     + (list.length ? '<button class="scene tool" data-scene="edit">EDITAR</button>' : '');
   if (strip.dataset.html !== html) { strip.innerHTML = strip.dataset.html = html; }
 }
@@ -1836,7 +1846,7 @@ function renderLearn() {
   [...$('ldots').children].forEach((d, i) => { d.className = i < choc.learning ? 'done' : i === choc.learning ? 'now' : ''; });
 }
 
-const VERSION = 45; // aparece nos Ajustes: confirma qual versão está aberta
+const VERSION = 46; // aparece nos Ajustes: confirma qual versão está aberta
 let toastTimer = null;
 function toast(msg, ms = 2600) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;
@@ -2059,8 +2069,8 @@ function holdButton(btn, act, hint) {
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) btn.addEventListener(ev, () => stop(false));
   btn.addEventListener('contextmenu', e => e.preventDefault());
 }
-holdButton($('saveBtn'), saveNow, 'Segure SALVAR para gravar o preset na Nano');
-holdButton($('sceneBtn'), sceneSaveNow, 'Segure SALVAR CENA para gravar a cena (fica na página, não na Nano)');
+holdButton($('saveBtn'), saveNow, 'Segure o botão de salvar para gravar o preset na Nano');
+holdButton($('sceneBtn'), sceneSaveNow, 'Segure o botão da cena para gravar a cena (fica na página, não na Nano)');
 $('cancelBtn').onclick = cancelEdits;
 $('sActDefault').onclick = () => { prefs.map = JSON.parse(JSON.stringify(DEFAULT_MAP)); localStorage.removeItem(MAP_KEY); buildMap(); render(); toast('Funções de segurar: de volta ao padrão'); };
 $('sceneStrip').addEventListener('click', e => {

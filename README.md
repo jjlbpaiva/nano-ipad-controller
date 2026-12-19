@@ -123,6 +123,14 @@ mudam). Segurar 2× no botão 1 volta a Efeitos (proposta).
 - Itens, na ordem: **Trocar efeito** (o pedal), **Ligado**, e depois **todos** os parâmetros do modelo, na ordem em
   que o editor da Nano os mostra (`FX_ORDER`, das tabelas `ORD_*` do `fx_models.c`). Mais de 12 parâmetros: duas
   fileiras.
+- **O que o parâmetro faz** (pedido do Jota, 19/12/2026: "estou parado em cima do parâmetro Smoothing, o que ele
+  faz?"): parado num parâmetro, a linha embaixo do nome do efeito explica o que ele faz ("**Smoothing** · Arredonda
+  as quinas da onda…"); parado no próprio efeito ou no Ligado, fica a descrição do efeito. **O texto não é da
+  Neural**: o manual da Nano (neuraldsp.com/manual/nano-cortex, lido em 19/12/2026) só descreve os efeitos em geral,
+  a lista de aparelhos só traz o "based on" e a Nano não manda texto por Bluetooth. Foi escrito aqui
+  (`js/param-info.js`), pelo que cada controle faz nesse tipo de efeito e, nos modelos baseados num aparelho da
+  lista oficial, pelo que o controle de mesmo nome faz no original. Onde a explicação é palpite pelo nome do
+  controle, aparece **(a conferir)**. Um teste garante que todo parâmetro de todo modelo tem explicação.
 - Parâmetro de girar: passo de 1/20 do curso, segurar repete. Lista de opções (Sync, Sync Note, Mode…): uma opção por
   pisada, sem dar a volta; `opção = round(n × (quantidade − 1))`, como na referência (`main/ui.c`).
 - **Ligado**: 3 desliga, 4 liga. Com o efeito desligado os parâmetros mostram OFF (a página nunca pede os valores de
@@ -152,8 +160,9 @@ mudam). Segurar 2× no botão 1 volta a Efeitos (proposta).
 ## Cenas
 Uma cena guarda quais efeitos do preset ficam ligados, os valores mudados neles, a captura, o Cab/IR e os botões
 da captura (abaixo).
-- Criar: deixe o preset como quer e segure **SALVAR CENA**, no canto de cima (em qualquer tela; ver "Salvar e
-  cancelar"), ou, na tela Efeitos, toque em **＋ CENA**. **Até 3 por preset** (pedido do Jota,
+- Criar: deixe o preset como quer e segure **＋ CENA**, no canto de cima (em qualquer tela; ver "Salvar e
+  cancelar"). O "＋ CENA" que ficava embaixo do nome do preset, na tela Efeitos, saiu a pedido do Jota
+  (19/12/2026). **Até 3 por preset** (pedido do Jota,
   18/12/2026; antes eram 8, e um preset que já tinha mais de 3 continua com todas, só não ganha outra).
 - **EDITAR** abre a tela das cenas (refeita a pedido do Jota em 18/12/2026: "uma lista horizontal"; o desenho é
   proposta): quatro cartões lado a lado, na ordem em que a pisada anda: **Padrão** e os três lugares de cena. Cada
@@ -303,17 +312,21 @@ Jota, 18/12/2026).
 Pedido do Jota (18/12/2026): sem SAVE nos pedais, sem tela de confirmação, e nada que atrapalhe a troca de tela.
 Enquanto o preset está EDITADO aparecem três botões no canto de cima, à direita, em todas as telas (menos nas listas
 de presets e de efeitos, onde os botões 3 e 4 já são cancelar e confirmar): **CANCELAR**, **SALVAR CENA** (pedido do
-Jota, 18/12/2026) e **SALVAR**.
-- **SALVAR** grava o preset na Nano, no lugar dele e com o nome que ele já tem. Gravar não tem volta, então é
+Jota, 18/12/2026) e **SALVAR**; desde a versão 46 aparecem como ✕, ＋ CENA e um disquete (abaixo).
+- **SALVAR** (o disquete) grava o preset na Nano, no lugar dele e com o nome que ele já tem. Gravar não tem volta, então é
   **segurando o dedo** pelo tempo de "segurar" (o botão enche); um toque curto só avisa. É a mesma escolha que o Jota
   fez para o SAVE do app do Mac (17/12/2026); aqui é proposta.
-- **CANCELAR** (um toque) recarrega o preset como está gravado na Nano e joga fora as alterações.
-- **SALVAR CENA** grava o preset como está agora numa cena da página (não na Nano; a Nano não tem cenas e o preset
-  continua EDITADO). Como grava por cima, é **segurando o dedo**, igual ao SALVAR; um toque curto só avisa. O botão
-  diz onde vai gravar (as regras são proposta): numa cena em uso, ou na última cena escolhida ou gravada desde que o
-  preset ficou EDITADO, regrava essa ("SALVAR CENA 1", "SALVAR CENA SOLO"); partindo do padrão do preset, cria uma
-  cena nova ("SALVAR CENA NOVA"). Com as 3 cenas ocupadas e nenhuma em uso, o botão fica apagado e avisa. Se a cena
-  já está gravada igual, só avisa.
+- **CANCELAR** (o ✕, um toque) recarrega o preset como está gravado na Nano e joga fora as alterações.
+- **＋ CENA** grava o preset como está agora numa cena da página (não na Nano; a Nano não tem cenas e o preset
+  continua EDITADO). Como grava por cima, é **segurando o dedo**, igual ao salvar; um toque curto só avisa. O botão
+  diz onde vai gravar (as regras são proposta): partindo do padrão do preset, cria uma cena nova (**＋ CENA**); numa
+  cena em uso, ou na última cena escolhida ou gravada desde que o preset ficou EDITADO, regrava essa (setas em roda
+  e o nome: "CENA 1", "CENA SOLO"). Com as 3 cenas ocupadas e nenhuma em uso, o botão fica apagado e avisa. Se a
+  cena já está gravada igual, só avisa.
+- **Só ícones** (pedido do Jota, 19/12/2026): com os três botões por extenso (CANCELAR, SALVAR CENA NOVA, SALVAR) a
+  barra passava por cima do EDITADO nas telas Efeitos, Params e no editor. Agora cancelar é um ✕, salvar é um
+  disquete e a cena é "＋ CENA". Com o iPad em pé a barra ainda chega ao meio da tela: ali, fora da Home, o
+  cabeçalho desce uma linha quando ela aparece.
 - Trocar de preset com alterações continua jogando-as fora sem perguntar. Trocar de tela ou de efeito não perde nada:
   as alterações ficam na Nano até salvar, cancelar ou trocar de preset.
 - Só grava com o estado confirmado (SYNC) e sem nada daqui por confirmar. "Salvo" só aparece quando a Nano confirma
@@ -485,6 +498,7 @@ python3 -m http.server   # http://localhost:8000/?demo
 - `js/chocolate.js` + `js/blemidi.js` — Chocolate por BLE MIDI, mapa e aprendizado dos botões.
 - `js/footswitch.js` — pisar × segurar × segurar 2×, e o botão que repete. Ao soltar, vale a função que o botão
   tinha quando foi pisado, mesmo que a tela tenha mudado com o pé nele.
+- `js/param-info.js` — explicação de cada parâmetro dos efeitos, para o editor (texto escrito aqui, não da Neural).
 - `js/quick.js` — Params (edição rápida) e editor de efeito: quais barras aparecem, conversão e passo dos valores, opções.
 - `js/fx-info.js` — descrição de cada efeito e o aparelho de verdade em que se baseia (lista oficial da Neural).
 - `js/tap.js` — Tap: o tempo medido pelas pisadas.

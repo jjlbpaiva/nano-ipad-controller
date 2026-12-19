@@ -129,3 +129,40 @@ test('Nano: modelo que a posição não aceita, ou sem conexão, não manda nada
   assert.equal(n.state.fxType[3], TAPE);
   stop();
 });
+
+// ---- explicação de cada parâmetro (pedido do Jota, 19/12/2026) ----
+import { paramInfo } from '../js/param-info.js';
+
+test('todo parâmetro de todo efeito tem explicação, curta e com ponto final', () => {
+  let count = 0;
+  for (const [type, params] of Object.entries(FX_PARAMS)) {
+    for (const p of params) {
+      const { text, sure } = paramInfo(Number(type), p[0]);
+      const where = `${FX_MODELS[type][0]} / ${p[0]}`;
+      assert.ok(text.length >= 15, `sem explicação: ${where}`);
+      assert.ok(text.length <= 170, `longa demais (${text.length}): ${where}`);
+      assert.match(text, /[.)]$/, `sem ponto final: ${where}`);
+      assert.ok(!text.startsWith('~'), `a marca de palpite não pode aparecer: ${where}`);
+      assert.equal(typeof sure, 'boolean');
+      count++;
+    }
+  }
+  assert.ok(count > 300);
+});
+
+test('explicação: vale a do modelo, depois a do tipo de efeito, depois a do nome; palpite vem marcado', () => {
+  const type = name => Number(Object.keys(FX_MODELS).find(t => FX_MODELS[t][0] === name));
+  assert.match(paramInfo(type('Tremolo'), 'Smoothing').text, /quinas da onda/);
+  assert.equal(paramInfo(type('Tremolo'), 'Smoothing').sure, true);
+  assert.equal(paramInfo(type('Tremolo'), 'Fade In').sure, false);
+  assert.match(paramInfo(type('Tape Delay'), 'Mix').text, /repetições/);
+  assert.match(paramInfo(type('Hall'), 'Mix').text, /reverb/);
+  assert.match(paramInfo(type('Tape Delay'), 'Drive').text, /fita/);
+  assert.match(paramInfo(type('Analog Delay'), 'Drive').text, /repetições/);
+  assert.match(paramInfo(type('Legendary 87 (ST)'), 'Ratio').text, /All/);
+  assert.match(paramInfo(type('Parametric 3'), '2 Q').text, /banda 2/);
+  assert.match(paramInfo(type('Graphic 9'), '500hz').text, /500 Hz/);
+  assert.match(paramInfo(type('Graphic 9'), '16kHz').text, /16 kHz/);
+  assert.deepEqual(paramInfo(999999, 'Qualquer'), { text: '', sure: true }, 'modelo desconhecido, nome desconhecido: nada');
+  assert.match(paramInfo(999999, 'Mix').text, /som direto/, 'modelo desconhecido com nome comum: a explicação geral');
+});
